@@ -1,0 +1,96 @@
+#!/usr/bin/env node
+/**
+ * vendor-sync — copia o promo-tarefas para um sistema, por versão.
+ *
+ *   node scripts/vendor-sync.mjs <raiz-do-sistema> [--permitir-sujo]
+ *
+ * O que faz no sistema de destino:
+ *   1. troca `src/vendor/promo-tarefas/` pelo conteúdo de `src/` deste repositório
+ *      (a pasta é só cópia: nada local mora nela);
+ *   2. copia `scripts/check-promo-tarefas.mjs` (a checagem que reprova edição local);
+ *   3. grava `.promo-tarefas.lock` na raiz: versão, commit de origem e o hash de
+ *      cada arquivo copiado.
+ *
+ * Não mexe em mais nada do sistema (package.json, CI, imports): ligar a cópia ao
+ * app e a checagem ao CI é a PR de adoção de cada sistema.
+ *
+ * Recusa rodar com alterações não commitadas aqui (o lock aponta um commit que
+ * precisa existir). `--permitir-sujo` só para teste local.
+ */
+import { execFileSync } from 'node:child_process';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { NOME_DO_LOCK, hashDaPasta } from './check-promo-tarefas.mjs';
+
+const RAIZ_FONTE = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+
+/** Pastas da fonte → destino no sistema. A edge (RB-003) entra aqui quando existir. */
+export const PASTAS = {
+  src: 'src/vendor/promo-tarefas',
+};
+
+function git(args, cwd) {
+  try {
+    return execFileSync('git', args, { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim();
+  } catch {
+    return null;
+  }
+}
+
+/** Copia e grava o lock. Devolve o lock gravado. */
+export function sincronizar({ raizFonte = RAIZ_FONTE, raizDestino, permitirSujo = false }) {
+  if (!raizDestino || !fs.existsSync(raizDestino)) {
+    throw new Error(`destino inexistente: ${raizDestino}`);
+  }
+  const sujo = git(['status', '--porcelain', '--', ...Object.keys(PASTAS), 'VERSION'], raizFonte);
+  if (sujo && !permitirSujo) {
+    throw new Error('há alterações não commitadas no promo-tarefas; commite antes (ou use --permitir-sujo em teste local)');
+  }
+  const versao = fs.readFileSync(path.join(raizFonte, 'VERSION'), 'utf8').trim();
+  const commit = git(['rev-parse', 'HEAD'], raizFonte);
+
+  const pastas = {};
+  for (const [origemRel, destinoRel] of Object.entries(PASTAS)) {
+    const origem = path.join(raizFonte, origemRel);
+    const destino = path.join(raizDestino, destinoRel);
+    fs.rmSync(destino, { recursive: true, force: true });
+    fs.mkdirSync(path.dirname(destino), { recursive: true });
+    fs.cpSync(origem, destino, { recursive: true });
+    pastas[origemRel] = { destino: destinoRel, ...hashDaPasta(destino) };
+  }
+
+  const scriptsDestino = path.join(raizDestino, 'scripts');
+  fs.mkdirSync(scriptsDestino, { recursive: true });
+  fs.copyFileSync(
+    path.join(raizFonte, 'scripts', 'check-promo-tarefas.mjs'),
+    path.join(scriptsDestino, 'check-promo-tarefas.mjs'),
+  );
+
+  const lock = {
+    aviso: 'Gerado pelo vendor-sync do adm01-debug/promo-tarefas. Não edite a cópia nem este arquivo.',
+    versao,
+    commit: commit && sujo ? `${commit}-sujo` : commit,
+    pastas,
+  };
+  fs.writeFileSync(path.join(raizDestino, NOME_DO_LOCK), JSON.stringify(lock, null, 2) + '\n');
+  return lock;
+}
+
+const executadoDireto = process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url);
+if (executadoDireto) {
+  const args = process.argv.slice(2);
+  const raizDestino = args.find((a) => !a.startsWith('--'));
+  if (!raizDestino) {
+    console.error('uso: node scripts/vendor-sync.mjs <raiz-do-sistema> [--permitir-sujo]');
+    process.exit(2);
+  }
+  try {
+    const lock = sincronizar({ raizDestino: path.resolve(raizDestino), permitirSujo: args.includes('--permitir-sujo') });
+    const total = Object.values(lock.pastas).reduce((n, p) => n + Object.keys(p.arquivos).length, 0);
+    console.log(`vendor-sync: versão ${lock.versao} (${lock.commit ?? 'sem commit'}), ${total} arquivos em ${raizDestino}`);
+  } catch (err) {
+    console.error(`vendor-sync: ${err.message}`);
+    process.exit(1);
+  }
+}
