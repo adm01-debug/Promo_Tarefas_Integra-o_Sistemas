@@ -23,6 +23,9 @@ Ficaram no Zapp, por testarem peças do próprio Zapp e não do módulo: `zen.ta
 | `src/adapter.ts` | O contrato com o sistema: banco, usuário, contatos, navegação | Sim |
 | `src/adapters/` | Adaptadores de referência (hoje: `conversation_tasks` do Zapp). **Único lugar com Supabase** | Sim |
 | `src/hospedeiro/` | Pontes finas para o que é do sistema (abrir conversa, busca de contato, cabeçalho, log) | Sim |
+| `sql/promo_tarefas_modelo.sql` | Migration-modelo: `tarefas`, quadros, colunas, checklist, comentários, anexos, eventos, regras, inbox + `acesso_usuario`; GRANT + RLS + policy juntos | Sim, em `supabase/promo-tarefas/` (referência; a PR de adoção copia para `supabase/migrations/` com a versão do repo) |
+| `edge/tarefas-inbox`, `edge/tarefas-api`, `edge/_shared/promo-tarefas` | Recebe eventos assinados e cria/fecha tarefas pelas regras; leitura/mudança assinada por outro sistema | Sim, em `supabase/functions/` |
+| `edge/testes/` | Testes da migration e das edges em Postgres descartável | Não |
 | `host-teste/` | Sistema de mentira para os testes daqui: shadcn (`@/components/ui/*`), `cn` e o CSS de tokens do Zapp | Não |
 | `scripts/vendor-sync.mjs` | Copia `src/` para um sistema e grava `.promo-tarefas.lock` | Não |
 | `scripts/check-promo-tarefas.mjs` | Recalcula o hash da cópia e reprova edição local | Sim, em `scripts/` |
@@ -42,13 +45,23 @@ registrarAdaptadorTarefas({
 
 **Contrato do hospedeiro** (o que o sistema precisa ter): componentes shadcn em `@/components/ui/*` (`button`, `input`, `label`, `popover`, `tooltip`, `dropdown-menu`, `select`, `switch`, `command`, `calendar`, `textarea`, `sheet`, `dialog`, `collapsible`, `alert-dialog`), `cn` em `@/lib/utils`, as classes e variáveis do CSS de tokens (`host-teste/styles/`, cópia do Zapp) e as bibliotecas `react` 19, `@tanstack/react-query` 5, `react-router-dom` 7, `@hello-pangea/dnd` 18, `date-fns` 3, `framer-motion` 12, `lucide-react`, `sonner` 2.
 
+## Banco e edges (RB-003)
+
+- **Quem é "eu":** `acesso_usuario` liga o login (`auth.uid()`) ao colaborador do DP V3; `tarefas_meu_colaborador_id()` devolve nulo para conta inativa ou vencida. Alimentada pelos eventos do DP (RB-006); até lá, carga pela TI (service_role).
+- **Quem vê:** `tarefas_pode()` — responsável ou criador, chefe imediato do responsável e a fila sem dono do próprio time. Visão de departamento inteiro depende do nível do papel: quando o `promo-acessos` existir, o corpo dessa função passa a chamar `acesso_pode(...)`.
+- **Nada é apagado** (sem DELETE para o app); o app só grava as colunas de trabalho; origem, regra, chave e conclusão são da regra.
+- **Travas:** evento repetido (`tarefa_inbox`), mesmo fato (`chave_idempotencia`), conclusão por evento idempotente; tarefa "por evento" não fecha à mão; item obrigatório do checklist pendente impede concluir à mão; `tarefas-api` decide conflito pela `versao` e respeita `campos_travados`.
+- **Assinatura:** `x-webhook-signature: sha256=<HMAC-SHA256 hex de "${x-timestamp}.${corpo}">`, janela de 5 min. Segredo por sistema: `PROMO_TAREFAS_WEBHOOK_SECRETS` (vários separados por vírgula = rotação). Sem segredo, a edge recusa tudo. Deploy das duas edges com `verify_jwt = false` (a autenticação é a assinatura).
+- **Prazo em horas úteis** fica para o RB-005 (feriados do DP V3): a regra guarda `sla_horas_uteis`; hoje o prazo só vem de um campo do evento (`prazo_campo`).
+
 ## Comandos
 
 ```bash
 bun install --frozen-lockfile
 bun run verificar          # isolamento + typecheck + testes dos scripts + testes do módulo
+bun run test:banco         # migration-modelo + edges num Postgres descartável (Docker + Deno)
 node scripts/vendor-sync.mjs ~/projetos/_worktrees/<Repo>/<pasta>   # cópia para um sistema
 node scripts/check-promo-tarefas.mjs                                 # (no sistema) confere a cópia
 ```
 
-O `vendor-sync` só troca `src/vendor/promo-tarefas/`, copia `scripts/check-promo-tarefas.mjs` e grava `.promo-tarefas.lock`; ligar a cópia ao app e a checagem ao CI é a PR de adoção de cada sistema.
+O `vendor-sync` só troca as pastas da cópia (`src/vendor/promo-tarefas/`, as edges e `supabase/promo-tarefas/`), copia `scripts/check-promo-tarefas.mjs` e grava `.promo-tarefas.lock`; ligar a cópia ao app e a checagem ao CI é a PR de adoção de cada sistema.

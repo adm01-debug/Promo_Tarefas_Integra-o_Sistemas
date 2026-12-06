@@ -5,8 +5,9 @@
  *   node scripts/vendor-sync.mjs <raiz-do-sistema> [--permitir-sujo]
  *
  * O que faz no sistema de destino:
- *   1. troca `src/vendor/promo-tarefas/` pelo conteúdo de `src/` deste repositório
- *      (a pasta é só cópia: nada local mora nela);
+ *   1. troca `src/vendor/promo-tarefas/`, as edges (`supabase/functions/_shared/promo-tarefas`,
+ *      `tarefas-inbox`, `tarefas-api`) e `supabase/promo-tarefas/` (a migration-modelo)
+ *      pelo conteúdo deste repositório (essas pastas são só cópia: nada local mora nelas);
  *   2. copia `scripts/check-promo-tarefas.mjs` (a checagem que reprova edição local);
  *   3. grava `.promo-tarefas.lock` na raiz: versão, commit de origem e o hash de
  *      cada arquivo copiado.
@@ -25,9 +26,17 @@ import { NOME_DO_LOCK, hashDaPasta } from './check-promo-tarefas.mjs';
 
 const RAIZ_FONTE = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
-/** Pastas da fonte → destino no sistema. A edge (RB-003) entra aqui quando existir. */
+/**
+ * Pastas da fonte → destino no sistema. `sql/` vai como REFERÊNCIA: a migration
+ * de verdade é o mesmo arquivo copiado para `supabase/migrations/` com a versão
+ * do repositório, na PR de adoção (a regra de versão é de cada sistema).
+ */
 export const PASTAS = {
   src: 'src/vendor/promo-tarefas',
+  'edge/_shared/promo-tarefas': 'supabase/functions/_shared/promo-tarefas',
+  'edge/tarefas-inbox': 'supabase/functions/tarefas-inbox',
+  'edge/tarefas-api': 'supabase/functions/tarefas-api',
+  sql: 'supabase/promo-tarefas',
 };
 
 function git(args, cwd) {
