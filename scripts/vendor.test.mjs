@@ -36,6 +36,15 @@ test('cópia recém-sincronizada passa na checagem e o lock registra versão e a
   assert.ok(!fs.existsSync(path.join(dir, 'supabase/functions/testes')));
 });
 
+test('--pastas=src copia só a tela: nada de edge nem migration no sistema', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'promo-tarefas-host-'));
+  const lock = sincronizar({ raizDestino: dir, permitirSujo: true, pastas: ['src'] });
+  assert.deepEqual(Object.keys(lock.pastas), ['src']);
+  assert.ok(!fs.existsSync(path.join(dir, 'supabase')));
+  assert.deepEqual(conferir(dir), []);
+  assert.throws(() => sincronizar({ raizDestino: dir, permitirSujo: true, pastas: ['nada'] }), /pastas desconhecidas/);
+});
+
 test('editar a edge copiada também reprova', () => {
   const dir = sistemaDeTeste();
   fs.appendFileSync(path.join(dir, 'supabase/functions/_shared/promo-tarefas/assinatura.ts'), '// x\n');

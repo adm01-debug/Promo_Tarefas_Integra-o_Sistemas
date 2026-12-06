@@ -2,7 +2,10 @@
 /**
  * vendor-sync — copia o promo-tarefas para um sistema, por versão.
  *
- *   node scripts/vendor-sync.mjs <raiz-do-sistema> [--permitir-sujo]
+ *   node scripts/vendor-sync.mjs <raiz-do-sistema> [--pastas=src,edge/tarefas-inbox,...] [--permitir-sujo]
+ *
+ *   `--pastas` escolhe o que o sistema recebe (padrão: todas). Ex.: um sistema que só usa a
+ *   tela recebe `--pastas=src`; as edges entram na PR que também liga o deploy delas.
  *
  * O que faz no sistema de destino:
  *   1. troca `src/vendor/promo-tarefas/`, as edges (`supabase/functions/_shared/promo-tarefas`,
@@ -50,7 +53,7 @@ function git(args, cwd) {
 }
 
 /** Copia e grava o lock. Devolve o lock gravado. */
-export function sincronizar({ raizFonte = RAIZ_FONTE, raizDestino, permitirSujo = false }) {
+export function sincronizar({ raizFonte = RAIZ_FONTE, raizDestino, permitirSujo = false, pastas: escolhidas = null }) {
   if (!raizDestino || !fs.existsSync(raizDestino)) {
     throw new Error(`destino inexistente: ${raizDestino}`);
   }
@@ -58,11 +61,17 @@ export function sincronizar({ raizFonte = RAIZ_FONTE, raizDestino, permitirSujo 
   if (sujo && !permitirSujo) {
     throw new Error('há alterações não commitadas no promo-tarefas; commite antes (ou use --permitir-sujo em teste local)');
   }
+  const selecionadas = escolhidas ?? Object.keys(PASTAS);
+  const desconhecidas = selecionadas.filter((p) => !(p in PASTAS));
+  if (desconhecidas.length || selecionadas.length === 0) {
+    throw new Error(`pastas desconhecidas: ${desconhecidas.join(', ') || '(nenhuma)'}; válidas: ${Object.keys(PASTAS).join(', ')}`);
+  }
   const versao = fs.readFileSync(path.join(raizFonte, 'VERSION'), 'utf8').trim();
   const commit = git(['rev-parse', 'HEAD'], raizFonte);
 
   const pastas = {};
-  for (const [origemRel, destinoRel] of Object.entries(PASTAS)) {
+  for (const origemRel of selecionadas) {
+    const destinoRel = PASTAS[origemRel];
     const origem = path.join(raizFonte, origemRel);
     const destino = path.join(raizDestino, destinoRel);
     fs.rmSync(destino, { recursive: true, force: true });
@@ -93,11 +102,13 @@ if (executadoDireto) {
   const args = process.argv.slice(2);
   const raizDestino = args.find((a) => !a.startsWith('--'));
   if (!raizDestino) {
-    console.error('uso: node scripts/vendor-sync.mjs <raiz-do-sistema> [--permitir-sujo]');
+    console.error('uso: node scripts/vendor-sync.mjs <raiz-do-sistema> [--pastas=src,...] [--permitir-sujo]');
     process.exit(2);
   }
   try {
-    const lock = sincronizar({ raizDestino: path.resolve(raizDestino), permitirSujo: args.includes('--permitir-sujo') });
+    const pastasArg = args.find((a) => a.startsWith('--pastas='));
+    const pastas = pastasArg ? pastasArg.slice('--pastas='.length).split(',').map((p) => p.trim()).filter(Boolean) : null;
+    const lock = sincronizar({ raizDestino: path.resolve(raizDestino), permitirSujo: args.includes('--permitir-sujo'), pastas });
     const total = Object.values(lock.pastas).reduce((n, p) => n + Object.keys(p.arquivos).length, 0);
     console.log(`vendor-sync: versão ${lock.versao} (${lock.commit ?? 'sem commit'}), ${total} arquivos em ${raizDestino}`);
   } catch (err) {
