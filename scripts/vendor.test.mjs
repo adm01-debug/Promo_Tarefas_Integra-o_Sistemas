@@ -30,6 +30,9 @@ test('cópia recém-sincronizada passa na checagem e o lock registra versão e a
   assert.ok(fs.existsSync(path.join(dir, 'supabase/functions/tarefas-inbox/index.ts')));
   assert.ok(fs.existsSync(path.join(dir, 'supabase/functions/_shared/promo-tarefas/assinatura.ts')));
   assert.ok(fs.existsSync(path.join(dir, 'supabase/promo-tarefas/promo_tarefas_modelo.sql')));
+  assert.ok(fs.existsSync(path.join(dir, 'supabase/promo-tarefas/promo_eventos_modelo.sql')));
+  assert.ok(fs.existsSync(path.join(dir, 'supabase/functions/eventos-despachante/index.ts')));
+  assert.ok(fs.existsSync(path.join(dir, 'supabase/functions/eventos-inbox/index.ts')));
   assert.ok(!fs.existsSync(path.join(dir, 'supabase/functions/testes')));
 });
 
