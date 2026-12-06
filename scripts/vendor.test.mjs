@@ -26,6 +26,17 @@ test('cópia recém-sincronizada passa na checagem e o lock registra versão e a
   assert.equal(lock.versao, fs.readFileSync(path.join(RAIZ, 'VERSION'), 'utf8').trim());
   assert.ok(lock.pastas.src.arquivos['adapter.ts']);
   assert.ok(fs.existsSync(path.join(dir, 'scripts', 'check-promo-tarefas.mjs')));
+  // edges e migration-modelo também vão, sem os testes de banco
+  assert.ok(fs.existsSync(path.join(dir, 'supabase/functions/tarefas-inbox/index.ts')));
+  assert.ok(fs.existsSync(path.join(dir, 'supabase/functions/_shared/promo-tarefas/assinatura.ts')));
+  assert.ok(fs.existsSync(path.join(dir, 'supabase/promo-tarefas/promo_tarefas_modelo.sql')));
+  assert.ok(!fs.existsSync(path.join(dir, 'supabase/functions/testes')));
+});
+
+test('editar a edge copiada também reprova', () => {
+  const dir = sistemaDeTeste();
+  fs.appendFileSync(path.join(dir, 'supabase/functions/_shared/promo-tarefas/assinatura.ts'), '// x\n');
+  assert.deepEqual(conferir(dir), ['supabase/functions/_shared/promo-tarefas/assinatura.ts: editado']);
 });
 
 test('editar um arquivo da cópia reprova e diz qual', () => {
@@ -66,7 +77,7 @@ test('sem lock a checagem reprova', () => {
 });
 
 test('vendor-sync recusa árvore suja sem --permitir-sujo', () => {
-  const sujo = execFileSync('git', ['status', '--porcelain', '--', 'src', 'VERSION'], { cwd: RAIZ, encoding: 'utf8' }).trim();
+  const sujo = execFileSync('git', ['status', '--porcelain', '--', 'src', 'edge', 'sql', 'VERSION'], { cwd: RAIZ, encoding: 'utf8' }).trim();
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'promo-tarefas-host-'));
   if (sujo) assert.throws(() => sincronizar({ raizDestino: dir }), /não commitadas/);
   else assert.doesNotThrow(() => sincronizar({ raizDestino: dir }));
