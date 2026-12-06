@@ -36,6 +36,8 @@ export const PASTAS = {
   'edge/_shared/promo-tarefas': 'supabase/functions/_shared/promo-tarefas',
   'edge/tarefas-inbox': 'supabase/functions/tarefas-inbox',
   'edge/tarefas-api': 'supabase/functions/tarefas-api',
+  'edge/eventos-despachante': 'supabase/functions/eventos-despachante',
+  'edge/eventos-inbox': 'supabase/functions/eventos-inbox',
   sql: 'supabase/promo-tarefas',
 };
 

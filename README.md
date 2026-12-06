@@ -25,6 +25,7 @@ Ficaram no Zapp, por testarem peças do próprio Zapp e não do módulo: `zen.ta
 | `src/hospedeiro/` | Pontes finas para o que é do sistema (abrir conversa, busca de contato, cabeçalho, log) | Sim |
 | `sql/promo_tarefas_modelo.sql` | Migration-modelo: `tarefas`, quadros, colunas, checklist, comentários, anexos, eventos, regras, inbox + `acesso_usuario`; GRANT + RLS + policy juntos | Sim, em `supabase/promo-tarefas/` (referência; a PR de adoção copia para `supabase/migrations/` com a versão do repo) |
 | `edge/tarefas-inbox`, `edge/tarefas-api`, `edge/_shared/promo-tarefas` | Recebe eventos assinados e cria/fecha tarefas pelas regras; leitura/mudança assinada por outro sistema | Sim, em `supabase/functions/` |
+| `sql/promo_eventos_modelo.sql`, `edge/eventos-despachante`, `edge/eventos-inbox` | Kit de eventos (RB-004): `outbox` + entrega assinada por destino com retentativa + recebedor `evento_inbox` sem duplicar | Sim (mesmas pastas acima) |
 | `edge/testes/` | Testes da migration e das edges em Postgres descartável | Não |
 | `host-teste/` | Sistema de mentira para os testes daqui: shadcn (`@/components/ui/*`), `cn` e o CSS de tokens do Zapp | Não |
 | `scripts/vendor-sync.mjs` | Copia `src/` para um sistema e grava `.promo-tarefas.lock` | Não |
@@ -54,12 +55,19 @@ registrarAdaptadorTarefas({
 - **Assinatura:** `x-webhook-signature: sha256=<HMAC-SHA256 hex de "${x-timestamp}.${corpo}">`, janela de 5 min. Segredo por sistema: `PROMO_TAREFAS_WEBHOOK_SECRETS` (vários separados por vírgula = rotação). Sem segredo, a edge recusa tudo. Deploy das duas edges com `verify_jwt = false` (a autenticação é a assinatura).
 - **Prazo em horas úteis** fica para o RB-005 (feriados do DP V3): a regra guarda `sla_horas_uteis`; hoje o prazo só vem de um campo do evento (`prazo_campo`).
 
+## Kit de eventos (RB-004)
+
+- **Publicar** (na mesma transação do fato, por gatilho `SECURITY DEFINER` do sistema): `select eventos_publicar('pagamento.solicitado', 'supply', dados, ids, chave_unica)`. `chave_unica` evita publicar o mesmo fato 2×; `ids` são os identificadores universais da Parte 2.5.
+- **Destinos** em `evento_destinos` (URL, tipos assinados ou `*`, nome da variável com o segredo — sempre `PROMO_EVENTOS_*`; o segredo nunca fica no banco). Uma entrega por destino: destino fora do ar não segura os outros.
+- **Despachante** `eventos-despachante` (cron a cada minuto, `x-cron-secret` = `PROMO_EVENTOS_CRON_SECRET`): reserva com `SKIP LOCKED`, POST assinado, espera crescente 2→64 min, "morto" no máximo de tentativas (8 por padrão), reserva parada há 5 min volta para a fila.
+- **Recebedor** `eventos-inbox` (`PROMO_EVENTOS_WEBHOOK_SECRETS`) grava em `evento_inbox` sem duplicar; cada sistema liga o que fazer por gatilho nessa tabela. Para tarefas, o recebedor é o `tarefas-inbox` (os `ids` do envelope viram campos para as regras).
+
 ## Comandos
 
 ```bash
 bun install --frozen-lockfile
 bun run verificar          # isolamento + typecheck + testes dos scripts + testes do módulo
-bun run test:banco         # migration-modelo + edges num Postgres descartável (Docker + Deno)
+bun run test:banco         # migrations-modelo + edges em 2 Postgres descartáveis (Docker + Deno)
 node scripts/vendor-sync.mjs ~/projetos/_worktrees/<Repo>/<pasta>   # cópia para um sistema
 node scripts/check-promo-tarefas.mjs                                 # (no sistema) confere a cópia
 ```
