@@ -53,7 +53,7 @@ registrarAdaptadorTarefas({
 - **Nada é apagado** (sem DELETE para o app); o app só grava as colunas de trabalho; origem, regra, chave e conclusão são da regra.
 - **Travas:** evento repetido (`tarefa_inbox`), mesmo fato (`chave_idempotencia`), conclusão por evento idempotente; tarefa "por evento" não fecha à mão; item obrigatório do checklist pendente impede concluir à mão; `tarefas-api` decide conflito pela `versao` e respeita `campos_travados`.
 - **Assinatura:** `x-webhook-signature: sha256=<HMAC-SHA256 hex de "${x-timestamp}.${corpo}">`, janela de 5 min. Segredo por sistema: `PROMO_TAREFAS_WEBHOOK_SECRETS` (vários separados por vírgula = rotação). Sem segredo, a edge recusa tudo. Deploy das duas edges com `verify_jwt = false` (a autenticação é a assinatura).
-- **Prazo em horas úteis** fica para o RB-005 (feriados do DP V3): a regra guarda `sla_horas_uteis`; hoje o prazo só vem de um campo do evento (`prazo_campo`).
+- **Prazo em horas úteis:** a regra guarda `sla_horas_uteis`; o cálculo na tela está em `src/hooks/tasks/horasUteis.ts` (RB-002, abaixo), com os feriados vindos do DP V3 (RB-005). Na edge, hoje o prazo só vem de um campo do evento (`prazo_campo`).
 
 ## Kit de eventos (RB-004)
 
@@ -61,6 +61,23 @@ registrarAdaptadorTarefas({
 - **Destinos** em `evento_destinos` (URL, tipos assinados ou `*`, nome da variável com o segredo — sempre `PROMO_EVENTOS_*`; o segredo nunca fica no banco). Uma entrega por destino: destino fora do ar não segura os outros.
 - **Despachante** `eventos-despachante` (cron a cada minuto, `x-cron-secret` = `PROMO_EVENTOS_CRON_SECRET`): reserva com `SKIP LOCKED`, POST assinado, espera crescente 2→64 min, "morto" no máximo de tentativas (8 por padrão), reserva parada há 5 min volta para a fila.
 - **Recebedor** `eventos-inbox` (`PROMO_EVENTOS_WEBHOOK_SECRETS`) grava em `evento_inbox` sem duplicar; cada sistema liga o que fazer por gatilho nessa tabela. Para tarefas, o recebedor é o `tarefas-inbox` (os `ids` do envelope viram campos para as regras).
+
+## Peças do WorkItem (RB-002)
+
+Lógica pura (sem React nem banco), cada peça com origem citada no cabeçalho do arquivo e teste ao lado em `src/hooks/tasks/__tests__/`:
+
+| Peça | Arquivo | Origem aproveitada |
+|---|---|---|
+| Colunas configuráveis por time | `colunasPorTime.ts` | Champions `useMultiplePipelines.ts` (funil → etapas ordenadas, etapa desconhecida cai na primeira) |
+| Prazo e alerta em horas úteis + régua 5.11 | `horasUteis.ts`, `prazoUtil.ts` | Supply `kanbanSla.ts`; contas espelham as funções do DP (`calendario_somar_horas_uteis`, `calendario_horas_uteis_entre`) |
+| Checklist com item obrigatório | `checklistObrigatorio.ts` | DP `admissoesComum.ts`/`kanbanComum.ts`; mesma trava do banco (`checklist_obrigatorio`) |
+| Raias, ações em lote, filtros salvos | `quadroAvancado.ts` | Fast Gravações `KanbanBoard.tsx` (swimlanes, `handleBulkAction`, filtros no `localStorage`) |
+| Delegar, comentários, anexos | `colaboracao.ts` | tabelas `tarefa_comentarios` / `tarefa_anexos`; delegar como o Champions atribui |
+| Recorrência | `recorrencia.ts` | Champions `task_assignments.recurrence_rule` (`daily`/`weekly`/`monthly`) e `parent_recurrence_id` |
+
+**Feriados nunca ficam no código:** `horasUteis` recebe a lista como entrada (`{ feriados }`). O hospedeiro a obtém do DP V3 pela edge `calendario-api` (ação `feriados`, que já inclui os nacionais de data fixa) e passa para as funções; sem lista, só o fim de semana fica sem expediente. O expediente padrão (08:00–18:00, seg–sex, America/Sao_Paulo) é o que o DP devolve.
+
+Tela de exemplo com quadro, lista e agenda mostrando o prazo em horas úteis: `TarefasExemplo` (`src/components/tasks/exemplo/`, exportada no índice); os dados de demonstração ficam em `dadosDeExemplo.ts` e um sistema real passa os cartões e as colunas da própria fonte.
 
 ## Comandos
 
