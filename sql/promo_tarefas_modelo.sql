@@ -5,9 +5,9 @@
 -- na PR de adoção (a versão segue a regra de cada repositório). Não é aplicado
 -- daqui: este repositório não tem banco.
 --
--- Tabelas (9 do módulo + acesso_usuario): tarefas, tarefa_quadros, tarefa_colunas,
+-- Tabelas (10 do módulo + acesso_usuario): tarefas, tarefa_quadros, tarefa_colunas,
 -- tarefa_checklist, tarefa_comentarios, tarefa_anexos, tarefa_eventos,
--- regras_tarefa, tarefa_inbox. GRANT + RLS + policy na mesma migration.
+-- regras_tarefa, tarefa_inbox, tarefa_feriados. GRANT + RLS + policy na mesma migration.
 --
 -- Quem é "eu": o colaborador do DP V3 ligado ao login (`acesso_usuario`,
 -- desenho de acessos §4.5/§4.9). Conta inativa ou vencida = ninguém (corrige K5).
@@ -104,6 +104,111 @@ revoke all on function public.tarefas_meu_colaborador_id() from public, anon;
 revoke all on function public.tarefas_pode(text, uuid, uuid, text) from public, anon;
 grant execute on function public.tarefas_meu_colaborador_id() to authenticated, service_role;
 grant execute on function public.tarefas_pode(text, uuid, uuid, text) to authenticated, service_role;
+
+-- -----------------------------------------------------------------------------
+-- 0.1 Calendário: feriados espelhados do DP V3 e prazo em horas úteis
+-- -----------------------------------------------------------------------------
+-- DD-89 / DEC-02: o DP V3 é a fonte única de feriado e de expediente. Aqui só
+-- vive o espelho local, alimentado pelo evento `calendario.feriado.criado` e
+-- `calendario.feriado.removido` (RB-005). Colunas do DP: `data`, `descricao`
+-- (→ `nome`) e `tipo` (→ `origem`: nacional | estadual | municipal).
+create table if not exists public.tarefa_feriados (
+  data          date primary key,
+  nome          text,
+  origem        text,                                  -- nacional | estadual | municipal
+  atualizado_em timestamptz not null default now()
+);
+
+alter table public.tarefa_feriados enable row level security;
+revoke all on public.tarefa_feriados from anon, authenticated;
+grant select on public.tarefa_feriados to authenticated;
+grant all on public.tarefa_feriados to service_role;
+drop policy if exists tarefa_feriados_ler on public.tarefa_feriados;
+create policy tarefa_feriados_ler on public.tarefa_feriados
+  for select to authenticated using (true);           -- feriado não é dado de ninguém
+
+-- Dia útil = seg–sex fora do espelho de feriados (mesma régua do
+-- `eh_dia_util_br()` do DP V3, que também é ISODOW 1–5 menos feriado).
+create or replace function public.tarefas_eh_dia_util(p_data date)
+returns boolean
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select extract(isodow from p_data) between 1 and 5
+     and not exists (select 1 from public.tarefa_feriados f where f.data = p_data);
+$$;
+
+-- Prazo em horas úteis (RN-16, régua da Parte 5.11): fuso America/Sao_Paulo,
+-- expediente das 08:00 às 18:00 de segunda a sexta, feriado pula para o próximo
+-- dia útil. Começar fora do expediente conta a partir da próxima abertura.
+--
+-- Degradação prevista: com o espelho de feriados VAZIO a função devolve
+-- `p_inicio + p_horas` em horas corridas, nunca null. Sem o calendário do DP não
+-- há como contar hora útil, e um prazo errado em hora útil é pior que um prazo
+-- corrido explícito — a tarefa nasce com prazo de qualquer jeito (hoje nasce sem).
+create or replace function public.tarefas_prazo_horas_uteis(
+  p_inicio timestamptz,
+  p_horas numeric
+)
+returns timestamptz
+language plpgsql
+stable
+security definer
+set search_path = ''
+as $$
+declare
+  c_fuso     constant text := 'America/Sao_Paulo';
+  c_abre     constant interval := interval '8 hours';   -- 08:00
+  c_fecha    constant interval := interval '18 hours';  -- 18:00
+  v_local    timestamp;
+  v_dia      date;
+  v_resta    numeric;
+  v_disponiv numeric;
+  v_desde    timestamp;
+  v_voltas   int := 0;
+begin
+  if p_inicio is null or p_horas is null then
+    return null;
+  end if;
+  if p_horas <= 0 then
+    return p_inicio;
+  end if;
+  if not exists (select 1 from public.tarefa_feriados) then
+    return p_inicio + (p_horas * interval '1 hour');
+  end if;
+
+  v_local := p_inicio at time zone c_fuso;
+  v_resta := p_horas;
+
+  loop
+    v_voltas := v_voltas + 1;
+    if v_voltas > 4000 then                             -- ~11 anos de expediente
+      raise exception 'prazo_horas_uteis_longe_demais: % horas', p_horas using errcode = '22023';
+    end if;
+
+    v_dia := v_local::date;
+    if not public.tarefas_eh_dia_util(v_dia) or v_local >= v_dia + c_fecha then
+      v_local := (v_dia + 1) + c_abre;                  -- próxima abertura
+      continue;
+    end if;
+
+    v_desde := greatest(v_local, v_dia + c_abre);
+    v_disponiv := extract(epoch from ((v_dia + c_fecha) - v_desde)) / 3600;
+    if v_resta <= v_disponiv then
+      return (v_desde + (v_resta * interval '1 hour')) at time zone c_fuso;
+    end if;
+    v_resta := v_resta - v_disponiv;
+    v_local := (v_dia + 1) + c_abre;
+  end loop;
+end;
+$$;
+
+revoke all on function public.tarefas_eh_dia_util(date) from public, anon;
+revoke all on function public.tarefas_prazo_horas_uteis(timestamptz, numeric) from public, anon;
+grant execute on function public.tarefas_eh_dia_util(date) to authenticated, service_role;
+grant execute on function public.tarefas_prazo_horas_uteis(timestamptz, numeric) to authenticated, service_role;
 
 -- -----------------------------------------------------------------------------
 -- 1. Quadros e colunas (cada coluna aponta para um dos 6 status padrão)
@@ -497,6 +602,22 @@ begin
     return jsonb_build_object('repetido', true, 'criadas', '[]'::jsonb, 'concluidas', '[]'::jsonb);
   end if;
 
+  -- Espelho do calendário do DP V3 (DD-89): o mesmo caminho assinado do inbox,
+  -- com a trava 1 acima garantindo que o evento repetido não aplica duas vezes.
+  if p_tipo in ('calendario.feriado.criado', 'calendario.feriado.removido') then
+    if nullif(p_dados->>'data', '') is null then
+      raise exception 'calendario_feriado_sem_data' using errcode = '22023';
+    end if;
+    if p_tipo = 'calendario.feriado.criado' then
+      insert into public.tarefa_feriados (data, nome, origem)
+      values ((p_dados->>'data')::date, nullif(p_dados->>'nome', ''), nullif(p_dados->>'origem', ''))
+      on conflict (data) do update
+        set nome = excluded.nome, origem = excluded.origem, atualizado_em = now();
+    else
+      delete from public.tarefa_feriados where data = (p_dados->>'data')::date;
+    end if;
+  end if;
+
   -- Criar
   for r in select * from public.regras_tarefa where ativa and evento = p_tipo order by criado_em, id loop
     continue when not public.tarefas_avaliar_condicao(r.condicao, p_dados);
@@ -506,9 +627,15 @@ begin
                 when 'campo' then nullif(public.tarefas_valor(p_dados, r.responsavel->>'campo') #>> '{}', '')::uuid
                 else null                                   -- fila do time
               end;
-    v_prazo := case when r.prazo_campo is not null
-                    then nullif(public.tarefas_valor(p_dados, r.prazo_campo) #>> '{}', '')::timestamptz
-                    else null end;                         -- prazo em horas úteis: RB-005 (DP V3)
+    -- Prazo: data pronta no evento vence; senão, SLA da regra em horas úteis
+    -- (RB-005 · DD-89, §0.1). Antes desta linha a tarefa nascia sem prazo e sem SLA.
+    v_prazo := case
+                 when r.prazo_campo is not null
+                   then nullif(public.tarefas_valor(p_dados, r.prazo_campo) #>> '{}', '')::timestamptz
+                 when r.sla_horas_uteis is not null
+                   then public.tarefas_prazo_horas_uteis(now(), r.sla_horas_uteis)
+                 else null
+               end;
 
     -- Trava 2: mesma chave de negócio por regra = mesma tarefa.
     insert into public.tarefas (
