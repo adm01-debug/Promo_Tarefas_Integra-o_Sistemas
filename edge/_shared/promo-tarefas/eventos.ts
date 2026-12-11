@@ -8,6 +8,7 @@
  */
 import { z, type ZodError } from 'https://deno.land/x/zod@v3.22.4/mod.ts';
 import { cabecalhosAssinados } from './assinatura.ts';
+import { validarContrato } from './contrato.ts';
 import { json, lerPostAssinado, UUID } from './http.ts';
 
 export interface Envelope {
@@ -180,9 +181,21 @@ export interface CaixaDeEntrada {
   receber(envelope: Envelope): Promise<boolean>;
 }
 
+/**
+ * Quanto o recebedor cobra do contrato registrado (contratos/registro.json):
+ * `off` nada (como antes desta etapa), `avisar` registra no log e aceita,
+ * `exigir` recusa com 422. Vem de PROMO_EVENTOS_CONTRATO.
+ */
+export type ModoContrato = 'off' | 'avisar' | 'exigir';
+
+export function lerModoContrato(valor: string | undefined): ModoContrato {
+  return valor === 'avisar' || valor === 'exigir' ? valor : 'off';
+}
+
 export function criarHandlerRecebedor(opts: {
   segredos: string[];
   caixa: CaixaDeEntrada;
+  modoContrato?: ModoContrato;
   agoraMs?: () => number;
   logErro?: (...args: unknown[]) => void;
 }): (req: Request) => Promise<Response> {
@@ -191,6 +204,25 @@ export function criarHandlerRecebedor(opts: {
     if ('resposta' in lido) return lido.resposta;
     const r = lerEnvelope(lido.corpo);
     if ('erro' in r) return json({ erro: r.erro }, 400);
+    const modo = opts.modoContrato ?? 'off';
+    if (modo !== 'off') {
+      const log = opts.logErro ?? console.error;
+      const e = r.envelope;
+      let conferencia: { ok: boolean; erros: string[] } | null = null;
+      try {
+        conferencia = validarContrato(e.tipo, e.versao ?? 1, { ids: e.ids, dados: e.dados });
+      } catch {
+        // Tipo (ou versao) que ninguem registrou: em `exigir` nao entra calado.
+        if (modo === 'exigir') return json({ erro: 'contrato_nao_registrado', tipo: e.tipo, versao: e.versao ?? 1 }, 422);
+        log('eventos-inbox: contrato_nao_registrado', e.tipo, e.versao ?? 1, e.evento_id);
+      }
+      if (conferencia && !conferencia.ok) {
+        if (modo === 'exigir') {
+          return json({ erro: 'contrato_invalido', tipo: e.tipo, versao: e.versao ?? 1, detalhes: conferencia.erros }, 422);
+        }
+        log('eventos-inbox: contrato_invalido', e.tipo, e.evento_id, conferencia.erros.join(' | '));
+      }
+    }
     try {
       const novo = await opts.caixa.receber(r.envelope);
       return json({ ok: true, repetido: !novo });
