@@ -1,0 +1,335 @@
+// GERADO por scripts/check-contratos.mjs. Nao edite a mao:
+// `node scripts/check-contratos.mjs` reprova a PR se este arquivo estiver velho.
+// Fonte: contratos/registro.json + contratos/eventos/<tipo>/v<n>.json
+
+export interface EventoRegistrado {
+  tipo: string;
+  versao: number;
+  evento_matriz: number;
+  dono: string;
+  destinos: string[];
+  schema: string;
+}
+
+export interface Registro {
+  versao_registro: number;
+  atualizado_em: string;
+  eventos: EventoRegistrado[];
+}
+
+export const REGISTRO: Registro = {
+  "versao_registro": 1,
+  "atualizado_em": "2026-12-11",
+  "eventos": [
+    {
+      "tipo": "acesso.provisionar",
+      "versao": 1,
+      "evento_matriz": 47,
+      "dono": "Departamento_Pessoal_V3",
+      "destinos": [
+        "todos os sistemas (receptor acesso-sync, componente promo-acessos)"
+      ],
+      "schema": "contratos/eventos/acesso.provisionar/v1.json"
+    },
+    {
+      "tipo": "acesso.revogar",
+      "versao": 1,
+      "evento_matriz": 47,
+      "dono": "Departamento_Pessoal_V3",
+      "destinos": [
+        "todos os sistemas (receptor acesso-sync, componente promo-acessos)"
+      ],
+      "schema": "contratos/eventos/acesso.revogar/v1.json"
+    },
+    {
+      "tipo": "champions.pedido.status",
+      "versao": 1,
+      "evento_matriz": 42,
+      "dono": "Promo_Champions_V2.1",
+      "destinos": [
+        "Zapp_Web_V2"
+      ],
+      "schema": "contratos/eventos/champions.pedido.status/v1.json"
+    },
+    {
+      "tipo": "coleta.realizada",
+      "versao": 1,
+      "evento_matriz": 20,
+      "dono": "Loggi_Flow_V2",
+      "destinos": [
+        "Estoki_V2"
+      ],
+      "schema": "contratos/eventos/coleta.realizada/v1.json"
+    },
+    {
+      "tipo": "compra.emitida",
+      "versao": 1,
+      "evento_matriz": 15,
+      "dono": "Promo_Supply_V2",
+      "destinos": [
+        "Promo_Champions_V2.1",
+        "Estoki_V2"
+      ],
+      "schema": "contratos/eventos/compra.emitida/v1.json"
+    },
+    {
+      "tipo": "gravacao.concluida",
+      "versao": 1,
+      "evento_matriz": 24,
+      "dono": "Fast_Gravacoes_V2",
+      "destinos": [
+        "Promo_Champions_V2.1",
+        "Estoki_V2"
+      ],
+      "schema": "contratos/eventos/gravacao.concluida/v1.json"
+    },
+    {
+      "tipo": "manuseio.concluido",
+      "versao": 1,
+      "evento_matriz": 25,
+      "dono": "Fast_Gravacoes_V2",
+      "destinos": [
+        "Estoki_V2",
+        "Promo_Champions_V2.1"
+      ],
+      "schema": "contratos/eventos/manuseio.concluido/v1.json"
+    },
+    {
+      "tipo": "nf.autorizada",
+      "versao": 1,
+      "evento_matriz": 26,
+      "dono": "Promo_Finance_V2",
+      "destinos": [
+        "Estoki_V2",
+        "Loggi_Flow_V2",
+        "Promo_Champions_V2.1"
+      ],
+      "schema": "contratos/eventos/nf.autorizada/v1.json"
+    },
+    {
+      "tipo": "ocorrencia.aberta",
+      "versao": 1,
+      "evento_matriz": 22,
+      "dono": "Estoki_V2",
+      "destinos": [
+        "Promo_Supply_V2",
+        "Promo_Finance_V2"
+      ],
+      "schema": "contratos/eventos/ocorrencia.aberta/v1.json"
+    },
+    {
+      "tipo": "orcamento.criado",
+      "versao": 1,
+      "evento_matriz": 4,
+      "dono": "Promo_Gifts_V4",
+      "destinos": [
+        "Promo_Champions_V2.1"
+      ],
+      "schema": "contratos/eventos/orcamento.criado/v1.json"
+    },
+    {
+      "tipo": "os.aberta",
+      "versao": 1,
+      "evento_matriz": 12,
+      "dono": "Promo_Champions_V2.1",
+      "destinos": [
+        "Promo_Design_V2"
+      ],
+      "schema": "contratos/eventos/os.aberta/v1.json"
+    },
+    {
+      "tipo": "os.fechada",
+      "versao": 1,
+      "evento_matriz": 13,
+      "dono": "Promo_Design_V2",
+      "destinos": [
+        "Fast_Gravacoes_V2",
+        "Promo_Supply_V2",
+        "Promo_Champions_V2.1"
+      ],
+      "schema": "contratos/eventos/os.fechada/v1.json"
+    },
+    {
+      "tipo": "pagamento.efetuado",
+      "versao": 1,
+      "evento_matriz": 16,
+      "dono": "Promo_Finance_V2",
+      "destinos": [
+        "Promo_Supply_V2",
+        "Promo_Champions_V2.1"
+      ],
+      "schema": "contratos/eventos/pagamento.efetuado/v1.json"
+    },
+    {
+      "tipo": "pedido.alterado",
+      "versao": 1,
+      "evento_matriz": 33,
+      "dono": "Promo_Champions_V2.1",
+      "destinos": [
+        "Promo_Design_V2",
+        "Promo_Supply_V2",
+        "Fast_Gravacoes_V2",
+        "Estoki_V2",
+        "Loggi_Flow_V2",
+        "Lalamove_V2"
+      ],
+      "schema": "contratos/eventos/pedido.alterado/v1.json"
+    },
+    {
+      "tipo": "pedido.cancelado",
+      "versao": 1,
+      "evento_matriz": 33,
+      "dono": "Promo_Champions_V2.1",
+      "destinos": [
+        "Promo_Design_V2",
+        "Promo_Supply_V2",
+        "Fast_Gravacoes_V2",
+        "Estoki_V2",
+        "Loggi_Flow_V2",
+        "Lalamove_V2"
+      ],
+      "schema": "contratos/eventos/pedido.cancelado/v1.json"
+    },
+    {
+      "tipo": "pedido.criado",
+      "versao": 1,
+      "evento_matriz": 9,
+      "dono": "Promo_Champions_V2.1",
+      "destinos": [
+        "Promo_Finance_V2",
+        "Promo_Supply_V2",
+        "Promo_Design_V2",
+        "Estoki_V2",
+        "Loggi_Flow_V2",
+        "Singu_V2",
+        "Promo_Gifts_V4"
+      ],
+      "schema": "contratos/eventos/pedido.criado/v1.json"
+    },
+    {
+      "tipo": "pedido.despachado",
+      "versao": 1,
+      "evento_matriz": 29,
+      "dono": "Loggi_Flow_V2",
+      "destinos": [
+        "Promo_Champions_V2.1",
+        "Zapp_Web_V2"
+      ],
+      "schema": "contratos/eventos/pedido.despachado/v1.json"
+    },
+    {
+      "tipo": "pedido.entregue",
+      "versao": 1,
+      "evento_matriz": 30,
+      "dono": "Loggi_Flow_V2",
+      "destinos": [
+        "Promo_Champions_V2.1",
+        "Promo_Finance_V2"
+      ],
+      "schema": "contratos/eventos/pedido.entregue/v1.json"
+    },
+    {
+      "tipo": "produto.variante.indisponivel",
+      "versao": 1,
+      "evento_matriz": 33,
+      "dono": "Promo_Gifts_V4",
+      "destinos": [
+        "Promo_Champions_V2.1",
+        "Promo_Supply_V2",
+        "Promo_Design_V2"
+      ],
+      "schema": "contratos/eventos/produto.variante.indisponivel/v1.json"
+    },
+    {
+      "tipo": "romaneio.pronto",
+      "versao": 1,
+      "evento_matriz": 28,
+      "dono": "Estoki_V2",
+      "destinos": [
+        "Loggi_Flow_V2"
+      ],
+      "schema": "contratos/eventos/romaneio.pronto/v1.json"
+    },
+    {
+      "tipo": "tarefa.atualizada",
+      "versao": 1,
+      "evento_matriz": 46,
+      "dono": "promo-tarefas (sistema dono da tarefa)",
+      "destinos": [
+        "Zapp_Web_V2"
+      ],
+      "schema": "contratos/eventos/tarefa.atualizada/v1.json"
+    },
+    {
+      "tipo": "tarefa.cancelada",
+      "versao": 1,
+      "evento_matriz": 46,
+      "dono": "promo-tarefas (sistema dono da tarefa)",
+      "destinos": [
+        "Zapp_Web_V2"
+      ],
+      "schema": "contratos/eventos/tarefa.cancelada/v1.json"
+    },
+    {
+      "tipo": "tarefa.concluida",
+      "versao": 1,
+      "evento_matriz": 46,
+      "dono": "promo-tarefas (sistema dono da tarefa)",
+      "destinos": [
+        "Zapp_Web_V2"
+      ],
+      "schema": "contratos/eventos/tarefa.concluida/v1.json"
+    },
+    {
+      "tipo": "tarefa.criada",
+      "versao": 1,
+      "evento_matriz": 46,
+      "dono": "promo-tarefas (sistema dono da tarefa)",
+      "destinos": [
+        "Zapp_Web_V2"
+      ],
+      "schema": "contratos/eventos/tarefa.criada/v1.json"
+    },
+    {
+      "tipo": "triagem.ok",
+      "versao": 1,
+      "evento_matriz": 22,
+      "dono": "Estoki_V2",
+      "destinos": [
+        "Fast_Gravacoes_V2",
+        "Promo_Finance_V2",
+        "Promo_Supply_V2",
+        "Promo_Champions_V2.1"
+      ],
+      "schema": "contratos/eventos/triagem.ok/v1.json"
+    }
+  ]
+};
+
+export const ESQUEMAS: Record<string, Record<string, unknown>> = {
+  "acesso.provisionar@1": {"$schema":"https://json-schema.org/draft/2020-12/schema","$id":"promo-tarefas/contratos/eventos/acesso.provisionar/v1","title":"Central de Acessos manda provisionar acesso (RB-161: em menos de 5 min)","description":"Evento 47 da matriz de integracoes. Dono: Departamento_Pessoal_V3.","type":"object","required":["ids","dados"],"additionalProperties":false,"properties":{"ids":{"type":"object","required":["dp_colaborador_id"],"properties":{"dp_colaborador_id":{"type":"string","minLength":1},"dp_cargo_id":{"type":"string","minLength":1},"dp_departamento_id":{"type":"string","minLength":1}},"additionalProperties":false},"dados":{"type":"object","required":["sistema","perfil","vigencia"],"properties":{"sistema":{"type":"string","minLength":1,"description":"qual sistema do ecossistema"},"perfil":{"type":"string","minLength":1,"description":"papel dentro do sistema"},"vigencia":{"type":"object","required":["inicio"],"additionalProperties":true,"properties":{"inicio":{"type":"string","format":"date-time"},"fim":{"type":"string","format":"date-time","description":"nulo = sem prazo"}}},"motivo":{"type":"string","minLength":1}},"additionalProperties":true}}},
+  "acesso.revogar@1": {"$schema":"https://json-schema.org/draft/2020-12/schema","$id":"promo-tarefas/contratos/eventos/acesso.revogar/v1","title":"Central de Acessos manda revogar acesso (RB-161: em menos de 5 min)","description":"Evento 47 da matriz de integracoes. Dono: Departamento_Pessoal_V3.","type":"object","required":["ids","dados"],"additionalProperties":false,"properties":{"ids":{"type":"object","required":["dp_colaborador_id"],"properties":{"dp_colaborador_id":{"type":"string","minLength":1},"dp_cargo_id":{"type":"string","minLength":1},"dp_departamento_id":{"type":"string","minLength":1}},"additionalProperties":false},"dados":{"type":"object","required":["sistema","vigencia"],"properties":{"sistema":{"type":"string","minLength":1,"description":"qual sistema do ecossistema"},"perfil":{"type":"string","minLength":1,"description":"papel dentro do sistema"},"vigencia":{"type":"object","required":["inicio"],"additionalProperties":true,"properties":{"inicio":{"type":"string","format":"date-time"},"fim":{"type":"string","format":"date-time","description":"nulo = sem prazo"}}},"motivo":{"type":"string","minLength":1}},"additionalProperties":true}}},
+  "champions.pedido.status@1": {"$schema":"https://json-schema.org/draft/2020-12/schema","$id":"promo-tarefas/contratos/eventos/champions.pedido.status/v1","title":"Etapa e prazo do pedido para a tela de quem atende o cliente","description":"Evento 42 da matriz de integracoes. Dono: Promo_Champions_V2.1.","type":"object","required":["ids","dados"],"additionalProperties":false,"properties":{"ids":{"type":"object","required":["champions_pedido_id"],"properties":{"champions_pedido_id":{"type":"string","minLength":1},"singu_empresa_id":{"type":"string","minLength":1},"champions_item_id":{"type":"string","minLength":1},"zapp_conversa_id":{"type":"string","minLength":1}},"additionalProperties":false},"dados":{"type":"object","required":["etapa","prazo_situacao"],"properties":{"etapa":{"type":"string","minLength":1,"description":"etapa atual na jornada"},"prazo_situacao":{"type":"string","enum":["normal","risco","atrasado"]},"previsao_entrega":{"type":"string","format":"date-time"},"atualizado_em":{"type":"string","format":"date-time"}},"additionalProperties":true}}},
+  "coleta.realizada@1": {"$schema":"https://json-schema.org/draft/2020-12/schema","$id":"promo-tarefas/contratos/eventos/coleta.realizada/v1","title":"Coleta no fornecedor realizada; abre o recebimento no Estoki","description":"Evento 20 da matriz de integracoes. Dono: Loggi_Flow_V2.","type":"object","required":["ids","dados"],"additionalProperties":false,"properties":{"ids":{"type":"object","required":["loggi_coleta_id","supply_pedido_compra_id"],"properties":{"loggi_coleta_id":{"type":"string","minLength":1},"supply_pedido_compra_id":{"type":"string","minLength":1},"singu_fornecedor_id":{"type":"string","minLength":1},"champions_pedido_id":{"type":"string","minLength":1}},"additionalProperties":false},"dados":{"type":"object","required":["coletado_em","itens"],"properties":{"coletado_em":{"type":"string","format":"date-time"},"volumes":{"type":"integer"},"itens":{"type":"array","minItems":1,"items":{"type":"object","required":["champions_item_id","quantidade","peso_kg"],"properties":{"champions_item_id":{"type":"string","minLength":1},"quantidade":{"type":"number","description":"quantidade do item nesta remessa/coleta"},"peso_kg":{"type":"number","description":"peso real em kg, fonte do rateio de frete por peso (RN de rateio)"}},"additionalProperties":true}}},"additionalProperties":true}}},
+  "compra.emitida@1": {"$schema":"https://json-schema.org/draft/2020-12/schema","$id":"promo-tarefas/contratos/eventos/compra.emitida/v1","title":"Ordem de compra emitida ao fornecedor, com previsao de chegada","description":"Evento 15 da matriz de integracoes. Dono: Promo_Supply_V2.","type":"object","required":["ids","dados"],"additionalProperties":false,"properties":{"ids":{"type":"object","required":["supply_pedido_compra_id","champions_pedido_id","singu_fornecedor_id"],"properties":{"supply_pedido_compra_id":{"type":"string","minLength":1},"champions_pedido_id":{"type":"string","minLength":1},"singu_fornecedor_id":{"type":"string","minLength":1},"champions_item_id":{"type":"string","minLength":1},"finance_centro_custo_id":{"type":"string","minLength":1}},"additionalProperties":false},"dados":{"type":"object","required":["numero","valor_total","previsao_chegada"],"properties":{"numero":{"type":"string","minLength":1},"valor_total":{"type":"number"},"previsao_chegada":{"type":"string","format":"date-time"},"moeda":{"type":"string","minLength":1},"itens":{"type":"array","minItems":1,"items":{"type":"object","required":["champions_item_id","quantidade"],"properties":{"champions_item_id":{"type":"string","minLength":1},"quantidade":{"type":"number"},"valor_unitario":{"type":"number"}},"additionalProperties":true}}},"additionalProperties":true}}},
+  "gravacao.concluida@1": {"$schema":"https://json-schema.org/draft/2020-12/schema","$id":"promo-tarefas/contratos/eventos/gravacao.concluida/v1","title":"Gravacao do item concluida no Fast","description":"Evento 24 da matriz de integracoes. Dono: Fast_Gravacoes_V2.","type":"object","required":["ids","dados"],"additionalProperties":false,"properties":{"ids":{"type":"object","required":["fast_ordem_id","champions_pedido_id","champions_item_id"],"properties":{"fast_ordem_id":{"type":"string","minLength":1},"champions_pedido_id":{"type":"string","minLength":1},"champions_item_id":{"type":"string","minLength":1},"design_os_id":{"type":"string","minLength":1},"gifts_tecnica_id":{"type":"string","minLength":1}},"additionalProperties":false},"dados":{"type":"object","required":["concluido_em","quantidade"],"properties":{"concluido_em":{"type":"string","format":"date-time"},"quantidade":{"type":"number"},"refugo":{"type":"number"}},"additionalProperties":true}}},
+  "manuseio.concluido@1": {"$schema":"https://json-schema.org/draft/2020-12/schema","$id":"promo-tarefas/contratos/eventos/manuseio.concluido/v1","title":"Manuseio/embalagem concluido; remessa pronta para expedicao","description":"Evento 25 da matriz de integracoes. Dono: Fast_Gravacoes_V2.","type":"object","required":["ids","dados"],"additionalProperties":false,"properties":{"ids":{"type":"object","required":["fast_ordem_id","champions_pedido_id","champions_item_id"],"properties":{"fast_ordem_id":{"type":"string","minLength":1},"champions_pedido_id":{"type":"string","minLength":1},"champions_item_id":{"type":"string","minLength":1},"design_os_id":{"type":"string","minLength":1}},"additionalProperties":false},"dados":{"type":"object","required":["concluido_em","quantidade"],"properties":{"concluido_em":{"type":"string","format":"date-time"},"quantidade":{"type":"number"},"volumes":{"type":"integer"}},"additionalProperties":true}}},
+  "nf.autorizada@1": {"$schema":"https://json-schema.org/draft/2020-12/schema","$id":"promo-tarefas/contratos/eventos/nf.autorizada/v1","title":"NF autorizada pela SEFAZ: libera expedicao e despacho","description":"Evento 26 da matriz de integracoes. Dono: Promo_Finance_V2.","type":"object","required":["ids","dados"],"additionalProperties":false,"properties":{"ids":{"type":"object","required":["finance_nf_id","champions_pedido_id","finance_empresa_id"],"properties":{"finance_nf_id":{"type":"string","minLength":1},"champions_pedido_id":{"type":"string","minLength":1},"finance_empresa_id":{"type":"string","minLength":1},"finance_titulo_id":{"type":"string","minLength":1},"singu_empresa_id":{"type":"string","minLength":1}},"additionalProperties":false},"dados":{"type":"object","required":["numero","chave","autorizada_em","valor_total"],"properties":{"numero":{"type":"string","minLength":1},"serie":{"type":"string","minLength":1},"chave":{"type":"string","minLength":1,"description":"chave de 44 digitos"},"autorizada_em":{"type":"string","format":"date-time"},"valor_total":{"type":"number"},"danfe_url":{"type":"string","minLength":1},"modo_fiscal":{"type":"string","minLength":1}},"additionalProperties":true}}},
+  "ocorrencia.aberta@1": {"$schema":"https://json-schema.org/draft/2020-12/schema","$id":"promo-tarefas/contratos/eventos/ocorrencia.aberta/v1","title":"Divergencia no recebimento: retem o saldo do fornecedor (RN-34)","description":"Evento 22 da matriz de integracoes. Dono: Estoki_V2.","type":"object","required":["ids","dados"],"additionalProperties":false,"properties":{"ids":{"type":"object","required":["supply_pedido_compra_id","champions_item_id"],"properties":{"supply_pedido_compra_id":{"type":"string","minLength":1},"champions_item_id":{"type":"string","minLength":1},"singu_fornecedor_id":{"type":"string","minLength":1},"champions_pedido_id":{"type":"string","minLength":1}},"additionalProperties":false},"dados":{"type":"object","required":["ocorrencia_id","quantidade_divergente","motivo"],"properties":{"ocorrencia_id":{"type":"string","minLength":1,"description":"id da ocorrencia no Estoki"},"quantidade_divergente":{"type":"number"},"motivo":{"type":"string","minLength":1},"aberta_em":{"type":"string","format":"date-time"}},"additionalProperties":true}}},
+  "orcamento.criado@1": {"$schema":"https://json-schema.org/draft/2020-12/schema","$id":"promo-tarefas/contratos/eventos/orcamento.criado/v1","title":"Orcamento montado no Gifts chega ao Champions com itens","description":"Evento 4 da matriz de integracoes. Dono: Promo_Gifts_V4.","type":"object","required":["ids","dados"],"additionalProperties":false,"properties":{"ids":{"type":"object","required":["gifts_orcamento_id","singu_empresa_id"],"properties":{"gifts_orcamento_id":{"type":"string","minLength":1},"singu_empresa_id":{"type":"string","minLength":1},"singu_contato_id":{"type":"string","minLength":1}},"additionalProperties":false},"dados":{"type":"object","required":["numero","validade","itens"],"properties":{"numero":{"type":"string","minLength":1,"description":"ORC-..."},"validade":{"type":"string","format":"date-time","description":"fim da validade do orcamento"},"valor_total":{"type":"number"},"itens":{"type":"array","minItems":1,"items":{"type":"object","required":["gifts_produto_id","quantidade"],"properties":{"gifts_produto_id":{"type":"string","minLength":1},"gifts_variante_id":{"type":"string","minLength":1},"gifts_tecnica_id":{"type":"string","minLength":1},"gifts_area_id":{"type":"string","minLength":1},"quantidade":{"type":"number"},"valor_unitario":{"type":"number"}},"additionalProperties":true}}},"additionalProperties":true}}},
+  "os.aberta@1": {"$schema":"https://json-schema.org/draft/2020-12/schema","$id":"promo-tarefas/contratos/eventos/os.aberta/v1","title":"Item do pedido abre a O.S. de arte no Design","description":"Evento 12 da matriz de integracoes. Dono: Promo_Champions_V2.1.","type":"object","required":["ids","dados"],"additionalProperties":false,"properties":{"ids":{"type":"object","required":["champions_pedido_id","champions_item_id"],"properties":{"champions_pedido_id":{"type":"string","minLength":1},"champions_item_id":{"type":"string","minLength":1},"design_os_id":{"type":"string","minLength":1},"gifts_produto_id":{"type":"string","minLength":1},"gifts_area_id":{"type":"string","minLength":1},"singu_empresa_id":{"type":"string","minLength":1}},"additionalProperties":false},"dados":{"type":"object","required":["prazo"],"properties":{"prazo":{"type":"string","format":"date-time","description":"prazo da arte"},"observacoes":{"type":"string","minLength":1},"tecnica":{"type":"string","minLength":1}},"additionalProperties":true}}},
+  "os.fechada@1": {"$schema":"https://json-schema.org/draft/2020-12/schema","$id":"promo-tarefas/contratos/eventos/os.fechada/v1","title":"Arte aprovada fecha a O.S. e libera a producao","description":"Evento 13 da matriz de integracoes. Dono: Promo_Design_V2.","type":"object","required":["ids","dados"],"additionalProperties":false,"properties":{"ids":{"type":"object","required":["design_os_id","champions_pedido_id","champions_item_id"],"properties":{"design_os_id":{"type":"string","minLength":1},"champions_pedido_id":{"type":"string","minLength":1},"champions_item_id":{"type":"string","minLength":1},"gifts_area_id":{"type":"string","minLength":1},"fast_ordem_id":{"type":"string","minLength":1}},"additionalProperties":false},"dados":{"type":"object","required":["arte_url","mockup_url","cores"],"properties":{"arte_url":{"type":"string","minLength":1,"description":"arquivo no armazenamento do dono; nunca o arquivo dentro do evento"},"mockup_url":{"type":"string","minLength":1},"cores":{"type":"array","minItems":1,"items":{"type":"string","minLength":1}},"pedido_numero":{"type":"string","minLength":1},"aprovado_em":{"type":"string","format":"date-time"}},"additionalProperties":true}}},
+  "pagamento.efetuado@1": {"$schema":"https://json-schema.org/draft/2020-12/schema","$id":"promo-tarefas/contratos/eventos/pagamento.efetuado/v1","title":"Parcela do fornecedor paga: o Supply para de cobrar e a compra anda","description":"Evento 16 da matriz de integracoes. Dono: Promo_Finance_V2.","type":"object","required":["ids","dados"],"additionalProperties":false,"properties":{"ids":{"type":"object","required":["supply_pedido_compra_id"],"properties":{"supply_pedido_compra_id":{"type":"string","minLength":1},"singu_fornecedor_id":{"type":"string","minLength":1},"finance_titulo_id":{"type":"string","minLength":1},"champions_pedido_id":{"type":"string","minLength":1}},"additionalProperties":false},"dados":{"type":"object","required":["parcela_numero","pagamento_id","valor","comprovante"],"properties":{"parcela_numero":{"type":"integer"},"pagamento_id":{"type":"string","minLength":1,"description":"id do pagamento no Finance"},"valor":{"type":"number"},"comprovante":{"type":"string","minLength":1,"description":"link do comprovante no armazenamento do Finance"},"pago_em":{"type":"string","format":"date-time"},"chave_pix_id":{"type":"string","minLength":1,"description":"qual chave validada do Singu foi usada (DD-43)"}},"additionalProperties":true}}},
+  "pedido.alterado@1": {"$schema":"https://json-schema.org/draft/2020-12/schema","$id":"promo-tarefas/contratos/eventos/pedido.alterado/v1","title":"Pedido alterado depois de comecar: quem ja gastou precisa saber o que fazer com o sinal","description":"Evento 33 da matriz de integracoes. Dono: Promo_Champions_V2.1.","type":"object","required":["ids","dados"],"additionalProperties":false,"properties":{"ids":{"type":"object","required":["champions_pedido_id","champions_item_id"],"properties":{"champions_pedido_id":{"type":"string","minLength":1},"champions_item_id":{"type":"string","minLength":1},"design_os_id":{"type":"string","minLength":1},"supply_pedido_compra_id":{"type":"string","minLength":1},"fast_ordem_id":{"type":"string","minLength":1},"loggi_coleta_id":{"type":"string","minLength":1}},"additionalProperties":false},"dados":{"type":"object","required":["fase_em_que_cancelou","motivo","custo_incorrido","destino_do_sinal"],"properties":{"fase_em_que_cancelou":{"type":"string","minLength":1,"description":"arte, compra, gravacao, expedicao, transporte"},"motivo":{"type":"string","minLength":1},"custo_incorrido":{"type":"number","description":"quanto ja foi gasto; 0 quando nada foi gasto, nunca ausente"},"destino_do_sinal":{"type":"string","enum":["devolver","retido","credito_cliente","abater_em_outro_pedido"]},"alterado_para":{"type":"object","additionalProperties":true,"properties":{"quantidade":{"type":"number"},"prazo":{"type":"string","format":"date-time"}}}},"additionalProperties":true}}},
+  "pedido.cancelado@1": {"$schema":"https://json-schema.org/draft/2020-12/schema","$id":"promo-tarefas/contratos/eventos/pedido.cancelado/v1","title":"Pedido cancelado depois de comecar: quem ja gastou precisa saber o que fazer com o sinal","description":"Evento 33 da matriz de integracoes. Dono: Promo_Champions_V2.1.","type":"object","required":["ids","dados"],"additionalProperties":false,"properties":{"ids":{"type":"object","required":["champions_pedido_id","champions_item_id"],"properties":{"champions_pedido_id":{"type":"string","minLength":1},"champions_item_id":{"type":"string","minLength":1},"design_os_id":{"type":"string","minLength":1},"supply_pedido_compra_id":{"type":"string","minLength":1},"fast_ordem_id":{"type":"string","minLength":1},"loggi_coleta_id":{"type":"string","minLength":1}},"additionalProperties":false},"dados":{"type":"object","required":["fase_em_que_cancelou","motivo","custo_incorrido","destino_do_sinal"],"properties":{"fase_em_que_cancelou":{"type":"string","minLength":1,"description":"arte, compra, gravacao, expedicao, transporte"},"motivo":{"type":"string","minLength":1},"custo_incorrido":{"type":"number","description":"quanto ja foi gasto; 0 quando nada foi gasto, nunca ausente"},"destino_do_sinal":{"type":"string","enum":["devolver","retido","credito_cliente","abater_em_outro_pedido"]},"alterado_para":{"type":"object","additionalProperties":true,"properties":{"quantidade":{"type":"number"},"prazo":{"type":"string","format":"date-time"}}}},"additionalProperties":true}}},
+  "pedido.criado@1": {"$schema":"https://json-schema.org/draft/2020-12/schema","$id":"promo-tarefas/contratos/eventos/pedido.criado/v1","title":"Pedido formalizado no Champions por item, com valor e prazo","description":"Evento 9 da matriz de integracoes. Dono: Promo_Champions_V2.1.","type":"object","required":["ids","dados"],"additionalProperties":false,"properties":{"ids":{"type":"object","required":["champions_pedido_id","champions_item_id","singu_empresa_id"],"properties":{"champions_pedido_id":{"type":"string","minLength":1},"champions_item_id":{"type":"string","minLength":1},"singu_empresa_id":{"type":"string","minLength":1},"gifts_orcamento_id":{"type":"string","minLength":1},"singu_contato_id":{"type":"string","minLength":1},"singu_endereco_id":{"type":"string","minLength":1},"dp_colaborador_id":{"type":"string","minLength":1}},"additionalProperties":false},"dados":{"type":"object","required":["numero","valor_total","prazo_dias","item"],"properties":{"numero":{"type":"string","minLength":1},"valor_total":{"type":"number","description":"valor do pedido; sem ele o Supply trava na triagem (V2-OP-11)"},"valor_liquido":{"type":"number"},"prazo_dias":{"type":"integer","description":"prazo acordado em dias"},"cnpj":{"type":"string","minLength":1},"empresa":{"type":"string","minLength":1},"solicitante_email":{"type":"string","minLength":1},"item":{"type":"object","required":["gifts_produto_id","quantidade"],"additionalProperties":true,"properties":{"gifts_produto_id":{"type":"string","minLength":1},"gifts_variante_id":{"type":"string","minLength":1},"gifts_tecnica_id":{"type":"string","minLength":1},"quantidade":{"type":"number"},"valor_unitario":{"type":"number"}}}},"additionalProperties":true}}},
+  "pedido.despachado@1": {"$schema":"https://json-schema.org/draft/2020-12/schema","$id":"promo-tarefas/contratos/eventos/pedido.despachado/v1","title":"Remessa despachada ao cliente","description":"Evento 29 da matriz de integracoes. Dono: Loggi_Flow_V2.","type":"object","required":["ids","dados"],"additionalProperties":false,"properties":{"ids":{"type":"object","required":["champions_pedido_id","loggi_entrega_id"],"properties":{"champions_pedido_id":{"type":"string","minLength":1},"loggi_entrega_id":{"type":"string","minLength":1},"loggi_coleta_id":{"type":"string","minLength":1},"singu_empresa_id":{"type":"string","minLength":1},"singu_endereco_id":{"type":"string","minLength":1},"finance_nf_id":{"type":"string","minLength":1}},"additionalProperties":false},"dados":{"type":"object","required":["remessa_id","despachado_em","entrega_total","itens"],"properties":{"remessa_id":{"type":"string","minLength":1,"description":"um pedido sai em varias remessas"},"despachado_em":{"type":"string","format":"date-time"},"entrega_total":{"type":"boolean","description":"true quando esta remessa completa o pedido (RN-10)"},"transportadora":{"type":"string","minLength":1},"rastreio":{"type":"string","minLength":1},"itens":{"type":"array","minItems":1,"items":{"type":"object","required":["champions_item_id","quantidade"],"properties":{"champions_item_id":{"type":"string","minLength":1},"quantidade":{"type":"number","description":"quantidade do item nesta remessa"}},"additionalProperties":true}}},"additionalProperties":true}}},
+  "pedido.entregue@1": {"$schema":"https://json-schema.org/draft/2020-12/schema","$id":"promo-tarefas/contratos/eventos/pedido.entregue/v1","title":"Remessa entregue com comprovante; o vencimento conta da entrega completa (RN-10)","description":"Evento 30 da matriz de integracoes. Dono: Loggi_Flow_V2.","type":"object","required":["ids","dados"],"additionalProperties":false,"properties":{"ids":{"type":"object","required":["champions_pedido_id","loggi_entrega_id"],"properties":{"champions_pedido_id":{"type":"string","minLength":1},"loggi_entrega_id":{"type":"string","minLength":1},"singu_empresa_id":{"type":"string","minLength":1},"finance_titulo_id":{"type":"string","minLength":1},"finance_nf_id":{"type":"string","minLength":1}},"additionalProperties":false},"dados":{"type":"object","required":["remessa_id","entregue_em","entrega_total","itens"],"properties":{"remessa_id":{"type":"string","minLength":1},"entregue_em":{"type":"string","format":"date-time"},"entrega_total":{"type":"boolean","description":"true quando esta remessa completa o pedido; so entao o prazo de cobranca comeca"},"comprovante_url":{"type":"string","minLength":1},"recebido_por":{"type":"string","minLength":1},"itens":{"type":"array","minItems":1,"items":{"type":"object","required":["champions_item_id","quantidade"],"properties":{"champions_item_id":{"type":"string","minLength":1},"quantidade":{"type":"number","description":"quantidade do item nesta remessa"}},"additionalProperties":true}}},"additionalProperties":true}}},
+  "produto.variante.indisponivel@1": {"$schema":"https://json-schema.org/draft/2020-12/schema","$id":"promo-tarefas/contratos/eventos/produto.variante.indisponivel/v1","title":"Fornecedor deixou de vender a variante: estoque zero no Gifts, nunca apagada (2.6)","description":"Evento 33 da matriz de integracoes. Dono: Promo_Gifts_V4.","type":"object","required":["ids","dados"],"additionalProperties":false,"properties":{"ids":{"type":"object","required":["gifts_produto_id","gifts_variante_id","singu_fornecedor_id"],"properties":{"gifts_produto_id":{"type":"string","minLength":1},"gifts_variante_id":{"type":"string","minLength":1},"singu_fornecedor_id":{"type":"string","minLength":1}},"additionalProperties":false},"dados":{"type":"object","required":["sku","variante","fornecedor","visto_em_carga"],"properties":{"sku":{"type":"string","minLength":1},"variante":{"type":"string","minLength":1},"fornecedor":{"type":"string","minLength":1},"visto_em_carga":{"type":"string","format":"date-time","description":"quando a carga do fornecedor deixou de trazer a variante"}},"additionalProperties":true}}},
+  "romaneio.pronto@1": {"$schema":"https://json-schema.org/draft/2020-12/schema","$id":"promo-tarefas/contratos/eventos/romaneio.pronto/v1","title":"Romaneio pronto com peso real: abre a coleta de entrega","description":"Evento 28 da matriz de integracoes. Dono: Estoki_V2.","type":"object","required":["ids","dados"],"additionalProperties":false,"properties":{"ids":{"type":"object","required":["champions_pedido_id"],"properties":{"champions_pedido_id":{"type":"string","minLength":1},"finance_nf_id":{"type":"string","minLength":1},"singu_endereco_id":{"type":"string","minLength":1}},"additionalProperties":false},"dados":{"type":"object","required":["romaneio_id","volumes","itens"],"properties":{"romaneio_id":{"type":"string","minLength":1},"volumes":{"type":"integer"},"peso_total_kg":{"type":"number"},"itens":{"type":"array","minItems":1,"items":{"type":"object","required":["champions_item_id","quantidade","peso_kg"],"properties":{"champions_item_id":{"type":"string","minLength":1},"quantidade":{"type":"number","description":"quantidade do item nesta remessa/coleta"},"peso_kg":{"type":"number","description":"peso real em kg, fonte do rateio de frete por peso (RN de rateio)"}},"additionalProperties":true}}},"additionalProperties":true}}},
+  "tarefa.atualizada@1": {"$schema":"https://json-schema.org/draft/2020-12/schema","$id":"promo-tarefas/contratos/eventos/tarefa.atualizada/v1","title":"Tarefa atualizada no sistema dono (DD-88)","description":"Evento 46 da matriz de integracoes. Dono: promo-tarefas (sistema dono da tarefa).","type":"object","required":["ids","dados"],"additionalProperties":false,"properties":{"ids":{"type":"object","required":["tarefa_dono_id"],"properties":{"tarefa_dono_id":{"type":"string","minLength":1},"dp_colaborador_id":{"type":"string","minLength":1},"champions_pedido_id":{"type":"string","minLength":1},"champions_item_id":{"type":"string","minLength":1},"supply_pedido_compra_id":{"type":"string","minLength":1},"design_os_id":{"type":"string","minLength":1}},"additionalProperties":false},"dados":{"type":"object","required":["sistema_dono","versao_dono","titulo"],"properties":{"sistema_dono":{"type":"string","minLength":1,"description":"qual sistema e o dono da tarefa"},"versao_dono":{"type":"integer","description":"versao da tarefa no dono; o Zapp manda versao_esperada nos comandos"},"titulo":{"type":"string","minLength":1},"situacao":{"type":"string","minLength":1},"responsavel_colaborador_id":{"type":"string","minLength":1},"prazo":{"type":"string","format":"date-time"}},"additionalProperties":true}}},
+  "tarefa.cancelada@1": {"$schema":"https://json-schema.org/draft/2020-12/schema","$id":"promo-tarefas/contratos/eventos/tarefa.cancelada/v1","title":"Tarefa cancelada no sistema dono (DD-88)","description":"Evento 46 da matriz de integracoes. Dono: promo-tarefas (sistema dono da tarefa).","type":"object","required":["ids","dados"],"additionalProperties":false,"properties":{"ids":{"type":"object","required":["tarefa_dono_id"],"properties":{"tarefa_dono_id":{"type":"string","minLength":1},"dp_colaborador_id":{"type":"string","minLength":1},"champions_pedido_id":{"type":"string","minLength":1},"champions_item_id":{"type":"string","minLength":1},"supply_pedido_compra_id":{"type":"string","minLength":1},"design_os_id":{"type":"string","minLength":1}},"additionalProperties":false},"dados":{"type":"object","required":["sistema_dono","versao_dono","titulo"],"properties":{"sistema_dono":{"type":"string","minLength":1,"description":"qual sistema e o dono da tarefa"},"versao_dono":{"type":"integer","description":"versao da tarefa no dono; o Zapp manda versao_esperada nos comandos"},"titulo":{"type":"string","minLength":1},"situacao":{"type":"string","minLength":1},"responsavel_colaborador_id":{"type":"string","minLength":1},"prazo":{"type":"string","format":"date-time"}},"additionalProperties":true}}},
+  "tarefa.concluida@1": {"$schema":"https://json-schema.org/draft/2020-12/schema","$id":"promo-tarefas/contratos/eventos/tarefa.concluida/v1","title":"Tarefa concluida no sistema dono (DD-88)","description":"Evento 46 da matriz de integracoes. Dono: promo-tarefas (sistema dono da tarefa).","type":"object","required":["ids","dados"],"additionalProperties":false,"properties":{"ids":{"type":"object","required":["tarefa_dono_id"],"properties":{"tarefa_dono_id":{"type":"string","minLength":1},"dp_colaborador_id":{"type":"string","minLength":1},"champions_pedido_id":{"type":"string","minLength":1},"champions_item_id":{"type":"string","minLength":1},"supply_pedido_compra_id":{"type":"string","minLength":1},"design_os_id":{"type":"string","minLength":1}},"additionalProperties":false},"dados":{"type":"object","required":["sistema_dono","versao_dono","titulo"],"properties":{"sistema_dono":{"type":"string","minLength":1,"description":"qual sistema e o dono da tarefa"},"versao_dono":{"type":"integer","description":"versao da tarefa no dono; o Zapp manda versao_esperada nos comandos"},"titulo":{"type":"string","minLength":1},"situacao":{"type":"string","minLength":1},"responsavel_colaborador_id":{"type":"string","minLength":1},"prazo":{"type":"string","format":"date-time"}},"additionalProperties":true}}},
+  "tarefa.criada@1": {"$schema":"https://json-schema.org/draft/2020-12/schema","$id":"promo-tarefas/contratos/eventos/tarefa.criada/v1","title":"Tarefa criada no sistema dono (DD-88)","description":"Evento 46 da matriz de integracoes. Dono: promo-tarefas (sistema dono da tarefa).","type":"object","required":["ids","dados"],"additionalProperties":false,"properties":{"ids":{"type":"object","required":["tarefa_dono_id"],"properties":{"tarefa_dono_id":{"type":"string","minLength":1},"dp_colaborador_id":{"type":"string","minLength":1},"champions_pedido_id":{"type":"string","minLength":1},"champions_item_id":{"type":"string","minLength":1},"supply_pedido_compra_id":{"type":"string","minLength":1},"design_os_id":{"type":"string","minLength":1}},"additionalProperties":false},"dados":{"type":"object","required":["sistema_dono","versao_dono","titulo"],"properties":{"sistema_dono":{"type":"string","minLength":1,"description":"qual sistema e o dono da tarefa"},"versao_dono":{"type":"integer","description":"versao da tarefa no dono; o Zapp manda versao_esperada nos comandos"},"titulo":{"type":"string","minLength":1},"situacao":{"type":"string","minLength":1},"responsavel_colaborador_id":{"type":"string","minLength":1},"prazo":{"type":"string","format":"date-time"}},"additionalProperties":true}}},
+  "triagem.ok@1": {"$schema":"https://json-schema.org/draft/2020-12/schema","$id":"promo-tarefas/contratos/eventos/triagem.ok/v1","title":"Triagem aprova o material: libera gravacao e a parcela do fornecedor (RN-21)","description":"Evento 22 da matriz de integracoes. Dono: Estoki_V2.","type":"object","required":["ids","dados"],"additionalProperties":false,"properties":{"ids":{"type":"object","required":["supply_pedido_compra_id","champions_pedido_id","champions_item_id"],"properties":{"supply_pedido_compra_id":{"type":"string","minLength":1},"champions_pedido_id":{"type":"string","minLength":1},"champions_item_id":{"type":"string","minLength":1},"singu_fornecedor_id":{"type":"string","minLength":1}},"additionalProperties":false},"dados":{"type":"object","required":["aprovado_em","quantidade_aprovada"],"properties":{"aprovado_em":{"type":"string","format":"date-time"},"quantidade_aprovada":{"type":"number"},"quantidade_recebida":{"type":"number"},"lote":{"type":"string","minLength":1}},"additionalProperties":true}}},
+};

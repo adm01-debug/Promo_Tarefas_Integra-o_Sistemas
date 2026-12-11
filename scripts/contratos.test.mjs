@@ -1,0 +1,169 @@
+// node --test scripts/*.test.mjs — check-contratos (registro central de contratos de evento).
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { spawnSync } from 'node:child_process';
+import { test } from 'node:test';
+import { fileURLToPath } from 'node:url';
+import { verificar } from './check-contratos.mjs';
+
+const RAIZ = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+
+/** Cópia descartável de `contratos/` + da trava, para mexer sem sujar o repo. */
+function copia() {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'promo-contratos-'));
+  fs.cpSync(path.join(RAIZ, 'contratos'), path.join(dir, 'contratos'), { recursive: true });
+  return dir;
+}
+
+function lerRegistro(dir) {
+  return JSON.parse(fs.readFileSync(path.join(dir, 'contratos/registro.json'), 'utf8'));
+}
+function gravarRegistro(dir, registro) {
+  fs.writeFileSync(path.join(dir, 'contratos/registro.json'), JSON.stringify(registro, null, 2) + '\n');
+}
+function caminhoSchema(dir, tipo) {
+  return path.join(dir, `contratos/eventos/${tipo}/v1.json`);
+}
+
+test('o repo está coerente: nenhum problema e 25 contratos', () => {
+  const r = verificar(RAIZ);
+  assert.deepEqual(r.problemas, []);
+  assert.equal(r.tipos, 25);
+});
+
+test('o pacote da edge está em dia com contratos/ (a edge não lê disco)', () => {
+  const r = verificar(RAIZ);
+  const atual = fs.readFileSync(path.join(RAIZ, 'edge/_shared/promo-tarefas/contratos.gerado.ts'), 'utf8');
+  assert.equal(atual, r.pacote, 'rode: node scripts/check-contratos.mjs --gravar');
+});
+
+test('tipo no registro sem schema no disco: tipo_sem_schema <tipo>', () => {
+  const dir = copia();
+  fs.rmSync(path.join(dir, 'contratos/eventos/pedido.cancelado'), { recursive: true });
+  const r = verificar(dir);
+  assert.ok(r.problemas.includes('tipo_sem_schema pedido.cancelado'), r.problemas.join(' | '));
+});
+
+test('schema no disco que ninguém registrou: schema_sem_registro', () => {
+  const dir = copia();
+  const registro = lerRegistro(dir);
+  registro.eventos = registro.eventos.filter((e) => e.tipo !== 'triagem.ok');
+  gravarRegistro(dir, registro);
+  const r = verificar(dir);
+  assert.ok(r.problemas.includes('schema_sem_registro triagem.ok v1'), r.problemas.join(' | '));
+});
+
+test('required de campo que não está em properties é reprovado com o tipo no erro', () => {
+  const dir = copia();
+  const alvo = caminhoSchema(dir, 'nf.autorizada');
+  const schema = JSON.parse(fs.readFileSync(alvo, 'utf8'));
+  delete schema.properties.dados.properties.chave;          // some a propriedade, fica o required
+  fs.writeFileSync(alvo, JSON.stringify(schema, null, 2));
+  const r = verificar(dir);
+  assert.ok(
+    r.problemas.some((p) => p.startsWith('nf.autorizada') && p.includes("required 'chave'")),
+    r.problemas.join(' | '),
+  );
+});
+
+test('palavra de JSON Schema fora do subconjunto do validador é reprovada', () => {
+  const dir = copia();
+  const alvo = caminhoSchema(dir, 'triagem.ok');
+  const schema = JSON.parse(fs.readFileSync(alvo, 'utf8'));
+  schema.properties.dados.properties.quantidade_aprovada.exclusiveMinimum = 0;
+  fs.writeFileSync(alvo, JSON.stringify(schema, null, 2));
+  const r = verificar(dir);
+  assert.ok(
+    r.problemas.some((p) => p.includes('keyword_nao_suportada exclusiveMinimum')),
+    r.problemas.join(' | '),
+  );
+});
+
+test('evento sem id obrigatório é reprovado (não casa com documento nenhum)', () => {
+  const dir = copia();
+  const alvo = caminhoSchema(dir, 'champions.pedido.status');
+  const schema = JSON.parse(fs.readFileSync(alvo, 'utf8'));
+  schema.properties.ids.required = [];
+  fs.writeFileSync(alvo, JSON.stringify(schema, null, 2));
+  const r = verificar(dir);
+  assert.ok(r.problemas.some((p) => p.includes('nenhum id obrigatorio')), r.problemas.join(' | '));
+});
+
+test('id que não termina em _id é reprovado em ids', () => {
+  const dir = copia();
+  const alvo = caminhoSchema(dir, 'os.aberta');
+  const schema = JSON.parse(fs.readFileSync(alvo, 'utf8'));
+  schema.properties.ids.properties.pedido = { type: 'string', minLength: 1 };
+  fs.writeFileSync(alvo, JSON.stringify(schema, null, 2));
+  const r = verificar(dir);
+  assert.ok(r.problemas.some((p) => p.includes("id 'pedido' nao termina em _id")), r.problemas.join(' | '));
+});
+
+// --- compatibilidade dentro da mesma versão ---
+test('campo obrigatório novo na mesma versão é incompatível', () => {
+  const dir = copia();
+  const alvo = caminhoSchema(dir, 'compra.emitida');
+  const schema = JSON.parse(fs.readFileSync(alvo, 'utf8'));
+  schema.properties.dados.properties.moeda = { type: 'string', minLength: 1 };
+  schema.properties.dados.required.push('moeda');
+  fs.writeFileSync(alvo, JSON.stringify(schema, null, 2));
+  const r = verificar(dir);
+  assert.ok(
+    r.problemas.some((p) => p.includes('incompativel compra.emitida@1') && p.includes('moeda')),
+    r.problemas.join(' | '),
+  );
+});
+
+test('propriedade que desaparece na mesma versão é incompatível', () => {
+  const dir = copia();
+  const alvo = caminhoSchema(dir, 'pedido.entregue');
+  const schema = JSON.parse(fs.readFileSync(alvo, 'utf8'));
+  delete schema.properties.dados.properties.comprovante_url;
+  fs.writeFileSync(alvo, JSON.stringify(schema, null, 2));
+  const r = verificar(dir);
+  assert.ok(
+    r.problemas.some((p) => p.includes('incompativel pedido.entregue@1') && p.includes('comprovante_url')),
+    r.problemas.join(' | '),
+  );
+});
+
+test('valor de enum que desaparece na mesma versão é incompatível', () => {
+  const dir = copia();
+  const alvo = caminhoSchema(dir, 'pedido.cancelado');
+  const schema = JSON.parse(fs.readFileSync(alvo, 'utf8'));
+  const enumAtual = schema.properties.dados.properties.destino_do_sinal.enum;
+  schema.properties.dados.properties.destino_do_sinal.enum = enumAtual.filter((v) => v !== 'retido');
+  fs.writeFileSync(alvo, JSON.stringify(schema, null, 2));
+  const r = verificar(dir);
+  assert.ok(
+    r.problemas.some((p) => p.includes('incompativel pedido.cancelado@1') && p.includes('retido')),
+    r.problemas.join(' | '),
+  );
+});
+
+test('propriedade opcional nova na mesma versão é compatível', () => {
+  const dir = copia();
+  const alvo = caminhoSchema(dir, 'compra.emitida');
+  const schema = JSON.parse(fs.readFileSync(alvo, 'utf8'));
+  schema.properties.dados.properties.incoterm = { type: 'string', minLength: 1 };
+  fs.writeFileSync(alvo, JSON.stringify(schema, null, 2));
+  const r = verificar(dir);
+  assert.deepEqual(r.problemas, []);
+});
+
+// --- a saída de processo que o aceite da etapa cobra ---
+test('o script sai 0 no repo e 1 com o tipo no stderr quando falta o schema', () => {
+  const ok = spawnSync(process.execPath, ['scripts/check-contratos.mjs'], { cwd: RAIZ, encoding: 'utf8' });
+  assert.equal(ok.status, 0, ok.stderr);
+  assert.match(ok.stdout, /25 contrato\(s\) conferido\(s\)/);
+
+  const dir = copia();
+  fs.cpSync(path.join(RAIZ, 'scripts'), path.join(dir, 'scripts'), { recursive: true });
+  fs.cpSync(path.join(RAIZ, 'edge'), path.join(dir, 'edge'), { recursive: true });
+  fs.rmSync(path.join(dir, 'contratos/eventos/pedido.cancelado'), { recursive: true });
+  const ruim = spawnSync(process.execPath, ['scripts/check-contratos.mjs'], { cwd: dir, encoding: 'utf8' });
+  assert.equal(ruim.status, 1);
+  assert.match(ruim.stderr, /tipo_sem_schema pedido\.cancelado/);
+});
