@@ -124,9 +124,10 @@ Deno.test('evento gravado na outbox chega ao recebedor do outro projeto, com ret
   assertEquals(r1.entregues, 1);
   assertEquals(r1.falhas, 1);
   const pend = await entrega('finance.tarefas');
-  assertEquals(pend.status, 'pendente');
+  assertEquals(pend.status, 'erro');
   assertEquals(pend.tentativas, 1);
-  assertEquals(pend.ultimo_erro, 'http_503');
+  // o corpo da resposta do destino entra no ultimo_erro (E016)
+  assertEquals(pend.ultimo_erro, 'http_503:fora do ar');
   assertEquals(pend.esperando, true);
   assertEquals(await tarefasNoDestino(), 0);
 
@@ -185,7 +186,7 @@ Deno.test('segredo trocado de um lado só: o destino recusa e a entrega volta pa
     await publicar('pagamento.solicitado', 'c');
     const r = await despachar();
     assertEquals(r.entregues, 0);
-    assertEquals((await entrega('finance.tarefas')).ultimo_erro, 'http_401');
+    assertEquals((await entrega('finance.tarefas')).ultimo_erro, 'http_401:{"erro":"assinatura_invalida"}');
   } finally {
     segredosDoSupply.PROMO_EVENTOS_FINANCE = SEGREDO_FINANCE;
   }

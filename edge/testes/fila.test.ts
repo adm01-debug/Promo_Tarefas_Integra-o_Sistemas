@@ -1,0 +1,245 @@
+/**
+ * Teste de aceite da E016: backoff exponencial, fila morta, caminho de volta e
+ * saúde da fila, contra Postgres DESCARTÁVEL com sql/ aplicado.
+ *
+ *   scripts/testar-banco.sh
+ *
+ * O que está em jogo: hoje uma fila que falha fica tentando para sempre ou para em
+ * silêncio (241 linhas presas desde 07/12 sem ninguém saber). Toda fila precisa de
+ * um fim previsível (morto), de um caminho de volta (RPC) e de um lugar onde o
+ * parado apareça (view).
+ */
+import pg from 'npm:pg@8.13.1';
+import { assert, assertEquals, assertRejects } from 'jsr:@std/assert@1';
+import { criarHandlerRecebedor, despacharLote, type CaixaDeEntrada, type EntregaReservada, type FilaDeSaida } from '../_shared/promo-tarefas/eventos.ts';
+import { chaveVenda } from '../_shared/promo-tarefas/chaveNegocio.ts';
+
+const URL_ORIGEM = Deno.env.get('PROMO_EVENTOS_TESTE_DB_ORIGEM');
+const URL_DESTINO = Deno.env.get('PROMO_TAREFAS_TESTE_DB');
+for (const u of [URL_ORIGEM, URL_DESTINO]) {
+  if (!u || !/127\.0\.0\.1|localhost/.test(u)) throw new Error('bancos de teste precisam ser os Postgres descartáveis locais (scripts/testar-banco.sh)');
+}
+const origem = new pg.Client({ connectionString: URL_ORIGEM });
+const destino = new pg.Client({ connectionString: URL_DESTINO });
+await origem.connect();
+await destino.connect();
+
+const SEGREDO = 'segredo-de-fila';
+const ENV_SEGREDO = 'PROMO_EVENTOS_FILA';
+
+// --- destino HTTP de verdade: 500 quando `responde500`, senão grava na inbox ---
+let responde500 = false;
+const caixa: CaixaDeEntrada = {
+  async receber(e) {
+    return (await destino.query('select public.eventos_receber($1,$2,$3,$4,$5::jsonb,$6::jsonb) as r',
+      [e.evento_id, e.tipo, e.origem, e.ocorrido_em, JSON.stringify(e.ids), JSON.stringify(e.dados)])).rows[0].r;
+  },
+};
+const recebedor = criarHandlerRecebedor({ segredos: [SEGREDO], caixa, logErro: () => {} });
+const servidor = Deno.serve({ port: 0, hostname: '127.0.0.1', onListen() {} }, async (req) => {
+  if (responde500) {
+    await req.body?.cancel();
+    return new Response('destino caiu: 500 do banco', { status: 500 });
+  }
+  return await recebedor(req);
+});
+const URL_INBOX = `http://127.0.0.1:${(servidor.addr as Deno.NetAddr).port}/eventos-inbox`;
+
+// --- fila de saída ligada ao banco de origem ---------------------------------
+const fila: FilaDeSaida = {
+  async reservarLote(limite) {
+    return (await origem.query('select public.eventos_reservar_lote($1) as r', [limite])).rows[0].r as EntregaReservada[];
+  },
+  async finalizar(evento_id, destino_nome, ok, erro) {
+    return (await origem.query('select public.eventos_finalizar($1,$2,$3,$4) as r',
+      [evento_id, destino_nome, ok, erro])).rows[0].r as string | null;
+  },
+};
+const despachar = () => despacharLote({ fila, segredoDe: (n) => (n === ENV_SEGREDO ? SEGREDO : undefined), limite: 100 });
+
+async function q<T = Record<string, unknown>>(sql: string, params: unknown[] = []): Promise<T[]> {
+  return (await origem.query(sql, params)).rows as T[];
+}
+const n = async (sql: string, params: unknown[] = []) => Number((await q<{ n: string }>(sql, params))[0].n);
+
+async function preparar(tipos: string[], maxTentativas = 7) {
+  responde500 = false;
+  await q(`truncate public.outbox_entregas, public.outbox, public.evento_destinos, public.evento_publicacao_falha cascade`);
+  await destino.query('truncate public.evento_inbox cascade');
+  await q(`insert into public.evento_destinos (nome, url, tipos, segredo_env, max_tentativas)
+           values ('fila.teste', $1, $2, $3, $4)`, [URL_INBOX, tipos, ENV_SEGREDO, maxTentativas]);
+}
+const publicar = async (tipo: string, chave: string) =>
+  (await q<{ id: string | null }>(`select public.eventos_publicar($1, 'teste', '{}'::jsonb, '{}'::jsonb, $2) as id`, [tipo, chave]))[0].id;
+
+const entrega = async () => (await q<{ status: string; tentativas: number; ultimo_erro: string; minutos: string }>(
+  `select status, tentativas, ultimo_erro,
+          round(extract(epoch from (proxima_tentativa_em - now())) / 60.0, 2) as minutos
+     from public.outbox_entregas`))[0];
+
+// =============================================================================
+// 1. Backoff 1, 2, 4, 8, 16, 32 e morte na 7ª falha
+// =============================================================================
+Deno.test('destino que responde 500: espera 1, 2, 4, 8, 16, 32 min e morre na 7ª falha', async () => {
+  await preparar(['pedido.criado']);
+  await publicar('pedido.criado', chaveVenda('e016'));
+  responde500 = true;
+  const esperado = [1, 2, 4, 8, 16, 32];
+  for (const [i, minutos] of esperado.entries()) {
+    await q(`update public.outbox_entregas set proxima_tentativa_em = now()`);   // adianta o relógio
+    const r = await despachar();
+    assertEquals(r.falhas, 1, `rodada ${i + 1}`);
+    const e = await entrega();
+    assertEquals(e.status, 'erro', `rodada ${i + 1}`);
+    assertEquals(e.tentativas, i + 1);
+    const m = Number(e.minutos);
+    assert(m > minutos - 1 && m <= minutos, `rodada ${i + 1}: esperava ~${minutos} min, achei ${m}`);
+    assert(String(e.ultimo_erro).startsWith('http_500:'), `o corpo da resposta tem de ficar no ultimo_erro: ${e.ultimo_erro}`);
+    assert(String(e.ultimo_erro).includes('destino caiu'));
+  }
+  // 6 execuções: ('erro', 6) e a próxima tentativa entre 30 e 33 min
+  const seis = await entrega();
+  assertEquals([seis.status, seis.tentativas], ['erro', 6]);
+  assert(Number(seis.minutos) > 30 && Number(seis.minutos) <= 33, `achei ${seis.minutos} min`);
+
+  // 7ª: morto, e não volta mais sozinho
+  await q(`update public.outbox_entregas set proxima_tentativa_em = now()`);
+  const r7 = await despachar();
+  assertEquals(r7.mortos, 1);
+  const morta = await entrega();
+  assertEquals([morta.status, morta.tentativas], ['morto', 7]);
+  assertEquals((await despachar()).falhas + (await despachar()).entregues, 0, 'linha morta não volta sozinha');
+});
+
+// =============================================================================
+// 2. Caminho de volta
+// =============================================================================
+Deno.test('eventos_reenfileirar devolve a linha morta com tentativas=0 e ela entrega', async () => {
+  await preparar(['pedido.criado'], 1);
+  const id = await publicar('pedido.criado', chaveVenda('volta'));
+  responde500 = true;
+  await despachar();
+  assertEquals((await entrega()).status, 'morto');
+
+  responde500 = false;
+  assertEquals(await n(`select public.eventos_reenfileirar($1) as n`, [id]), 1);
+  const voltou = await entrega();
+  assertEquals([voltou.status, voltou.tentativas], ['pendente', 0]);
+  assertEquals((await despachar()).entregues, 1);
+  assertEquals((await entrega()).status, 'entregue');
+  // chamar de novo não mexe no que já está entregue
+  assertEquals(await n(`select public.eventos_reenfileirar($1) as n`, [id]), 0);
+});
+
+Deno.test('eventos_reprocessar_entrada limpa o processado_em do evento já recebido', async () => {
+  const ev = crypto.randomUUID();
+  await destino.query('truncate public.evento_inbox cascade');
+  await destino.query(`select public.eventos_receber($1,'pedido.criado','teste',now(),'{}'::jsonb,'{}'::jsonb)`, [ev]);
+  await destino.query(`update public.evento_inbox set processado_em = now() where evento_id = $1`, [ev]);
+  const r1 = (await destino.query(`select public.eventos_reprocessar_entrada($1) as r`, [ev])).rows[0].r;
+  assertEquals(r1, true);
+  const [i] = (await destino.query(`select processado_em from public.evento_inbox where evento_id = $1`, [ev])).rows;
+  assertEquals(i.processado_em, null);
+  // já estava limpo: nada a fazer
+  assertEquals((await destino.query(`select public.eventos_reprocessar_entrada($1) as r`, [ev])).rows[0].r, false);
+});
+
+Deno.test('eventos_reenviar_janela: destino restaurado de dump recebe de novo, sem duplicar', async () => {
+  await preparar(['pedido.criado']);
+  const de = new Date(Date.now() - 60_000).toISOString();
+  for (let i = 0; i < 50; i++) await publicar('pedido.criado', chaveVenda(`janela-${i}`));
+  assertEquals((await despachar()).entregues, 50);
+  assertEquals(Number((await destino.query('select count(*) as n from public.evento_inbox')).rows[0].n), 50);
+
+  // o banco do destino é restaurado de um dump antigo e perde o que recebeu
+  await destino.query('truncate public.evento_inbox cascade');
+  const ate = new Date(Date.now() + 60_000).toISOString();
+  assertEquals(await n(`select public.eventos_reenviar_janela('fila.teste', $1, $2) as n`, [de, ate]), 50);
+  assertEquals((await despachar()).entregues, 50);
+  assertEquals(Number((await destino.query('select count(*) as n from public.evento_inbox')).rows[0].n), 50);
+
+  // repetir o RPC e o ciclo mantém 50 (a inbox do destino deduplica) e ninguém fica em erro
+  assertEquals(await n(`select public.eventos_reenviar_janela('fila.teste', $1, $2) as n`, [de, ate]), 50);
+  assertEquals((await despachar()).entregues, 50);
+  assertEquals(Number((await destino.query('select count(*) as n from public.evento_inbox')).rows[0].n), 50);
+  assertEquals(await n(`select count(*) as n from public.outbox_entregas where status = 'erro'`), 0);
+});
+
+Deno.test('janela invertida ou vazia é recusada', async () => {
+  await assertRejects(
+    () => origem.query(`select public.eventos_reenviar_janela('fila.teste', now(), now() - interval '1 day')`),
+    Error, 'janela_invalida',
+  );
+  await assertRejects(
+    () => origem.query(`select public.eventos_reenviar_janela(null, now(), now())`),
+    Error, 'janela_invalida',
+  );
+});
+
+// =============================================================================
+// 3. Publicar sem destino ativo deixa de ser silêncio
+// =============================================================================
+Deno.test('publicar tipo sem destino ativo: 0 linhas na outbox e 1 em evento_publicacao_falha', async () => {
+  await preparar(['pedido.criado']);
+  const id = await publicar('pagamento.efetuado', 'compra:1:parcela:1:pagamento:p1');
+  assertEquals(id, null, 'sem destino ativo o publish não devolve evento_id');
+  assertEquals(await n(`select count(*) as n from public.outbox`), 0);
+  assertEquals(await n(`select count(*) as n from public.outbox_entregas`), 0);
+  const [f] = await q<{ tipo: string; motivo: string; chave_negocio: string }>(
+    `select tipo, motivo, chave_negocio from public.evento_publicacao_falha`);
+  assertEquals([f.tipo, f.motivo, f.chave_negocio],
+    ['pagamento.efetuado', 'sem_destino', 'compra:1:parcela:1:pagamento:p1']);
+  assertEquals(await n(`select sem_destino as n from public.evento_fila_saude`), 1);
+});
+
+Deno.test('destino inativo conta como sem destino', async () => {
+  await preparar(['pedido.criado']);
+  await q(`update public.evento_destinos set ativo = false`);
+  assertEquals(await publicar('pedido.criado', chaveVenda('inativo')), null);
+  assertEquals(await n(`select count(*) as n from public.evento_publicacao_falha where motivo = 'sem_destino'`), 1);
+});
+
+// =============================================================================
+// 4. A view que o operador olha
+// =============================================================================
+Deno.test('evento_fila_saude mostra morto, com_erro, sem_destino e a idade em minutos', async () => {
+  await preparar(['pedido.criado'], 1);
+  await publicar('pedido.criado', chaveVenda('saude'));
+  await q(`update public.outbox set ocorrido_em = now() - interval '90 minutes'`);
+  responde500 = true;
+  await despachar();
+  await publicar('pagamento.efetuado', 'compra:9:parcela:1:pagamento:p9');   // tipo sem destino
+
+  const [v] = await q<Record<string, string>>(`select * from public.evento_fila_saude`);
+  assertEquals(v.destino, 'fila.teste');
+  assertEquals(Number(v.mortos), 1);
+  assertEquals(Number(v.sem_destino), 1);
+  assertEquals(Number(v.pendentes), 0);
+  assert(Number(v.idade_minutos) === 0, 'entrega morta não conta como mensagem esperando');
+
+  // uma linha ainda esperando: idade > 0 e com_erro = 1
+  await q(`update public.outbox_entregas set status = 'erro', ultimo_erro = 'http_500:x'`);
+  const [v2] = await q<Record<string, string>>(`select * from public.evento_fila_saude`);
+  assertEquals(Number(v2.com_erro), 1);
+  assert(Number(v2.idade_minutos) > 80, `idade da mais velha devia passar de 80 min, achei ${v2.idade_minutos}`);
+});
+
+Deno.test('o app não enxerga a tabela de falha nem a view de saúde', async () => {
+  const comoApp = async (sql: string) => {
+    await origem.query('begin');
+    try {
+      await origem.query('set local role authenticated');
+      return await origem.query(sql);
+    } finally { await origem.query('rollback'); }
+  };
+  await assertRejects(() => comoApp('select * from public.evento_publicacao_falha'), Error, 'permission denied');
+  await assertRejects(() => comoApp('select * from public.evento_fila_saude'), Error, 'permission denied');
+  await assertRejects(() => comoApp(`select public.eventos_reenfileirar('${crypto.randomUUID()}')`), Error, 'permission denied');
+  await assertRejects(() => comoApp(`select public.eventos_reenviar_janela('x', now(), now())`), Error, 'permission denied');
+});
+
+Deno.test('fim: fecha conexões e servidor', async () => {
+  await origem.end();
+  await destino.end();
+  await servidor.shutdown();
+});

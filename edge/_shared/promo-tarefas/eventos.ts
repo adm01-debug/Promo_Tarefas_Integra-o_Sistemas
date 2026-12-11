@@ -153,8 +153,14 @@ export async function despacharLote(opts: {
           signal: AbortSignal.timeout(opts.timeoutMs ?? 15_000),
         });
         ok = res.status >= 200 && res.status < 300;
-        if (!ok) erro = `http_${res.status}`;
-        await res.body?.cancel();
+        if (ok) {
+          await res.body?.cancel();
+        } else {
+          // O CORPO da resposta é o motivo (ex.: {"erro":"assinatura_invalida"}).
+          // Sem ele a fila para e o porquê fica só no log da edge, que ninguém lê.
+          const resposta = (await res.text().catch(() => '')).replace(/\s+/g, ' ').trim();
+          erro = resposta ? `http_${res.status}:${resposta.slice(0, 500)}` : `http_${res.status}`;
+        }
       } catch (falha) {
         erro = `rede:${(falha as Error)?.message ?? String(falha)}`;
       }
