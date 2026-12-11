@@ -1,0 +1,143 @@
+# chaves-mestras — gate das chaves do dono (E039), reutilizável pelos 14 repos.
+#
+# Reprova, na PR, tabela nova de cliente/fornecedor/transportadora/produto/
+# variante/técnica/contato/empresa/colaborador que nasça sem a coluna da chave
+# do dono, e código que apague a letra do CNPJ alfanumérico.
+#
+# Como o sistema chama (no ci.yml dele):
+#
+#   jobs:
+#     chaves-mestras:
+#       uses: adm01-debug/promo-tarefas/.github/workflows/chaves-mestras.yml@main
+#       with:
+#         dirs: supabase/migrations,src,supabase/functions
+#
+# O workflow reutilizável faz checkout do repo QUE CHAMA, então o script tem de
+# viajar na cópia do vendor-sync (scripts/check-chaves-mestras.mjs).
+name: chaves-mestras
+
+on:
+  workflow_call:
+    inputs:
+      dirs:
+        description: Pastas conferidas quando não há base de comparação (push).
+        type: string
+        required: false
+        default: supabase/migrations,sql,src,supabase/functions,edge
+      script_path:
+        description: Caminho do gate no repo que chama.
+        type: string
+        required: false
+        default: scripts/check-chaves-mestras.mjs
+      testar_cnpj:
+        description: Roda os testes deno de edge/_shared/promo-chaves quando a pasta existe.
+        type: boolean
+        required: false
+        default: true
+      modelo_sql:
+        description: Aplica a migration-modelo num Postgres descartável e lê vw_chaves_sem_dono. Vazio desliga.
+        type: string
+        required: false
+        default: ''
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  gate:
+    name: chave do dono e CNPJ alfanumérico
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
+        with:
+          node-version: '22'
+
+      - name: Gate das chaves do dono
+        env:
+          GATE: ${{ inputs.script_path }}
+          DIRS: ${{ inputs.dirs }}
+          BASE_REF: ${{ github.base_ref }}
+        run: |
+          set -euo pipefail
+          if [ ! -f "$GATE" ]; then
+            echo "::error::$GATE não existe neste repositório — rode o vendor-sync do promo-tarefas antes de chamar este gate."
+            exit 1
+          fi
+          if [ -n "${BASE_REF:-}" ]; then
+            git fetch --no-tags --depth=1 origin "$BASE_REF"
+            echo "conferindo só o que mudou contra origin/$BASE_REF"
+            node "$GATE" --base="origin/$BASE_REF"
+          else
+            echo "push: varredura completa em $DIRS"
+            node "$GATE" --dirs="$DIRS"
+          fi
+
+      - uses: denoland/setup-deno@22d081ff2d3a40755e97629de92e3bcbfa7cf2ed # v2.0.5
+        if: inputs.testar_cnpj
+        with:
+          deno-version: v2.x
+
+      - name: Testes do CNPJ alfanumérico e da sessão do colaborador
+        if: inputs.testar_cnpj
+        run: |
+          set -euo pipefail
+          pasta=''
+          for candidata in edge/_shared/promo-chaves supabase/functions/_shared/promo-chaves src/vendor/promo-chaves; do
+            if [ -d "$candidata" ]; then pasta="$candidata"; break; fi
+          done
+          if [ -z "$pasta" ]; then
+            echo "sem pasta promo-chaves neste repositório — nada a testar."
+            exit 0
+          fi
+          echo "testando $pasta"
+          deno test --node-modules-dir=none "$pasta"
+
+  modelo:
+    name: migration-modelo num Postgres descartável
+    if: inputs.modelo_sql != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - name: Aplica duas vezes e lê o relatório
+        env:
+          PGPASSWORD: postgres
+          MODELO: ${{ inputs.modelo_sql }}
+        run: |
+          set -euo pipefail
+          psql="psql -h 127.0.0.1 -p 5432 -U postgres -d postgres -v ON_ERROR_STOP=1"
+          if [ -f scripts/db/auth-stub.sql ]; then
+            $psql -q -o /dev/null -f scripts/db/auth-stub.sql
+          else
+            $psql -q -c "do \$\$ begin
+              if not exists (select 1 from pg_roles where rolname='anon') then create role anon nologin; end if;
+              if not exists (select 1 from pg_roles where rolname='authenticated') then create role authenticated nologin; end if;
+              if not exists (select 1 from pg_roles where rolname='service_role') then create role service_role nologin bypassrls; end if;
+            end \$\$;"
+          fi
+          for vez in 1 2; do
+            $psql -q -o /dev/null -c "set client_min_messages=warning" -f "$MODELO"
+            echo "modelo aplicado (${vez}a vez)"
+          done
+          $psql -c "select * from public.chave_mestra_registro order by entidade;"
+          $psql -c "select * from public.vw_chaves_sem_dono;"
+          $psql -tAc "select count(*) from public.chave_mestra_registro" | grep -qx 9
+          echo "::notice::migration-modelo idempotente, catálogo com 9 chaves e vw_chaves_sem_dono executa"
