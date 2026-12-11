@@ -9,6 +9,16 @@
 import { z, type ZodError } from 'https://deno.land/x/zod@v3.22.4/mod.ts';
 import { cabecalhosAssinados } from './assinatura.ts';
 import { validarContrato } from './contrato.ts';
+import {
+  CABECALHO_CONTRATO,
+  chaveNomeada,
+  conferirEnvelopeV2,
+  correlacaoDe,
+  idsSemCorrelacao,
+  lerChaves,
+  normalizarIds,
+  type ModoEnvelope,
+} from './envelope.ts';
 import { json, lerPostAssinado, UUID } from './http.ts';
 
 export interface Envelope {
@@ -19,6 +29,8 @@ export interface Envelope {
   ocorrido_em?: string | null;
   ids: Record<string, string>;
   dados: Record<string, unknown>;
+  /** Correlação de ponta a ponta (v2). Aceita no topo ou dentro de `ids`. */
+  correlacao_id?: string;
 }
 
 const TIPO = /^[a-z0-9_]+(\.[a-z0-9_]+)+$/;
@@ -50,6 +62,7 @@ export const EnvelopeSchema = z.object({
     .pipe(z.union([z.null(), z.string().refine((s) => !Number.isNaN(Date.parse(s)))])),
   versao: z.unknown().transform((v) => (typeof v === 'number' ? v : 1)),
   origem: z.unknown().transform((v) => (typeof v === 'string' ? v : null)),
+  correlacao_id: z.unknown().transform((v) => (typeof v === 'string' && v.trim() ? v.trim() : undefined)),
 });
 
 /** Motivo da recusa por campo, na ordem em que o contrato os declara. */
@@ -84,6 +97,8 @@ export interface EntregaReservada {
   tentativas: number;
   url: string;
   segredo_env: string;
+  /** Nome da chave dentro do segredo (`evento_destinos.nome_chave`). */
+  nome_chave?: string;
   envelope: Envelope;
 }
 
@@ -117,15 +132,23 @@ export async function despacharLote(opts: {
   for (const e of lote) {
     let ok = false;
     let erro: string | null = null;
-    const segredo = opts.segredoDe(e.segredo_env);
-    if (!segredo) {
+    const chaves = lerChaves(opts.segredoDe(e.segredo_env));
+    const segredo = chaveNomeada(chaves, e.nome_chave);
+    if (Object.keys(chaves).length === 0) {
       erro = `sem_segredo:${e.segredo_env}`;
+    } else if (!segredo) {
+      // O segredo existe, mas não tem a chave desse nome: rotação pela metade.
+      erro = `sem_chave:${e.segredo_env}#${e.nome_chave}`;
     } else {
       const corpo = JSON.stringify(e.envelope);
       try {
         const res = await enviar(e.url, {
           method: 'POST',
-          headers: await cabecalhosAssinados(segredo, corpo, opts.agoraMs?.() ?? Date.now()),
+          headers: {
+            ...await cabecalhosAssinados(segredo, corpo, opts.agoraMs?.() ?? Date.now()),
+            // Informativo (log do destino). Não assinado: ninguém confere.
+            [CABECALHO_CONTRATO]: `${e.envelope.tipo}@${e.envelope.versao ?? 1}`,
+          },
           body: corpo,
           signal: AbortSignal.timeout(opts.timeoutMs ?? 15_000),
         });
@@ -196,6 +219,7 @@ export function criarHandlerRecebedor(opts: {
   segredos: string[];
   caixa: CaixaDeEntrada;
   modoContrato?: ModoContrato;
+  modoEnvelope?: ModoEnvelope;
   agoraMs?: () => number;
   logErro?: (...args: unknown[]) => void;
 }): (req: Request) => Promise<Response> {
@@ -204,13 +228,22 @@ export function criarHandlerRecebedor(opts: {
     if ('resposta' in lido) return lido.resposta;
     const r = lerEnvelope(lido.corpo);
     if ('erro' in r) return json({ erro: r.erro }, 400);
+    // Apelidos: aceita o nome curto do contrato antigo e grava o universal.
+    r.envelope.ids = normalizarIds(r.envelope.ids);
+    const correlacao = correlacaoDe(r.envelope);
+    if ((opts.modoEnvelope ?? 'v1') === 'v2') {
+      const falta = conferirEnvelopeV2({ corpo: lido.corpo, ids: r.envelope.ids, correlacao_id: correlacao });
+      if (falta) return json({ erro: falta }, 422);
+    }
+    // A correlação é metadado do envelope, não id de negócio: fica fora da
+    // conferência do contrato e entra em `ids` só na hora de gravar.
     const modo = opts.modoContrato ?? 'off';
     if (modo !== 'off') {
       const log = opts.logErro ?? console.error;
       const e = r.envelope;
       let conferencia: { ok: boolean; erros: string[] } | null = null;
       try {
-        conferencia = validarContrato(e.tipo, e.versao ?? 1, { ids: e.ids, dados: e.dados });
+        conferencia = validarContrato(e.tipo, e.versao ?? 1, { ids: idsSemCorrelacao(e.ids), dados: e.dados });
       } catch {
         // Tipo (ou versao) que ninguem registrou: em `exigir` nao entra calado.
         if (modo === 'exigir') return json({ erro: 'contrato_nao_registrado', tipo: e.tipo, versao: e.versao ?? 1 }, 422);
@@ -223,6 +256,7 @@ export function criarHandlerRecebedor(opts: {
         log('eventos-inbox: contrato_invalido', e.tipo, e.evento_id, conferencia.erros.join(' | '));
       }
     }
+    if (correlacao) r.envelope.ids = { ...r.envelope.ids, correlacao_id: correlacao };
     try {
       const novo = await opts.caixa.receber(r.envelope);
       return json({ ok: true, repetido: !novo });
