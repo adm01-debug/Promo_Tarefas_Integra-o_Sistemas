@@ -27,6 +27,12 @@ aplicar_modelos() {   # $1 = psql base (array em string), $2 = nome do banco
 rodar_testes() {      # $1 = url do banco de origem, $2 = url do banco de destino
   PROMO_EVENTOS_TESTE_DB_ORIGEM="$1" PROMO_TAREFAS_TESTE_DB="$2" \
     deno test --node-modules-dir=none --allow-net --allow-env --allow-read edge/testes/
+  # edge/testes/bancada-malha.ts não termina em .test.ts, então `deno test` não a
+  # coleta e ela não rodava em lugar nenhum. É a única prova da malha inteira:
+  # outbox -> despachante assinado -> POST -> recebedor -> inbox dos dois lados.
+  BANCADA_PROD="$1" BANCADA_CONS="$2" BANCADA_PORTA="$(porta_livre)" \
+    deno run --node-modules-dir=none --allow-net=127.0.0.1 --allow-run=psql --allow-env \
+      edge/testes/bancada-malha.ts
 }
 
 # ---------------------------------------------------------------------------
