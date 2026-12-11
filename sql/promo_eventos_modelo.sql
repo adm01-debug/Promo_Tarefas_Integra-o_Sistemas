@@ -30,10 +30,16 @@ create table if not exists public.evento_destinos (
   tipos         text[] not null default '{}',         -- tipos assinados; '*' = todos
   -- só variáveis com o prefixo do kit (a edge recusa ler qualquer outra)
   segredo_env   text not null check (segredo_env ~ '^PROMO_EVENTOS_[A-Z0-9_]+$'),
+  -- NOME da chave dentro daquele segredo. O segredo pode guardar várias
+  -- ({"ativa":"...","proxima":"..."}): o destino confere com todas e o
+  -- despachante assina com esta. Rotação = trocar o nome aqui, sem apagão.
+  nome_chave    text not null default 'ativa' check (nome_chave ~ '^[a-z][a-z0-9_]*$'),
   ativo         boolean not null default true,
   max_tentativas int not null default 8 check (max_tentativas between 1 and 20),
   criado_em     timestamptz not null default now()
 );
+-- Reaplicação em banco que já tinha a tabela (o create acima não mexe nela).
+alter table public.evento_destinos add column if not exists nome_chave text not null default 'ativa';
 
 -- -----------------------------------------------------------------------------
 -- 2. Outbox: o evento nasce na MESMA transação do fato (um INSERT, barato).
@@ -158,6 +164,7 @@ begin
            'tentativas', r.tentativas,
            'url', d.url,
            'segredo_env', d.segredo_env,
+           'nome_chave', d.nome_chave,
            'envelope', jsonb_build_object(
              'evento_id', o.evento_id, 'tipo', o.tipo, 'versao', o.versao, 'origem', o.origem,
              'ocorrido_em', o.ocorrido_em, 'ids', o.ids, 'dados', o.dados)
