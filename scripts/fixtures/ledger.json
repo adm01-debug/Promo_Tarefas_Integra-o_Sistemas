@@ -1,0 +1,14 @@
+{
+  "confirm_project_ref": "fixture_promo_tarefas",
+  "migrations_dir": "migrations",
+  "config_toml": "config.toml",
+  "migrations": [
+    {
+      "arquivo": "20261214130000_cron_aplicada.sql",
+      "aplicada_em": "2026-12-14T13:00:00Z",
+      "sha256": "9569413553ce180f9cb9a074d8ef432e4a686244d33ca838ba0167292472c7cd"
+    },
+    { "arquivo": "20270132000000_dia_invalido.sql", "aplicada_em": null, "sha256": null },
+    { "arquivo": "20261231000000_vazia.sql", "aplicada_em": null, "sha256": null }
+  ]
+}

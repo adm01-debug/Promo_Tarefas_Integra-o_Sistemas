@@ -44,6 +44,9 @@ export const PASTAS = {
   sql: 'supabase/promo-tarefas',
 };
 
+/** Scripts de checagem que o sistema roda no proprio CI. */
+export const SCRIPTS_COPIADOS = ['check-promo-tarefas.mjs', 'check-migrations.mjs'];
+
 function git(args, cwd) {
   try {
     return execFileSync('git', args, { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim();
@@ -82,10 +85,12 @@ export function sincronizar({ raizFonte = RAIZ_FONTE, raizDestino, permitirSujo 
 
   const scriptsDestino = path.join(raizDestino, 'scripts');
   fs.mkdirSync(scriptsDestino, { recursive: true });
-  fs.copyFileSync(
-    path.join(raizFonte, 'scripts', 'check-promo-tarefas.mjs'),
-    path.join(scriptsDestino, 'check-promo-tarefas.mjs'),
-  );
+  for (const script of SCRIPTS_COPIADOS) {
+    fs.copyFileSync(
+      path.join(raizFonte, 'scripts', script),
+      path.join(scriptsDestino, script),
+    );
+  }
 
   const lock = {
     aviso: 'Gerado pelo vendor-sync do adm01-debug/promo-tarefas. Não edite a cópia nem este arquivo.',
