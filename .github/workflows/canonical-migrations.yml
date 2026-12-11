@@ -1,0 +1,177 @@
+name: canonical-migrations (reutilizável)
+
+# Gate do ledger de migrations, reaproveitável por todos os sistemas do
+# ecossistema (E011). Derivado do único exemplar da organização
+# (Departamento_Pessoal_V3/.github/workflows/canonical-migrations.yml), reduzido
+# ao que não é específico daquele banco: a lista fechada do ledger, a data do
+# arquivo, o corpo da migration, o alvo declarado e a imutabilidade do que já
+# foi aplicado — tudo em `scripts/check-migrations.mjs`.
+#
+# Como chamar (no ci.yml do sistema):
+#   jobs:
+#     migrations:
+#       uses: adm01-debug/promo-tarefas/.github/workflows/canonical-migrations.yml@main
+#       with:
+#         project_ref: frjbfeamybqsejlvmqbl
+#       secrets:
+#         SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+#
+# O script roda a partir da CÓPIA vendor do sistema (o `vendor-sync.mjs` do kit
+# copia `scripts/check-migrations.mjs` junto com `check-promo-tarefas.mjs`):
+# workflow reutilizável faz checkout do repositório QUE CHAMA, não deste.
+#
+# Limite declarado: `modo: apply` aplica os arquivos pendentes e registra a
+# versão em `supabase_migrations.schema_migrations`, mas NÃO escreve de volta o
+# `aplicada_em` no `ledger.json` — ele imprime as linhas a commitar. Enquanto o
+# ledger não for atualizado, a trava de imutabilidade não protege o arquivo
+# recém-aplicado.
+
+on:
+  workflow_call:
+    inputs:
+      ledger_path:
+        description: Caminho do ledger no repositório que chama.
+        type: string
+        required: false
+        default: supabase/migrations/ledger.json
+      project_ref:
+        description: Project ref que quem chama declara como alvo (confere com o ledger).
+        type: string
+        required: true
+      modo:
+        description: validate (só confere) ou apply (aplica os pendentes, exige aprovação).
+        type: string
+        required: false
+        default: validate
+      ambiente_aprovacao:
+        description: Environment do GitHub que guarda a aprovação do apply.
+        type: string
+        required: false
+        default: production
+      script_path:
+        description: Caminho da cópia vendor do gate.
+        type: string
+        required: false
+        default: scripts/check-migrations.mjs
+    secrets:
+      SUPABASE_DB_URL:
+        description: Só necessário em modo apply.
+        required: false
+
+permissions:
+  contents: read
+
+jobs:
+  validar:
+    name: validate — ledger x arquivos
+    runs-on: ubuntu-24.04 # ubuntu-latest=26.04 não tem postgresql-client-16 (W41)
+    timeout-minutes: 10
+    env:
+      # Entradas de workflow são dados, não programa: nunca interpoladas no shell.
+      LEDGER_PATH: ${{ inputs.ledger_path }}
+      PROJECT_REF: ${{ inputs.project_ref }}
+      MODO: ${{ inputs.modo }}
+      SCRIPT_PATH: ${{ inputs.script_path }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+          fetch-depth: 2 # a data do commit é o limite da regra de data futura
+
+      - name: Conferir o modo
+        run: |
+          set -euo pipefail
+          case "$MODO" in
+            validate|apply) ;;
+            *) echo "::error::modo inválido: use validate ou apply."; exit 1 ;;
+          esac
+
+      - name: Rodar o gate do ledger
+        run: |
+          set -euo pipefail
+          test -f "$SCRIPT_PATH" || {
+            echo "::error::$SCRIPT_PATH não existe neste repositório: rode o vendor-sync do promo-tarefas."
+            exit 1
+          }
+          node "$SCRIPT_PATH" --ledger "$LEDGER_PATH"
+
+      - name: Conferir o alvo declarado por quem chama
+        run: |
+          set -euo pipefail
+          node -e '
+            const fs = require("node:fs");
+            const ledger = JSON.parse(fs.readFileSync(process.env.LEDGER_PATH, "utf8"));
+            if (ledger.confirm_project_ref !== process.env.PROJECT_REF) {
+              console.error(`ERRO project_ref_divergente esperado=${ledger.confirm_project_ref} obtido=${process.env.PROJECT_REF}`);
+              process.exit(1);
+            }
+          '
+
+      - name: Listar os pendentes
+        run: |
+          set -euo pipefail
+          node -e '
+            const fs = require("node:fs");
+            const ledger = JSON.parse(fs.readFileSync(process.env.LEDGER_PATH, "utf8"));
+            const pendentes = (ledger.migrations ?? []).filter((m) => !m.aplicada_em);
+            console.log(`pendentes: ${pendentes.length}`);
+            for (const m of pendentes) console.log(`  ${m.arquivo}`);
+          '
+
+  aplicar:
+    name: apply — aplica os pendentes no alvo
+    if: inputs.modo == 'apply'
+    needs: validar
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    environment: ${{ inputs.ambiente_aprovacao }}
+    concurrency:
+      group: canonical-migrations-${{ github.repository }}
+      cancel-in-progress: false
+    env:
+      LEDGER_PATH: ${{ inputs.ledger_path }}
+      SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      - name: Gate de branch
+        # DDL em produção só pode partir de código mergeado em main.
+        run: |
+          set -euo pipefail
+          test "$GITHUB_REF" = 'refs/heads/main' || {
+            echo '::error::modo=apply só pode ser disparado a partir da main.'
+            exit 1
+          }
+          test -n "$SUPABASE_DB_URL" || {
+            echo '::error::SUPABASE_DB_URL ausente: cadastre o segredo no environment.'
+            exit 1
+          }
+
+      - name: Instalar cliente PostgreSQL
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq postgresql-client-16 # W41: major fixa
+
+      - name: Aplicar e registrar, um arquivo por transação
+        run: |
+          set -euo pipefail
+          dir="$(dirname "$LEDGER_PATH")"
+          node -e '
+            const fs = require("node:fs");
+            const l = JSON.parse(fs.readFileSync(process.env.LEDGER_PATH, "utf8"));
+            for (const m of (l.migrations ?? []).filter((x) => !x.aplicada_em)) console.log(m.arquivo);
+          ' > /tmp/pendentes.txt
+          while read -r arquivo; do
+            test -n "$arquivo" || continue
+            echo "::group::$arquivo"
+            psql "$SUPABASE_DB_URL" -X -1 -v ON_ERROR_STOP=1 -f "$dir/$arquivo"
+            versao="${arquivo%%_*}"
+            nome="${arquivo#*_}"
+            psql "$SUPABASE_DB_URL" -X -v ON_ERROR_STOP=1 \
+              -v versao="$versao" -v nome="${nome%.sql}" \
+              -c "insert into supabase_migrations.schema_migrations (version, name) values (:'versao', :'nome') on conflict (version) do nothing;"
+            echo "::notice::aplicada $arquivo — commite aplicada_em no ledger"
+            echo "::endgroup::"
+          done < /tmp/pendentes.txt

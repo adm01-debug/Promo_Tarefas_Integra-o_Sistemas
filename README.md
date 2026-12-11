@@ -33,6 +33,7 @@ Ficaram no Zapp, por testarem peças do próprio Zapp e não do módulo: `zen.ta
 | `scripts/vendor-sync.mjs` | Copia `src/` para um sistema e grava `.promo-tarefas.lock` | Não |
 | `scripts/check-promo-tarefas.mjs` | Recalcula o hash da cópia e reprova edição local | Sim, em `scripts/` |
 | `scripts/check-isolamento.mjs` | Reprova Supabase fora de `src/adapters/` e `@/` fora do contrato | Não |
+| `scripts/check-migrations.mjs`, `.github/workflows/canonical-migrations.yml` | Gate do ledger de migrations (E011): lista fechada, data do arquivo, corpo, alvo e imutabilidade do que já foi aplicado; o workflow é `workflow_call` para os 14 repos chamarem | Sim, em `scripts/` |
 
 ## Como um sistema pluga o módulo
 
@@ -94,8 +95,28 @@ bun run verificar          # isolamento + typecheck + testes dos scripts + teste
 bun run test:banco         # migrations-modelo + edges em Postgres descartável (Deno)
 node scripts/vendor-sync.mjs ~/projetos/_worktrees/<Repo>/<pasta>   # cópia para um sistema
 node scripts/check-promo-tarefas.mjs                                 # (no sistema) confere a cópia
+node scripts/check-migrations.mjs --ledger supabase/migrations/ledger.json  # (no sistema) gate do ledger
 ```
 
 `test:banco` aplica `sql/*.sql` **2×** (tem de ser reaplicável) em dois bancos — origem e destino, como dois projetos — e roda `edge/testes/`. Escolhe o motor sozinho: Docker (contêineres `supabase/postgres`) quando o daemon responde, senão **local**, com `initdb` + `pg_ctl` num diretório temporário e `scripts/db/auth-stub.sql` fazendo o papel do que a imagem traz pronto (schema `auth`, `auth.uid()`, papéis `anon`/`authenticated`/`service_role`). Force com `PROMO_TAREFAS_MOTOR=docker|local`. Sem isso a suíte de banco só rodava em máquina com Docker, e era onde estavam os testes de aceite do envelope, da chave de negócio e da fila.
 
-O `vendor-sync` só troca as pastas da cópia (`src/vendor/promo-tarefas/`, as edges e `supabase/promo-tarefas/`), copia `scripts/check-promo-tarefas.mjs` e grava `.promo-tarefas.lock`; ligar a cópia ao app e a checagem ao CI é a PR de adoção de cada sistema.
+O `vendor-sync` só troca as pastas da cópia (`src/vendor/promo-tarefas/`, as edges e `supabase/promo-tarefas/`), copia `scripts/check-promo-tarefas.mjs` e `scripts/check-migrations.mjs`, e grava `.promo-tarefas.lock`; ligar a cópia ao app e a checagem ao CI é a PR de adoção de cada sistema.
+
+## Gate do ledger de migrations (E011)
+
+Nenhum banco do ecossistema pode ser recriado a partir do GitHub hoje: há migration vazia, migration com data de dia 32, migration com data futura e arquivo aplicado no banco que ninguém registrou. Este gate é a peça que cada repositório chama para que o repositório volte a ser a verdade do banco.
+
+`supabase/migrations/ledger.json` passa a ser a lista fechada do que existe, com `arquivo`, `aplicada_em` e `sha256`:
+
+```json
+{
+  "confirm_project_ref": "<project_id do supabase/config.toml>",
+  "migrations": [
+    { "arquivo": "20261214130000_cron.sql", "aplicada_em": "2026-12-14T13:00:00Z", "sha256": "<64 hex>" }
+  ]
+}
+```
+
+`node scripts/check-migrations.mjs --ledger <caminho>` reprova (saída 1) em cinco casos: `migration_fora_do_ledger` (arquivo que ninguém registrou), `data_invalida` (nome sem carimbo, data que não existe no calendário, ou data posterior à do commit), `migration_vazia` (corpo vazio, só comentário ou só `select 1`), `project_ref_divergente` (o ledger aponta para outro projeto que não o do `config.toml`) e `migration_imutavel` (o arquivo que o ledger diz que já está no banco mudou de conteúdo). `--registrar` grava o `sha256` das pendentes e das novas, e **nunca** reescreve o de uma já marcada como aplicada.
+
+O workflow `canonical-migrations.yml` é `workflow_call` (não roda sozinho em repo nenhum). Entradas: `ledger_path`, `project_ref`, `modo` (`validate` | `apply`), `ambiente_aprovacao` e `script_path`. Em `modo: apply` ele exige branch `main`, passa pela aprovação do environment e aplica cada pendente numa transação, registrando a versão em `supabase_migrations.schema_migrations`. Ele **não** escreve o `aplicada_em` de volta no ledger — imprime as linhas a commitar.
