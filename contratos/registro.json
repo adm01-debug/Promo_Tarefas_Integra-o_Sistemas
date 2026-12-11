@@ -142,6 +142,16 @@
       "schema": "contratos/eventos/pagamento.efetuado/v1.json"
     },
     {
+      "tipo": "pagamento.solicitado",
+      "versao": 1,
+      "evento_matriz": 16,
+      "dono": "Promo_Supply_V2",
+      "destinos": [
+        "Promo_Finance_V2"
+      ],
+      "schema": "contratos/eventos/pagamento.solicitado/v1.json"
+    },
+    {
       "tipo": "pedido.alterado",
       "versao": 1,
       "evento_matriz": 33,

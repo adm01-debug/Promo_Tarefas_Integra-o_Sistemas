@@ -15,9 +15,9 @@ function erro(r: { erros: string[] }): string {
   return r.erros.join(' | ');
 }
 
-Deno.test('o registro tem os 25 contratos da espinha e dos acrescimos', () => {
+Deno.test('o registro tem os 26 contratos da espinha e dos acrescimos', () => {
   const tipos = tiposRegistrados();
-  assertEquals(tipos.length, 25);
+  assertEquals(tipos.length, 26);
   for (
     const t of [
       'orcamento.criado', 'pedido.criado', 'os.aberta', 'os.fechada', 'compra.emitida',
@@ -26,7 +26,8 @@ Deno.test('o registro tem os 25 contratos da espinha e dos acrescimos', () => {
       'champions.pedido.status',
       'tarefa.criada', 'tarefa.atualizada', 'tarefa.concluida', 'tarefa.cancelada',
       'pedido.cancelado', 'pedido.alterado', 'produto.variante.indisponivel',
-      'pagamento.efetuado', 'ocorrencia.aberta', 'acesso.provisionar', 'acesso.revogar',
+      'pagamento.solicitado', 'pagamento.efetuado', 'ocorrencia.aberta',
+      'acesso.provisionar', 'acesso.revogar',
     ]
   ) {
     assert(tipos.includes(t), `faltou ${t} no registro`);
@@ -240,4 +241,82 @@ Deno.test('tarefa.criada exige sistema_dono e versao_dono (DD-88)', () => {
     dados: { sistema_dono: 'Promo_Finance_V2', versao_dono: 1, titulo: 'Pagar fornecedor' },
   });
   assertEquals(ok.ok, true, erro(ok));
+});
+
+// -----------------------------------------------------------------------------
+// pagamento.solicitado (evento 16): o envelope do produtor do Supply.
+// Transcrito de Promo_Supply_V2/supabase/migrations/
+// 20261207010000_supply_pede_pagamento_ao_finance.sql:323-363 — nao capturado de
+// uma execucao, porque o caminho nunca rodou (integration_outbox vazia em
+// producao em 11/12/2026).
+// -----------------------------------------------------------------------------
+const PAGAMENTO_SOLICITADO = {
+  ids: { supply_pedido_compra_id: UUID_A },
+  dados: {
+    compra: { id: UUID_A, numero: 'OC-2026-0001', valor_total: 1000, moeda: 'BRL' },
+    favorecido: { tipo: 'fornecedor', fornecedor_id: UUID_B, cnpj: '12345678000199', razao_social: 'Fornecedor Teste' },
+    empresa_pagadora: { tenant_id: UUID_A, cnpj: '98765432000188', razao_social: 'Promo Brindes', empresa_codigo: 'PB' },
+    banco_pagador: 'Banco X',
+    centro_custo: { id: UUID_B, code: 'CC-1', name: 'Compras' },
+    prioridade: 'diaria',
+    forma_pagamento: 'pix',
+    solicitante_id: UUID_B,
+    parcelas: [{
+      parcela: 1, idempotency_key: `${UUID_A}:1`, pagamento_id: UUID_B, numero: 'PAG-2026-4003',
+      percentual: 100, valor: 1000, gatilho: 'entrada', vencimento: '2026-12-11',
+    }],
+  },
+};
+
+Deno.test('pagamento.solicitado: o envelope do produtor do Supply passa', () => {
+  const r = validarContrato('pagamento.solicitado', 1, PAGAMENTO_SOLICITADO);
+  assertEquals(r.ok, true, erro(r));
+});
+
+Deno.test('pagamento.solicitado: sem banco, centro de custo e forma de pagamento tambem passa', () => {
+  const { banco_pagador: _b, centro_custo: _c, forma_pagamento: _f, ...dados } = PAGAMENTO_SOLICITADO.dados;
+  const r = validarContrato('pagamento.solicitado', 1, { ids: PAGAMENTO_SOLICITADO.ids, dados });
+  assertEquals(r.ok, true, erro(r));
+});
+
+Deno.test('pagamento.solicitado: parcela sem gatilho, gatilho invalido e lista vazia reprovam', () => {
+  const { gatilho: _g, ...semGatilho } = PAGAMENTO_SOLICITADO.dados.parcelas[0];
+  const a = validarContrato('pagamento.solicitado', 1, {
+    ids: PAGAMENTO_SOLICITADO.ids,
+    dados: { ...PAGAMENTO_SOLICITADO.dados, parcelas: [semGatilho] },
+  });
+  assertEquals(a.ok, false);
+  assert(erro(a).includes('gatilho'), erro(a));
+
+  const b = validarContrato('pagamento.solicitado', 1, {
+    ids: PAGAMENTO_SOLICITADO.ids,
+    dados: {
+      ...PAGAMENTO_SOLICITADO.dados,
+      parcelas: [{ ...PAGAMENTO_SOLICITADO.dados.parcelas[0], gatilho: 'quando_der' }],
+    },
+  });
+  assertEquals(b.ok, false);
+  assert(erro(b).includes('gatilho'), erro(b));
+
+  const c = validarContrato('pagamento.solicitado', 1, {
+    ids: PAGAMENTO_SOLICITADO.ids,
+    dados: { ...PAGAMENTO_SOLICITADO.dados, parcelas: [] },
+  });
+  assertEquals(c.ok, false);
+  assert(erro(c).includes('parcelas'), erro(c));
+});
+
+Deno.test('pagamento.solicitado: prioridade fora de urgente/diaria reprova', () => {
+  const r = validarContrato('pagamento.solicitado', 1, {
+    ids: PAGAMENTO_SOLICITADO.ids,
+    dados: { ...PAGAMENTO_SOLICITADO.dados, prioridade: 'quando_puder' },
+  });
+  assertEquals(r.ok, false);
+  assert(erro(r).includes('prioridade'), erro(r));
+});
+
+Deno.test('pagamento.solicitado: sem supply_pedido_compra_id reprova (o id universal e obrigatorio)', () => {
+  const r = validarContrato('pagamento.solicitado', 1, { ids: {}, dados: PAGAMENTO_SOLICITADO.dados });
+  assertEquals(r.ok, false);
+  assert(erro(r).includes('supply_pedido_compra_id'), erro(r));
 });
