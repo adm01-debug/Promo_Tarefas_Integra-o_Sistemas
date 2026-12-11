@@ -33,6 +33,11 @@ rodar_testes() {      # $1 = url do banco de origem, $2 = url do banco de destin
   BANCADA_PROD="$1" BANCADA_CONS="$2" BANCADA_PORTA="$(porta_livre)" \
     deno run --node-modules-dir=none --allow-net=127.0.0.1 --allow-run=psql --allow-env \
       edge/testes/bancada-malha.ts
+  # A corrente: o mesmo gatilho virando tarefa COM PRAZO no sistema destino e
+  # aparecendo para o responsável no tarefas-api. Escolhe a porta sozinha.
+  BANCADA_PROD="$1" BANCADA_CONS="$2" \
+    deno run --node-modules-dir=none --allow-net=127.0.0.1 --allow-run=psql --allow-env \
+      edge/testes/bancada-corrente.ts
 }
 
 # ---------------------------------------------------------------------------
