@@ -1,0 +1,17 @@
+{
+  "aviso": "Exceção sem `motivo` preenchido é ignorada pelo gate (vale como inexistente).",
+  "excecoes": [
+    {
+      "arquivo": "scripts/check-chaves-mestras.mjs",
+      "motivo": "É o próprio gate: os padrões que ele reprova aparecem aqui como regex."
+    },
+    {
+      "arquivo": "scripts/chaves-mestras.test.mjs",
+      "motivo": "Os testes do gate precisam conter os padrões reprovados para provar que reprovam."
+    },
+    {
+      "arquivo": "edge/_shared/promo-chaves/cnpj.test.ts",
+      "motivo": "O teste mostra o que o replace(/\\D/g) fazia, para provar que a letra se perdia."
+    }
+  ]
+}
