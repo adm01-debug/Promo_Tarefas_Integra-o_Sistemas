@@ -91,9 +91,11 @@ Tela de exemplo com quadro, lista e agenda mostrando o prazo em horas úteis: `T
 ```bash
 bun install --frozen-lockfile
 bun run verificar          # isolamento + typecheck + testes dos scripts + testes do módulo
-bun run test:banco         # migrations-modelo + edges em 2 Postgres descartáveis (Docker + Deno)
+bun run test:banco         # migrations-modelo + edges em Postgres descartável (Deno)
 node scripts/vendor-sync.mjs ~/projetos/_worktrees/<Repo>/<pasta>   # cópia para um sistema
 node scripts/check-promo-tarefas.mjs                                 # (no sistema) confere a cópia
 ```
+
+`test:banco` aplica `sql/*.sql` **2×** (tem de ser reaplicável) em dois bancos — origem e destino, como dois projetos — e roda `edge/testes/`. Escolhe o motor sozinho: Docker (contêineres `supabase/postgres`) quando o daemon responde, senão **local**, com `initdb` + `pg_ctl` num diretório temporário e `scripts/db/auth-stub.sql` fazendo o papel do que a imagem traz pronto (schema `auth`, `auth.uid()`, papéis `anon`/`authenticated`/`service_role`). Force com `PROMO_TAREFAS_MOTOR=docker|local`. Sem isso a suíte de banco só rodava em máquina com Docker, e era onde estavam os testes de aceite do envelope, da chave de negócio e da fila.
 
 O `vendor-sync` só troca as pastas da cópia (`src/vendor/promo-tarefas/`, as edges e `supabase/promo-tarefas/`), copia `scripts/check-promo-tarefas.mjs` e grava `.promo-tarefas.lock`; ligar a cópia ao app e a checagem ao CI é a PR de adoção de cada sistema.
