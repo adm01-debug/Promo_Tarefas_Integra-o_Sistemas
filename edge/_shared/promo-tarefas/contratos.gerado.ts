@@ -8,6 +8,8 @@ export interface EventoRegistrado {
   evento_matriz: number;
   dono: string;
   destinos: string[];
+  /** Formato da chave de negocio do publish (E015). Ver chaveNegocio.ts. */
+  chave_negocio?: string;
   schema: string;
 }
 
@@ -147,6 +149,7 @@ export const REGISTRO: Registro = {
         "Promo_Supply_V2",
         "Promo_Champions_V2.1"
       ],
+      "chave_negocio": "os:{id}:v{ciclo}",
       "schema": "contratos/eventos/os.fechada/v1.json"
     },
     {
@@ -158,6 +161,7 @@ export const REGISTRO: Registro = {
         "Promo_Supply_V2",
         "Promo_Champions_V2.1"
       ],
+      "chave_negocio": "compra:{oc}:parcela:{k}:pagamento:{pagamento_id}",
       "schema": "contratos/eventos/pagamento.efetuado/v1.json"
     },
     {
@@ -214,6 +218,7 @@ export const REGISTRO: Registro = {
         "Singu_V2",
         "Promo_Gifts_V4"
       ],
+      "chave_negocio": "venda:{id}",
       "schema": "contratos/eventos/pedido.criado/v1.json"
     },
     {
@@ -225,6 +230,7 @@ export const REGISTRO: Registro = {
         "Promo_Champions_V2.1",
         "Zapp_Web_V2"
       ],
+      "chave_negocio": "pedido:{id}:remessa:{remessa_id}",
       "schema": "contratos/eventos/pedido.despachado/v1.json"
     },
     {
@@ -236,6 +242,7 @@ export const REGISTRO: Registro = {
         "Promo_Champions_V2.1",
         "Promo_Finance_V2"
       ],
+      "chave_negocio": "pedido:{id}:remessa:{remessa_id}",
       "schema": "contratos/eventos/pedido.entregue/v1.json"
     },
     {

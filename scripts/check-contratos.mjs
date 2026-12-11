@@ -92,6 +92,20 @@ function ordenar(d) {
   };
 }
 
+const CAMPO_DE_CHAVE = /^(?:[a-z][a-z0-9_]*|\{[a-z][a-z0-9_]*\})+$/;
+
+/** null quando o formato de chave_negocio esta bom; o motivo quando nao. */
+function motivoDoFormatoDeChave(formato) {
+  if (typeof formato !== 'string' || !formato || formato !== formato.trim()) return 'vazio_ou_com_espaco';
+  const campos = formato.split(':');
+  if (campos.length < 2) return 'sem_dois_campos';
+  for (const campo of campos) {
+    if (!CAMPO_DE_CHAVE.test(campo)) return `campo_invalido:${campo || '(vazio)'}`;
+  }
+  if (!formato.includes('{')) return 'sem_placeholder';
+  return null;
+}
+
 function gerarPacote(registro, esquemas) {
   const linhas = [
     '// GERADO por scripts/check-contratos.mjs. Nao edite a mao:',
@@ -104,6 +118,8 @@ function gerarPacote(registro, esquemas) {
     '  evento_matriz: number;',
     '  dono: string;',
     '  destinos: string[];',
+    '  /** Formato da chave de negocio do publish (E015). Ver chaveNegocio.ts. */',
+    '  chave_negocio?: string;',
     '  schema: string;',
     '}',
     '',
@@ -148,6 +164,14 @@ export function verificar(raiz) {
     if (typeof e.versao !== 'number') problemas.push(`versao_invalida ${e.tipo}`);
     if (!e.dono) problemas.push(`sem_dono ${e.tipo}`);
     if (!Array.isArray(e.destinos) || e.destinos.length === 0) problemas.push(`sem_destinos ${e.tipo}`);
+    // Formato da chave de negocio (E015): opcional, mas se declarado tem de ser
+    // legivel por edge/_shared/promo-tarefas/chaveNegocio.ts (campos separados por
+    // ':', cada um feito de literais [a-z_] e placeholders {nome}, com ao menos um
+    // placeholder e dois campos). chaveNegocio.test.ts confere o outro lado.
+    if (e.chave_negocio !== undefined) {
+      const motivo = motivoDoFormatoDeChave(e.chave_negocio);
+      if (motivo) problemas.push(`chave_negocio_invalida ${e.tipo}: ${motivo}`);
+    }
 
     const esperado = `contratos/eventos/${e.tipo}/v${e.versao}.json`;
     if (e.schema !== esperado) problemas.push(`schema_fora_do_padrao ${e.tipo} (esperava ${esperado})`);
