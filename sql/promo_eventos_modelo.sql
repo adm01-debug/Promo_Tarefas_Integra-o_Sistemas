@@ -52,11 +52,30 @@ create table if not exists public.outbox (
   ocorrido_em  timestamptz not null default now(),
   ids          jsonb not null default '{}'::jsonb check (jsonb_typeof(ids) = 'object'),
   dados        jsonb not null default '{}'::jsonb check (jsonb_typeof(dados) = 'object'),
-  -- Idempotência na ORIGEM: o mesmo fato publicado 2× (gatilho que roda de novo,
-  -- botão clicado 2×) vira um evento só. Ex.: 'compra:<id>:parcela:1:solicitado'.
-  chave_unica  text unique
+  -- Idempotência na ORIGEM (E015): a chave de NEGÓCIO do fato, OBRIGATÓRIA. O mesmo
+  -- fato publicado 2× (gatilho que roda de novo, botão clicado 2×) vira um evento
+  -- só; ciclo, remessa e tentativa de pagamento sempre geram chave NOVA, senão a
+  -- idempotência apaga fato novo (arte reprovada que volta, pedido em 3 remessas,
+  -- pagamento estornado e refeito). Formatos por tipo: campo `chave_negocio` de
+  -- contratos/registro.json e edge/_shared/promo-tarefas/chaveNegocio.ts
+  --   venda:{id} | os:{id}:v{ciclo} | pedido:{id}:remessa:{remessa_id}
+  --   compra:{oc}:parcela:{k}:pagamento:{pagamento_id}
+  chave_unica  text not null
 );
 create index if not exists outbox_tipo_idx on public.outbox (tipo, ocorrido_em);
+-- Única por TIPO, não global: dois tipos podem usar a mesma chave sem se atropelar
+-- (e 'venda:4471' do Champions não colide com 'venda:4471' de outro domínio).
+-- Reaplicação em banco que já tinha a tabela com o unique global:
+alter table public.outbox drop constraint if exists outbox_chave_unica_key;
+create unique index if not exists outbox_tipo_chave_idx
+  on public.outbox (tipo, chave_unica) where chave_unica is not null;
+-- `set not null` só onde não há linha antiga sem chave: assim a reaplicação não
+-- quebra num banco com histórico (lá a chave segue opcional até o backfill).
+do $$ begin
+  if not exists (select 1 from public.outbox where chave_unica is null) then
+    alter table public.outbox alter column chave_unica set not null;
+  end if;
+end $$;
 
 -- Uma linha por (evento, destino): um destino fora do ar não segura os outros.
 create table if not exists public.outbox_entregas (
@@ -109,14 +128,22 @@ set search_path = ''
 as $$
 declare
   v_id uuid;
+  v_chave text := nullif(btrim(coalesce(p_chave_unica, '')), '');
 begin
+  -- Sem chave de negócio não há idempotência: publicar assim é o caminho do
+  -- pagamento em dobro. Recusar é mais barato que descobrir depois.
+  if v_chave is null then
+    raise exception 'chave_negocio_obrigatoria: %', p_tipo using errcode = '22023';
+  end if;
+
   insert into public.outbox (tipo, origem, dados, ids, chave_unica)
-  values (p_tipo, p_origem, coalesce(p_dados, '{}'::jsonb), coalesce(p_ids, '{}'::jsonb), p_chave_unica)
-  on conflict (chave_unica) do nothing
+  values (p_tipo, p_origem, coalesce(p_dados, '{}'::jsonb), coalesce(p_ids, '{}'::jsonb), v_chave)
+  on conflict (tipo, chave_unica) where chave_unica is not null do nothing
   returning evento_id into v_id;
 
   if v_id is null then
-    select o.evento_id into v_id from public.outbox o where o.chave_unica = p_chave_unica;
+    select o.evento_id into v_id from public.outbox o
+      where o.tipo = p_tipo and o.chave_unica = v_chave;
     return v_id;                                       -- já publicado: nada novo a entregar
   end if;
 

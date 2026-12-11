@@ -98,7 +98,7 @@ async function preparar() {
   recebidasNoTarefasInbox = 0;
 }
 
-const publicar = async (tipo: string, chave: string | null) => (await origem.query(
+const publicar = async (tipo: string, chave: string) => (await origem.query(
   `select public.eventos_publicar($1, 'supply', $2::jsonb, $3::jsonb, $4) as id`,
   [tipo, JSON.stringify({ parcela: 1, valor: 4800 }), JSON.stringify({ supply_pedido_compra_id: COMPRA }), chave],
 )).rows[0].id as string;
@@ -182,7 +182,7 @@ Deno.test('segredo trocado de um lado só: o destino recusa e a entrega volta pa
   await preparar();
   segredosDoSupply.PROMO_EVENTOS_FINANCE = 'segredo-velho';
   try {
-    await publicar('pagamento.solicitado', null);
+    await publicar('pagamento.solicitado', 'c');
     const r = await despachar();
     assertEquals(r.entregues, 0);
     assertEquals((await entrega('finance.tarefas')).ultimo_erro, 'http_401');
@@ -194,7 +194,7 @@ Deno.test('segredo trocado de um lado só: o destino recusa e a entrega volta pa
 Deno.test('sem segredo configurado para o destino: não envia e registra o motivo', async () => {
   await preparar();
   await origem.query(`update public.evento_destinos set segredo_env = 'PROMO_EVENTOS_INEXISTENTE'`);
-  await publicar('pagamento.solicitado', null);
+  await publicar('pagamento.solicitado', 'd');
   const r = await despachar();
   assertEquals(r.entregues, 0);
   assertEquals((await entrega('finance.tarefas')).ultimo_erro, 'sem_segredo:PROMO_EVENTOS_INEXISTENTE');
@@ -204,7 +204,7 @@ Deno.test('sem segredo configurado para o destino: não envia e registra o motiv
 Deno.test('destino que nunca responde vira "morto" no máximo de tentativas', async () => {
   await preparar();
   await origem.query(`update public.evento_destinos set url = 'http://127.0.0.1:9/nada', max_tentativas = 2 where nome = 'finance.tarefas'`);
-  await publicar('pagamento.solicitado', null);
+  await publicar('pagamento.solicitado', 'e');
   await despachar();
   await origem.query(`update public.outbox_entregas set proxima_tentativa_em = now()`);
   const r = await despachar();
@@ -218,7 +218,7 @@ Deno.test('destino que nunca responde vira "morto" no máximo de tentativas', as
 Deno.test('só destino que assina o tipo recebe; destino inativo não recebe', async () => {
   await preparar();
   await origem.query(`update public.evento_destinos set ativo = false where nome = 'finance.geral'`);
-  await publicar('compra.emitida', null);   // finance.tarefas não assina, finance.geral está inativo
+  await publicar('compra.emitida', 'f');   // finance.tarefas não assina, finance.geral está inativo
   assertEquals(Number((await origem.query('select count(*) as n from public.outbox_entregas')).rows[0].n), 0);
 });
 
