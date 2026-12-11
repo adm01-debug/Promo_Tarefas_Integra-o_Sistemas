@@ -48,6 +48,56 @@
     ],
     "enums": {}
   },
+  "calendario.feriado.criado@1": {
+    "obrigatorios": [
+      "calendario.feriado.criado.dados",
+      "calendario.feriado.criado.dados.data",
+      "calendario.feriado.criado.ids",
+      "calendario.feriado.criado.ids.dp_feriado_id"
+    ],
+    "propriedades": [
+      "calendario.feriado.criado.dados",
+      "calendario.feriado.criado.dados.cidade",
+      "calendario.feriado.criado.dados.data",
+      "calendario.feriado.criado.dados.nome",
+      "calendario.feriado.criado.dados.origem",
+      "calendario.feriado.criado.dados.uf",
+      "calendario.feriado.criado.ids",
+      "calendario.feriado.criado.ids.dp_feriado_id"
+    ],
+    "enums": {
+      "calendario.feriado.criado.dados.origem": [
+        "estadual",
+        "municipal",
+        "nacional"
+      ]
+    }
+  },
+  "calendario.feriado.removido@1": {
+    "obrigatorios": [
+      "calendario.feriado.removido.dados",
+      "calendario.feriado.removido.dados.data",
+      "calendario.feriado.removido.ids",
+      "calendario.feriado.removido.ids.dp_feriado_id"
+    ],
+    "propriedades": [
+      "calendario.feriado.removido.dados",
+      "calendario.feriado.removido.dados.cidade",
+      "calendario.feriado.removido.dados.data",
+      "calendario.feriado.removido.dados.nome",
+      "calendario.feriado.removido.dados.origem",
+      "calendario.feriado.removido.dados.uf",
+      "calendario.feriado.removido.ids",
+      "calendario.feriado.removido.ids.dp_feriado_id"
+    ],
+    "enums": {
+      "calendario.feriado.removido.dados.origem": [
+        "estadual",
+        "municipal",
+        "nacional"
+      ]
+    }
+  },
   "champions.pedido.status@1": {
     "obrigatorios": [
       "champions.pedido.status.dados",

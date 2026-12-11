@@ -23,6 +23,26 @@
       "schema": "contratos/eventos/acesso.revogar/v1.json"
     },
     {
+      "tipo": "calendario.feriado.criado",
+      "versao": 1,
+      "evento_matriz": 0,
+      "dono": "Departamento_Pessoal_V3",
+      "destinos": [
+        "todos os sistemas (componente promo-tarefas, espelho tarefa_feriados)"
+      ],
+      "schema": "contratos/eventos/calendario.feriado.criado/v1.json"
+    },
+    {
+      "tipo": "calendario.feriado.removido",
+      "versao": 1,
+      "evento_matriz": 0,
+      "dono": "Departamento_Pessoal_V3",
+      "destinos": [
+        "todos os sistemas (componente promo-tarefas, espelho tarefa_feriados)"
+      ],
+      "schema": "contratos/eventos/calendario.feriado.removido/v1.json"
+    },
+    {
       "tipo": "champions.pedido.status",
       "versao": 1,
       "evento_matriz": 42,
