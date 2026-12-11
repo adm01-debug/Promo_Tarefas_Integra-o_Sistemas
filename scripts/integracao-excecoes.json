@@ -1,0 +1,13 @@
+{
+  "aviso": "Lista fechada de arquivos que podem falar com outro sistema sem passar pelo kit. Cada entrada precisa de motivo; quem acrescenta explica na PR.",
+  "excecoes": [
+    {
+      "arquivo": "supabase/functions/eventos-despachante/index.ts",
+      "motivo": "É o despachante do kit: a entrega assinada sai daqui por definição."
+    },
+    {
+      "arquivo": "edge/eventos-despachante/index.ts",
+      "motivo": "Mesmo arquivo, no repositório-fonte do kit."
+    }
+  ]
+}

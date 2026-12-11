@@ -1,0 +1,88 @@
+name: contrato-eventos (reutilizável)
+
+# Conformidade de envelope e contrato (E017). Depois de 25/11 sistemas novos
+# continuaram criando ponte própria em vez de publicar na outbox; só uma trava
+# de CI impede a sexta fila paralela de nascer na semana seguinte.
+#
+# Como chamar (no ci.yml do sistema):
+#   jobs:
+#     contrato-eventos:
+#       uses: adm01-debug/promo-tarefas/.github/workflows/contrato-eventos.yml@main
+#
+# Os scripts rodam da cópia vendor do sistema (o `vendor-sync` do kit copia os
+# scripts de checagem): workflow reutilizável faz checkout do repositório QUE
+# CHAMA, não deste.
+#
+# Desvio declarado do texto da etapa: o item "reprova payload de evento que não
+# valide contra o schema do seu tipo" é cumprido rodando os testes de contrato
+# da cópia vendor (`contrato.test.ts` e `contrato.receptor.test.ts`), que é onde
+# o `validarContrato` do recebedor é exercido contra os schemas de
+# `contratos/`. Varrer payload estático no código do sistema exigiria um
+# formato de exemplo que não existe em nenhum repo hoje; inventá-lo aqui seria
+# um gate vazio. O que falta está dito na PR.
+
+on:
+  workflow_call:
+    inputs:
+      dirs:
+        description: Pastas varridas pelo gate de integração, separadas por vírgula.
+        type: string
+        required: false
+        default: supabase/functions,src
+      rodar_contratos:
+        description: Rodar o check-contratos (só faz sentido onde existe `contratos/`).
+        type: boolean
+        required: false
+        default: false
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  conformidade:
+    name: envelope e contrato
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      DIRS: ${{ inputs.dirs || 'supabase/functions,src' }}
+      RODAR_CONTRATOS: ${{ inputs.rodar_contratos || github.event_name == 'workflow_dispatch' }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
+        with:
+          node-version: '22'
+
+      - uses: denoland/setup-deno@22d081ff2d3a40755e97629de92e3bcbfa7cf2ed # v2.0.5
+        with:
+          deno-version: v2.x
+
+      - name: 1. Registro de contratos
+        if: env.RODAR_CONTRATOS == 'true'
+        run: node scripts/check-contratos.mjs
+
+      - name: 2. Cópia vendor do kit sem edição local
+        run: |
+          set -euo pipefail
+          if [ -f .promo-tarefas.lock ]; then
+            node scripts/check-promo-tarefas.mjs
+          else
+            echo '::notice::sem .promo-tarefas.lock: este repositório ainda não recebeu a cópia do kit.'
+          fi
+
+      - name: 3. Integração com outro sistema só pelo kit
+        run: node scripts/check-integracao.mjs --dirs "$DIRS"
+
+      - name: 4. Contratos exercidos pelo recebedor da cópia
+        run: |
+          set -euo pipefail
+          alvos="$(find . -path ./node_modules -prune -o -path '*promo-tarefas/contrato*.test.ts' -print)"
+          if [ -z "$alvos" ]; then
+            echo '::notice::nenhum teste de contrato do kit neste repositório.'
+            exit 0
+          fi
+          # shellcheck disable=SC2086
+          deno test --allow-read --allow-env $alvos
