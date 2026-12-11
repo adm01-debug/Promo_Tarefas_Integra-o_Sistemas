@@ -344,6 +344,86 @@
     ],
     "enums": {}
   },
+  "pagamento.solicitado@1": {
+    "obrigatorios": [
+      "pagamento.solicitado.dados",
+      "pagamento.solicitado.dados.compra",
+      "pagamento.solicitado.dados.compra.id",
+      "pagamento.solicitado.dados.compra.moeda",
+      "pagamento.solicitado.dados.compra.numero",
+      "pagamento.solicitado.dados.compra.valor_total",
+      "pagamento.solicitado.dados.empresa_pagadora",
+      "pagamento.solicitado.dados.empresa_pagadora.tenant_id",
+      "pagamento.solicitado.dados.favorecido",
+      "pagamento.solicitado.dados.favorecido.fornecedor_id",
+      "pagamento.solicitado.dados.favorecido.tipo",
+      "pagamento.solicitado.dados.parcelas",
+      "pagamento.solicitado.dados.parcelas[].gatilho",
+      "pagamento.solicitado.dados.parcelas[].idempotency_key",
+      "pagamento.solicitado.dados.parcelas[].numero",
+      "pagamento.solicitado.dados.parcelas[].pagamento_id",
+      "pagamento.solicitado.dados.parcelas[].parcela",
+      "pagamento.solicitado.dados.parcelas[].percentual",
+      "pagamento.solicitado.dados.parcelas[].valor",
+      "pagamento.solicitado.dados.parcelas[].vencimento",
+      "pagamento.solicitado.dados.prioridade",
+      "pagamento.solicitado.dados.solicitante_id",
+      "pagamento.solicitado.ids",
+      "pagamento.solicitado.ids.supply_pedido_compra_id"
+    ],
+    "propriedades": [
+      "pagamento.solicitado.dados",
+      "pagamento.solicitado.dados.banco_pagador",
+      "pagamento.solicitado.dados.centro_custo",
+      "pagamento.solicitado.dados.compra",
+      "pagamento.solicitado.dados.compra.id",
+      "pagamento.solicitado.dados.compra.moeda",
+      "pagamento.solicitado.dados.compra.numero",
+      "pagamento.solicitado.dados.compra.valor_total",
+      "pagamento.solicitado.dados.empresa_pagadora",
+      "pagamento.solicitado.dados.empresa_pagadora.cnpj",
+      "pagamento.solicitado.dados.empresa_pagadora.empresa_codigo",
+      "pagamento.solicitado.dados.empresa_pagadora.razao_social",
+      "pagamento.solicitado.dados.empresa_pagadora.tenant_id",
+      "pagamento.solicitado.dados.favorecido",
+      "pagamento.solicitado.dados.favorecido.cnpj",
+      "pagamento.solicitado.dados.favorecido.fornecedor_id",
+      "pagamento.solicitado.dados.favorecido.razao_social",
+      "pagamento.solicitado.dados.favorecido.tipo",
+      "pagamento.solicitado.dados.forma_pagamento",
+      "pagamento.solicitado.dados.parcelas",
+      "pagamento.solicitado.dados.parcelas[].gatilho",
+      "pagamento.solicitado.dados.parcelas[].idempotency_key",
+      "pagamento.solicitado.dados.parcelas[].numero",
+      "pagamento.solicitado.dados.parcelas[].pagamento_id",
+      "pagamento.solicitado.dados.parcelas[].parcela",
+      "pagamento.solicitado.dados.parcelas[].percentual",
+      "pagamento.solicitado.dados.parcelas[].valor",
+      "pagamento.solicitado.dados.parcelas[].vencimento",
+      "pagamento.solicitado.dados.prioridade",
+      "pagamento.solicitado.dados.solicitante_id",
+      "pagamento.solicitado.ids",
+      "pagamento.solicitado.ids.champions_pedido_id",
+      "pagamento.solicitado.ids.finance_empresa_id",
+      "pagamento.solicitado.ids.singu_fornecedor_id",
+      "pagamento.solicitado.ids.supply_pedido_compra_id"
+    ],
+    "enums": {
+      "pagamento.solicitado.dados.favorecido.tipo": [
+        "fornecedor"
+      ],
+      "pagamento.solicitado.dados.parcelas[].gatilho": [
+        "coleta_liberada",
+        "entrada",
+        "recebimento_conferido",
+        "triagem_aprovada"
+      ],
+      "pagamento.solicitado.dados.prioridade": [
+        "diaria",
+        "urgente"
+      ]
+    }
+  },
   "pedido.alterado@1": {
     "obrigatorios": [
       "pedido.alterado.dados",

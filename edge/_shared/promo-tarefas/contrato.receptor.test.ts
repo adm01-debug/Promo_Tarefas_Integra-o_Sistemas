@@ -94,10 +94,11 @@ Deno.test('exigir: tipo sem contrato registrado toma 422 (nao entra calado)', as
   assertEquals(r.recebidos, []);
 });
 
-Deno.test('avisar: tipo sem contrato entra, com aviso (e assim pagamento.solicitado segue rodando)', async () => {
-  const r = await postar('avisar', { ...PEDIDO_OK, tipo: 'pagamento.solicitado', ids: {} });
+Deno.test('avisar: tipo sem contrato entra, com aviso (nenhum produtor fica de fora)', async () => {
+  // `pagamento.solicitado` saiu daqui quando passou a ter contrato (evento 16).
+  const r = await postar('avisar', { ...PEDIDO_OK, tipo: 'pagamento.estornado', ids: {} });
   assertEquals(r.status, 200);
-  assertEquals(r.recebidos, ['pagamento.solicitado']);
+  assertEquals(r.recebidos, ['pagamento.estornado']);
   assert(r.avisos.some((a) => a.includes('contrato_nao_registrado')), r.avisos.join(' | '));
 });
 
