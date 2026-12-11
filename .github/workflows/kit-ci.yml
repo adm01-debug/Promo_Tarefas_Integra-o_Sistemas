@@ -26,7 +26,10 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     env:
-      BASE_REF: ${{ github.base_ref }}
+      # SHA da base da PR, não o nome do branch: com `persist-credentials: false`
+      # não há credencial para `git fetch origin <branch>` em repo privado, e o
+      # checkout com fetch-depth 0 já traz esse commit (é pai do merge da PR).
+      BASE_SHA: ${{ github.event.pull_request.base.sha }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
@@ -50,8 +53,7 @@ jobs:
         run: |
           set -euo pipefail
           if [ "$GITHUB_EVENT_NAME" = 'pull_request' ]; then
-            git fetch --no-tags origin "$BASE_REF"
-            node scripts/gerar-manifesto.mjs --ci --base "origin/$BASE_REF"
+            node scripts/gerar-manifesto.mjs --ci --base "$BASE_SHA"
           else
             node scripts/gerar-manifesto.mjs --check
           fi
