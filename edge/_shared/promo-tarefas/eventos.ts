@@ -19,6 +19,7 @@ import {
   normalizarIds,
   type ModoEnvelope,
 } from './envelope.ts';
+import type { ModoAssinatura } from './assinatura.ts';
 import { json, lerPostAssinado, UUID } from './http.ts';
 
 export interface Envelope {
@@ -226,11 +227,13 @@ export function criarHandlerRecebedor(opts: {
   caixa: CaixaDeEntrada;
   modoContrato?: ModoContrato;
   modoEnvelope?: ModoEnvelope;
+  /** 'transicao' aceita também quem assina só o corpo, sem carimbo; padrão 'estrito'. */
+  modoAssinatura?: ModoAssinatura;
   agoraMs?: () => number;
   logErro?: (...args: unknown[]) => void;
 }): (req: Request) => Promise<Response> {
   return async (req) => {
-    const lido = await lerPostAssinado(req, opts.segredos, opts.agoraMs?.());
+    const lido = await lerPostAssinado(req, opts.segredos, opts.agoraMs?.(), opts.modoAssinatura);
     if ('resposta' in lido) return lido.resposta;
     const r = lerEnvelope(lido.corpo);
     if ('erro' in r) return json({ erro: r.erro }, 400);
