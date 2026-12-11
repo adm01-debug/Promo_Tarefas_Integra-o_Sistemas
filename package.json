@@ -9,9 +9,10 @@
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "check:isolamento": "node scripts/check-isolamento.mjs",
     "check:contratos": "node scripts/check-contratos.mjs",
+    "check:manifesto": "node scripts/gerar-manifesto.mjs --check",
     "test:scripts": "node --test scripts/*.test.mjs",
     "vendor-sync": "node scripts/vendor-sync.mjs",
-    "verificar": "npm run check:isolamento && npm run check:contratos && npm run typecheck && npm run test:scripts && npm test",
+    "verificar": "npm run check:isolamento && npm run check:contratos && npm run check:manifesto && npm run typecheck && npm run test:scripts && npm test",
     "test:banco": "scripts/testar-banco.sh"
   },
   "devDependencies": {

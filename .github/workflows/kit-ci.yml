@@ -1,0 +1,57 @@
+name: kit-ci
+
+# CI do repositório-fonte do kit (E012). Antes daqui o promo-tarefas não tinha
+# `.github/` nenhum: a cópia dentro de cada sistema divergia em silêncio e
+# nenhuma PR era conferida.
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+  pull-requests: read
+
+concurrency:
+  group: kit-ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  guarda-pr:
+    uses: ./.github/workflows/guarda-pr.yml
+
+  verificar:
+    name: verificar + manifesto da versão
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      BASE_REF: ${{ github.base_ref }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+          fetch-depth: 0 # o manifesto compara com a base da PR
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
+        with:
+          node-version: '22'
+
+      - name: Instalar dependências pelo bun.lock
+        run: |
+          set -euo pipefail
+          npm install -g bun@1
+          bun install --frozen-lockfile
+
+      - name: verificar (isolamento, contratos, typecheck, scripts, módulo)
+        run: bun run verificar
+
+      - name: Manifesto da versão x disco, VERSION e manifesto publicado
+        run: |
+          set -euo pipefail
+          if [ "$GITHUB_EVENT_NAME" = 'pull_request' ]; then
+            git fetch --no-tags origin "$BASE_REF"
+            node scripts/gerar-manifesto.mjs --ci --base "origin/$BASE_REF"
+          else
+            node scripts/gerar-manifesto.mjs --check
+          fi

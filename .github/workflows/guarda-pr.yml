@@ -1,0 +1,55 @@
+name: guarda-pr (reutilizável)
+
+# Duas sessões de agente param de trabalhar no mesmo arquivo e na mesma etapa
+# sem saber (E012). Reprova a PR quando ela toca arquivo de outra PR aberta,
+# quando o corpo não tem exatamente uma linha `Etapa: E0xx`, ou quando a etapa
+# declarada já está declarada em outra PR aberta.
+#
+# Como chamar (no ci.yml do sistema):
+#   jobs:
+#     guarda-pr:
+#       uses: adm01-debug/promo-tarefas/.github/workflows/guarda-pr.yml@main
+#
+# O script roda da cópia vendor do sistema (`scripts/check-pr.mjs`): workflow
+# reutilizável faz checkout do repositório QUE CHAMA, não deste.
+
+on:
+  workflow_call:
+    inputs:
+      script_path:
+        description: Caminho da cópia do guarda.
+        type: string
+        required: false
+        default: scripts/check-pr.mjs
+
+permissions:
+  contents: read
+  pull-requests: read
+
+jobs:
+  guarda:
+    name: guarda de PR — colisão de arquivo e de etapa
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      SCRIPT_PATH: ${{ inputs.script_path }}
+      NUMERO_DA_PR: ${{ github.event.pull_request.number }}
+      GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
+        with:
+          node-version: '22'
+
+      - name: Rodar o guarda
+        run: |
+          set -euo pipefail
+          test -f "$SCRIPT_PATH" || {
+            echo "::error::$SCRIPT_PATH não existe neste repositório: rode o vendor-sync do promo-tarefas."
+            exit 1
+          }
+          node "$SCRIPT_PATH" --repo "$GITHUB_REPOSITORY" --pr "$NUMERO_DA_PR"
