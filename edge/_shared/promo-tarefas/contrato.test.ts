@@ -15,9 +15,9 @@ function erro(r: { erros: string[] }): string {
   return r.erros.join(' | ');
 }
 
-Deno.test('o registro tem os 28 contratos da espinha e dos acrescimos', () => {
+Deno.test('o registro tem os 30 contratos da espinha e dos acrescimos', () => {
   const tipos = tiposRegistrados();
-  assertEquals(tipos.length, 28);
+  assertEquals(tipos.length, 30);
   for (
     const t of [
       'orcamento.criado', 'pedido.criado', 'os.aberta', 'os.fechada', 'compra.emitida',
@@ -30,6 +30,8 @@ Deno.test('o registro tem os 28 contratos da espinha e dos acrescimos', () => {
       'acesso.provisionar', 'acesso.revogar',
       // espelho do calendário do DP V3, dono único dos feriados (PR #13, DD-89)
       'calendario.feriado.criado', 'calendario.feriado.removido',
+      // gancho da tarefa "Pagar fornecedor" no Finance (RB-024, evento 46)
+      'conta_pagar.criada', 'conta_pagar.liberada',
     ]
   ) {
     assert(tipos.includes(t), `faltou ${t} no registro`);
@@ -321,4 +323,109 @@ Deno.test('pagamento.solicitado: sem supply_pedido_compra_id reprova (o id unive
   const r = validarContrato('pagamento.solicitado', 1, { ids: {}, dados: PAGAMENTO_SOLICITADO.dados });
   assertEquals(r.ok, false);
   assert(erro(r).includes('supply_pedido_compra_id'), erro(r));
+});
+
+// -----------------------------------------------------------------------------
+// conta_pagar.criada / conta_pagar.liberada — gancho da tarefa "Pagar
+// fornecedor" no Finance (RB-024, evento 46). Os dois envelopes abaixo foram
+// montados a partir do produtor em producao
+// (Promo_Finance_V2/supabase/migrations/20261214100100_recebe_pagamento_solicitado.sql:570-580
+// e :258-265); a fila de producao ainda nao tem nenhuma linha destes tipos, logo
+// nao e payload capturado, e sim lido do codigo que o publica.
+// -----------------------------------------------------------------------------
+const CONTA_PAGAR_CRIADA = {
+  ids: { supply_pedido_compra_id: UUID_A },
+  dados: {
+    conta_pagar_id: UUID_B,
+    parcela: 1,
+    total_parcelas: 2,
+    gatilho: 'entrada',
+    liberada: true,
+    valor: 800,
+    credito_abatido: 200,
+    empresa_id: UUID_A,
+    fornecedor_id: UUID_B,
+    prioridade: 'diaria',
+    solicitante_supply_id: UUID_B,
+    pendencias: ['chave_pix_validada_ausente'],
+  },
+};
+
+Deno.test('conta_pagar.criada: o envelope do produtor do Finance passa', () => {
+  const r = validarContrato('conta_pagar.criada', 1, CONTA_PAGAR_CRIADA);
+  assertEquals(r.ok, true, erro(r));
+});
+
+Deno.test('conta_pagar.criada: sem prioridade, sem solicitante e sem pendencia tambem passa', () => {
+  const { prioridade: _p, solicitante_supply_id: _s, ...dados } = CONTA_PAGAR_CRIADA.dados;
+  const r = validarContrato('conta_pagar.criada', 1, {
+    ids: CONTA_PAGAR_CRIADA.ids,
+    dados: { ...dados, pendencias: [] },
+  });
+  assertEquals(r.ok, true, erro(r));
+});
+
+Deno.test('conta_pagar.criada: parcela quitada pelo credito (valor 0) passa', () => {
+  const r = validarContrato('conta_pagar.criada', 1, {
+    ids: CONTA_PAGAR_CRIADA.ids,
+    dados: { ...CONTA_PAGAR_CRIADA.dados, valor: 0, credito_abatido: 1000 },
+  });
+  assertEquals(r.ok, true, erro(r));
+});
+
+Deno.test('conta_pagar.criada: sem conta_pagar_id reprova (sem ele a tarefa nao tem o que abrir)', () => {
+  const { conta_pagar_id: _c, ...dados } = CONTA_PAGAR_CRIADA.dados;
+  const r = validarContrato('conta_pagar.criada', 1, { ids: CONTA_PAGAR_CRIADA.ids, dados });
+  assertEquals(r.ok, false);
+  assert(erro(r).includes('conta_pagar_id'), erro(r));
+});
+
+Deno.test('conta_pagar.criada: gatilho fora do CHECK da coluna reprova', () => {
+  const r = validarContrato('conta_pagar.criada', 1, {
+    ids: CONTA_PAGAR_CRIADA.ids,
+    dados: { ...CONTA_PAGAR_CRIADA.dados, gatilho: 'quando_der' },
+  });
+  assertEquals(r.ok, false);
+  assert(erro(r).includes('gatilho'), erro(r));
+});
+
+Deno.test('conta_pagar.criada: liberada como texto reprova (quem le decide pagar por esse campo)', () => {
+  const r = validarContrato('conta_pagar.criada', 1, {
+    ids: CONTA_PAGAR_CRIADA.ids,
+    dados: { ...CONTA_PAGAR_CRIADA.dados, liberada: 'sim' },
+  });
+  assertEquals(r.ok, false);
+  assert(erro(r).includes('liberada'), erro(r));
+});
+
+const CONTA_PAGAR_LIBERADA = {
+  ids: { supply_pedido_compra_id: UUID_A },
+  dados: {
+    conta_pagar_id: UUID_B,
+    parcela: 2,
+    gatilho: 'recebimento_conferido',
+    empresa_id: UUID_A,
+    fornecedor_id: UUID_B,
+  },
+};
+
+Deno.test('conta_pagar.liberada: o envelope do produtor do Finance passa', () => {
+  const r = validarContrato('conta_pagar.liberada', 1, CONTA_PAGAR_LIBERADA);
+  assertEquals(r.ok, true, erro(r));
+});
+
+Deno.test('conta_pagar.liberada: sem gatilho reprova (e ele que diz o que destravou)', () => {
+  const { gatilho: _g, ...dados } = CONTA_PAGAR_LIBERADA.dados;
+  const r = validarContrato('conta_pagar.liberada', 1, { ids: CONTA_PAGAR_LIBERADA.ids, dados });
+  assertEquals(r.ok, false);
+  assert(erro(r).includes('gatilho'), erro(r));
+});
+
+Deno.test('conta_pagar.liberada: id fora do contrato em ids reprova (lista fechada)', () => {
+  const r = validarContrato('conta_pagar.liberada', 1, {
+    ids: { ...CONTA_PAGAR_LIBERADA.ids, finance_conta_pagar_id: UUID_B },
+    dados: CONTA_PAGAR_LIBERADA.dados,
+  });
+  assertEquals(r.ok, false);
+  assert(erro(r).includes('finance_conta_pagar_id'), erro(r));
 });
