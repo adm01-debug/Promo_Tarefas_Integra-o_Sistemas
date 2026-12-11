@@ -186,6 +186,82 @@
     ],
     "enums": {}
   },
+  "conta_pagar.criada@1": {
+    "obrigatorios": [
+      "conta_pagar.criada.dados",
+      "conta_pagar.criada.dados.conta_pagar_id",
+      "conta_pagar.criada.dados.credito_abatido",
+      "conta_pagar.criada.dados.empresa_id",
+      "conta_pagar.criada.dados.fornecedor_id",
+      "conta_pagar.criada.dados.gatilho",
+      "conta_pagar.criada.dados.liberada",
+      "conta_pagar.criada.dados.parcela",
+      "conta_pagar.criada.dados.pendencias",
+      "conta_pagar.criada.dados.total_parcelas",
+      "conta_pagar.criada.dados.valor",
+      "conta_pagar.criada.ids",
+      "conta_pagar.criada.ids.supply_pedido_compra_id"
+    ],
+    "propriedades": [
+      "conta_pagar.criada.dados",
+      "conta_pagar.criada.dados.conta_pagar_id",
+      "conta_pagar.criada.dados.credito_abatido",
+      "conta_pagar.criada.dados.empresa_id",
+      "conta_pagar.criada.dados.fornecedor_id",
+      "conta_pagar.criada.dados.gatilho",
+      "conta_pagar.criada.dados.liberada",
+      "conta_pagar.criada.dados.parcela",
+      "conta_pagar.criada.dados.pendencias",
+      "conta_pagar.criada.dados.prioridade",
+      "conta_pagar.criada.dados.solicitante_supply_id",
+      "conta_pagar.criada.dados.total_parcelas",
+      "conta_pagar.criada.dados.valor",
+      "conta_pagar.criada.ids",
+      "conta_pagar.criada.ids.supply_pedido_compra_id"
+    ],
+    "enums": {
+      "conta_pagar.criada.dados.gatilho": [
+        "coleta_liberada",
+        "entrada",
+        "recebimento_conferido",
+        "triagem_aprovada"
+      ],
+      "conta_pagar.criada.dados.prioridade": [
+        "diaria",
+        "urgente"
+      ]
+    }
+  },
+  "conta_pagar.liberada@1": {
+    "obrigatorios": [
+      "conta_pagar.liberada.dados",
+      "conta_pagar.liberada.dados.conta_pagar_id",
+      "conta_pagar.liberada.dados.empresa_id",
+      "conta_pagar.liberada.dados.fornecedor_id",
+      "conta_pagar.liberada.dados.gatilho",
+      "conta_pagar.liberada.dados.parcela",
+      "conta_pagar.liberada.ids",
+      "conta_pagar.liberada.ids.supply_pedido_compra_id"
+    ],
+    "propriedades": [
+      "conta_pagar.liberada.dados",
+      "conta_pagar.liberada.dados.conta_pagar_id",
+      "conta_pagar.liberada.dados.empresa_id",
+      "conta_pagar.liberada.dados.fornecedor_id",
+      "conta_pagar.liberada.dados.gatilho",
+      "conta_pagar.liberada.dados.parcela",
+      "conta_pagar.liberada.ids",
+      "conta_pagar.liberada.ids.supply_pedido_compra_id"
+    ],
+    "enums": {
+      "conta_pagar.liberada.dados.gatilho": [
+        "coleta_liberada",
+        "entrada",
+        "recebimento_conferido",
+        "triagem_aprovada"
+      ]
+    }
+  },
   "gravacao.concluida@1": {
     "obrigatorios": [
       "gravacao.concluida.dados",

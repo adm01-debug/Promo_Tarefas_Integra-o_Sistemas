@@ -74,6 +74,26 @@
       "schema": "contratos/eventos/compra.emitida/v1.json"
     },
     {
+      "tipo": "conta_pagar.criada",
+      "versao": 1,
+      "evento_matriz": 46,
+      "dono": "Promo_Finance_V2",
+      "destinos": [
+        "Promo_Finance_V2 (quadro Contas a Pagar do componente promo-tarefas, cartao RB-024)"
+      ],
+      "schema": "contratos/eventos/conta_pagar.criada/v1.json"
+    },
+    {
+      "tipo": "conta_pagar.liberada",
+      "versao": 1,
+      "evento_matriz": 46,
+      "dono": "Promo_Finance_V2",
+      "destinos": [
+        "Promo_Finance_V2 (quadro Contas a Pagar do componente promo-tarefas, cartao RB-024)"
+      ],
+      "schema": "contratos/eventos/conta_pagar.liberada/v1.json"
+    },
+    {
       "tipo": "gravacao.concluida",
       "versao": 1,
       "evento_matriz": 24,
