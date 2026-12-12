@@ -58,6 +58,15 @@
           "minLength": 1,
           "description": "tarefas.tipo (tipo da tarefa, ex.: pagar_fornecedor). Quem pontua decide a regra por este campo."
         },
+        "origem": {
+          "type": "string",
+          "enum": [
+            "regra",
+            "propria",
+            "atribuida"
+          ],
+          "description": "Origem da tarefa (0.15.1), calculada pelo dono no momento do evento: 'regra' = nasceu de regra ou sem criador; 'propria' = a pessoa criou para si mesma (criado_por = responsavel); 'atribuida' = criada por uma pessoa para outra ou para a fila. Regra de negocio: tarefa 'propria' NAO da ponto nem penalidade. Ausente so em produtor anterior a 0.15.1: quem pontua trata ausente como 'propria' (nao pontua)."
+        },
         "concluida_em": {
           "type": "string",
           "format": "date-time",

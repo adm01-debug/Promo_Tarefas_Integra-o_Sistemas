@@ -329,9 +329,10 @@ export function useMyWorkItems(opts: UseMyWorkItemsOpts = {}) {
       patchCache((list) => list.map((i) => (i.id === id ? { ...i, ...itemPatch } : i)));
       return { snapshot };
     },
-    onError: (err: Error & { blocked?: string }, _vars, ctx) => {
+    onError: (err: Error & { blocked?: string; hint?: string }, _vars, ctx) => {
       if (ctx) rollback(ctx.snapshot);
       if (err.blocked === 'remind_in_past') toast.error('O horario do aviso ja passou');
+      else if (err.hint === 'prazo_travado') toast.error('So quem criou a tarefa ou o chefe do responsavel muda o prazo');
       else toast.error('Erro ao atualizar tarefa');
     },
     onSettled: () => invalidate(),
