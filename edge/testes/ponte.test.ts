@@ -408,6 +408,115 @@ Deno.test('chamador antigo de eventos_publicar (5 argumentos) segue funcionando 
   await limpar();
 });
 
+// --- 0.15.1: origem da tarefa e trava do prazo ----------------------------------
+
+const BIA = { col: '00000000-0000-4000-8000-0000000000b1', auth: '10000000-0000-4000-8000-0000000000b1' };
+const CHEFE = { col: '00000000-0000-4000-8000-0000000000c1', auth: '10000000-0000-4000-8000-0000000000c1' };
+
+/** Ana tem a Chefe como chefe imediata; Bia e colega do mesmo time. */
+async function prepararPessoas() {
+  await preparar();
+  await q(`update public.acesso_usuario set chefe_id = $1 where colaborador_id = $2`, [CHEFE.col, ANA.col]);
+  await q(`insert into public.acesso_usuario (colaborador_id, auth_user_id, email, ativo, departamento_id)
+           values ($1, $2, 'bia@promo', true, 'financeiro'), ($3, $4, 'chefe@promo', true, 'financeiro')`,
+    [BIA.col, BIA.auth, CHEFE.col, CHEFE.auth]);
+}
+
+async function tarefaDe(criadoPor: string | null, responsavel: string | null = ANA.col): Promise<string> {
+  const r = await q<{ id: string }>(
+    `insert into public.tarefas (sistema, tipo, titulo, responsavel_id, criado_por_id, time_id, prazo)
+     values ('finance', 'pagar_fornecedor', 'Pagar fornecedor', $1, $2, 'financeiro', '2026-12-24 17:00-03') returning id`,
+    [responsavel, criadoPor]);
+  return r[0].id;
+}
+
+/** Roda um UPDATE como o app (authenticated + RLS) de quem tem o auth_user_id dado. */
+async function comoApp(auth: string, sql: string, params: unknown[]): Promise<{ linhas: number; erro?: { code?: string; hint?: string } }> {
+  await db.query('begin');
+  try {
+    await db.query('set local role authenticated');
+    await db.query(`select set_config('request.jwt.claim.sub', $1, true)`, [auth]);
+    const r = await db.query(sql, params);
+    await db.query('commit');
+    return { linhas: r.rowCount ?? 0 };
+  } catch (e) {
+    await db.query('rollback');
+    return { linhas: 0, erro: e as { code?: string; hint?: string } };
+  }
+}
+
+const prazoDe = async (id: string) =>
+  new Date((await q<{ p: Date }>('select prazo as p from public.tarefas where id = $1', [id]))[0].p).toISOString();
+
+Deno.test('origem no evento: regra, propria (criou para si) e atribuida (criou para outra pessoa)', async () => {
+  await prepararPessoas();
+  const deRegra = await tarefaDe(null);
+  const propria = await tarefaDe(ANA.col);
+  const atribuida = await tarefaDe(BIA.col);
+  await q(`update public.tarefas set status = 'done' where id = any($1)`, [[deRegra, propria, atribuida]]);
+  // cancelar e reabrir tambem levam a origem
+  await q(`update public.tarefas set status = 'cancelled' where id = $1`, [atribuida]);
+
+  const linhas = await outbox();
+  const origemDe = (tipo: string, id: string) =>
+    linhas.find((l) => l.tipo === tipo && l.ids.tarefa_dono_id === id)!.dados.origem;
+  assertEquals(origemDe('tarefa.concluida', deRegra), 'regra');
+  assertEquals(origemDe('tarefa.concluida', propria), 'propria');
+  assertEquals(origemDe('tarefa.concluida', atribuida), 'atribuida');
+  assertEquals(origemDe('tarefa.reaberta', atribuida), 'atribuida');
+  assertEquals(origemDe('tarefa.cancelada', atribuida), 'atribuida');
+  linhas.forEach(conferirContrato);
+  await limpar();
+});
+
+Deno.test('origem na penalidade diaria: tarefa propria sai marcada propria em tarefa.atrasada', async () => {
+  await prepararPessoas();
+  const propria = await tarefaDe(ANA.col);
+  const atribuida = await tarefaDe(BIA.col);
+  // 28/12/2026 (segunda) 09:00: prazo 24/12 17:00, Natal no meio = 1 dia util de atraso.
+  assertEquals((await q<{ n: number }>(`select public.tarefas_varrer_atrasos('2026-12-28 09:00-03') as n`))[0].n, 2);
+  const linhas = await outbox('tarefa.atrasada');
+  assertEquals(linhas.find((l) => l.ids.tarefa_dono_id === propria)!.dados.origem, 'propria');
+  assertEquals(linhas.find((l) => l.ids.tarefa_dono_id === atribuida)!.dados.origem, 'atribuida');
+  linhas.forEach(conferirContrato);
+  await limpar();
+});
+
+Deno.test('trava do prazo: responsavel que nao criou NAO muda o prazo; o resto da tarefa ele edita', async () => {
+  await prepararPessoas();
+  const id = await tarefaDe(BIA.col);
+  const r = await comoApp(ANA.auth, `update public.tarefas set prazo = '2027-01-30 17:00-03' where id = $1`, [id]);
+  assertEquals(r.erro?.code, '42501');
+  assertEquals(r.erro?.hint, 'prazo_travado');
+  assertEquals(await prazoDe(id), '2026-12-24T20:00:00.000Z');
+  // mesmo update com outro campo junto tambem cai inteiro
+  const junto = await comoApp(ANA.auth, `update public.tarefas set titulo = 'x', prazo = null where id = $1`, [id]);
+  assertEquals(junto.erro?.hint, 'prazo_travado');
+  // sem mexer no prazo, segue normal (inclusive concluir)
+  const ok = await comoApp(ANA.auth, `update public.tarefas set titulo = 'Pagar fornecedor X', status = 'doing' where id = $1`, [id]);
+  assertEquals(ok, { linhas: 1 });
+  await limpar();
+});
+
+Deno.test('trava do prazo: quem criou, o chefe do responsavel e o servidor mudam; dono da propria tarefa tambem', async () => {
+  await prepararPessoas();
+  const atribuida = await tarefaDe(BIA.col);
+  assertEquals(await comoApp(BIA.auth, `update public.tarefas set prazo = '2027-01-05 17:00-03' where id = $1`, [atribuida]), { linhas: 1 });
+  assertEquals(await comoApp(CHEFE.auth, `update public.tarefas set prazo = '2027-01-06 17:00-03' where id = $1`, [atribuida]), { linhas: 1 });
+  assertEquals(await prazoDe(atribuida), '2027-01-06T20:00:00.000Z');
+
+  const propria = await tarefaDe(ANA.col);
+  assertEquals(await comoApp(ANA.auth, `update public.tarefas set prazo = '2027-01-07 17:00-03' where id = $1`, [propria]), { linhas: 1 });
+
+  // tarefa de regra: o responsavel nao muda, o chefe muda, o servidor muda
+  const deRegra = await tarefaDe(null);
+  assertEquals((await comoApp(ANA.auth, `update public.tarefas set prazo = '2027-01-08 17:00-03' where id = $1`, [deRegra])).erro?.hint, 'prazo_travado');
+  assertEquals(await comoApp(CHEFE.auth, `update public.tarefas set prazo = '2027-01-08 17:00-03' where id = $1`, [deRegra]), { linhas: 1 });
+  await q(`update public.tarefas set prazo = '2027-01-09 17:00-03' where id = $1`, [deRegra]);
+  assertEquals(await prazoDe(deRegra), '2027-01-09T20:00:00.000Z');
+  await limpar();
+});
+
 Deno.test({
   name: 'fim',
   fn: async () => { await db.end(); },

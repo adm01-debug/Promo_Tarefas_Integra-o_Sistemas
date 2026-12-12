@@ -100,10 +100,38 @@ begin
 end;
 $$;
 
+-- Regra de negocio (0.15.1): depois de criada, o prazo so muda por quem CRIOU a
+-- tarefa ou pelo CHEFE IMEDIATO do responsavel. O responsavel, sozinho, nao empurra
+-- o proprio prazo (fugiria da penalidade diaria de tarefa.atrasada). Tarefa de regra
+-- (criado_por_id null) so tem o chefe. Usada pelo gatilho tarefas_antes_de_gravar.
+create or replace function public.tarefas_pode_mudar_prazo(p_responsavel_id uuid, p_criado_por_id uuid)
+returns boolean
+language plpgsql
+stable
+security definer
+set search_path = ''
+as $$
+declare
+  v_eu uuid := public.tarefas_meu_colaborador_id();
+begin
+  if v_eu is null then
+    return false;
+  end if;
+  if p_criado_por_id = v_eu then
+    return true;                                    -- quem criou
+  end if;
+  return p_responsavel_id is not null and exists (
+    select 1 from public.acesso_usuario r
+     where r.colaborador_id = p_responsavel_id and r.chefe_id = v_eu);  -- chefe do responsavel
+end;
+$$;
+
 revoke all on function public.tarefas_meu_colaborador_id() from public, anon;
 revoke all on function public.tarefas_pode(text, uuid, uuid, text) from public, anon;
+revoke all on function public.tarefas_pode_mudar_prazo(uuid, uuid) from public, anon;
 grant execute on function public.tarefas_meu_colaborador_id() to authenticated, service_role;
 grant execute on function public.tarefas_pode(text, uuid, uuid, text) to authenticated, service_role;
+grant execute on function public.tarefas_pode_mudar_prazo(uuid, uuid) to authenticated, service_role;
 
 -- -----------------------------------------------------------------------------
 -- 0.1 Calendário: feriados espelhados do DP V3 e prazo em horas úteis
@@ -467,6 +495,14 @@ begin
       raise exception 'tarefa % só conclui pelo evento %', old.id, old.evento_conclusao
         using errcode = 'P0001', hint = 'conclusao_por_evento';
     end if;
+    -- Trava do prazo (0.15.1): pelo app (authenticated/anon) so muda quem criou ou o
+    -- chefe do responsavel. Servidor (service_role, funcao do dono, regra) passa.
+    if new.prazo is distinct from old.prazo
+       and current_user in ('authenticated', 'anon')
+       and not public.tarefas_pode_mudar_prazo(old.responsavel_id, old.criado_por_id) then
+      raise exception 'prazo da tarefa % so muda por quem criou ou pelo chefe do responsavel', old.id
+        using errcode = '42501', hint = 'prazo_travado';
+    end if;
     if new.status is distinct from old.status then
       new.status_mudou_em := now();
       if new.status = 'doing' and old.iniciada_em is null then new.iniciada_em := now(); end if;
@@ -506,6 +542,24 @@ $$;
 -- Sem o kit (ou com o kit antigo, sem p_versao) nao publica nada e devolve null:
 -- o sistema segue so com o historico local, como antes. Tarefa que ja NASCE
 -- done/cancelled nao publica (o carimbo concluida_em so existe no UPDATE).
+-- Origem da tarefa para quem pontua (0.15.1). Tarefa que a pessoa cria para si
+-- mesma ('propria') nao da ponto nem penalidade no Task Gifts.
+--   regra     -> nasceu de regra (regra_id) ou sem criador (criado_por_id null)
+--   propria   -> criado_por_id = responsavel_id (no momento do evento)
+--   atribuida -> criada por uma pessoa para outra (ou para a fila do time)
+create or replace function public.tarefas_origem(p_regra_id uuid, p_criado_por_id uuid, p_responsavel_id uuid)
+returns text
+language sql
+immutable
+set search_path = ''
+as $$
+  select case
+    when p_regra_id is not null or p_criado_por_id is null then 'regra'
+    when p_criado_por_id = p_responsavel_id then 'propria'
+    else 'atribuida'
+  end
+$$;
+
 create or replace function public.tarefas_publicar_ponte(
   t public.tarefas,
   p_status_anterior text,
@@ -537,6 +591,7 @@ begin
     'versao_dono', t.versao,
     'titulo', t.titulo,
     'tipo', t.tipo,
+    'origem', public.tarefas_origem(t.regra_id, t.criado_por_id, t.responsavel_id),
     'responsavel_colaborador_id', t.responsavel_id);
   v_ids := jsonb_strip_nulls(jsonb_build_object('tarefa_dono_id', t.id, 'dp_colaborador_id', t.responsavel_id));
   v_chave := 'tarefa:' || t.id || ':v' || t.versao;
@@ -724,6 +779,7 @@ begin
           'dia', v_dia,
           'dias_uteis_atraso', v_dias,
           'atraso_horas_uteis', v_horas,
+          'origem', public.tarefas_origem(t.regra_id, t.criado_por_id, t.responsavel_id),
           'responsavel_colaborador_id', t.responsavel_id)),
         jsonb_strip_nulls(jsonb_build_object('tarefa_dono_id', t.id, 'dp_colaborador_id', t.responsavel_id)),
         v_chave,
