@@ -27,10 +27,47 @@ function caminhoSchema(dir, tipo) {
   return path.join(dir, `contratos/eventos/${tipo}/v1.json`);
 }
 
-test('o repo está coerente: nenhum problema e 35 contratos', () => {
+test('o repo está coerente: nenhum problema e 39 contratos (35 v1 de antes + 4 da ponte de tarefas)', () => {
   const r = verificar(RAIZ);
   assert.deepEqual(r.problemas, []);
-  assert.equal(r.tipos, 35);
+  assert.equal(r.tipos, 39);
+});
+
+test('ponte de tarefas: 4 contratos novos para o Task Gifts e o Zapp, com chave; v1 intocada', () => {
+  const registro = lerRegistro(RAIZ);
+  const achar = (tipo, versao) => registro.eventos.find((e) => e.tipo === tipo && e.versao === versao);
+  const esperados = [
+    ['tarefa.concluida', 2, 'tarefa:{id}:v{versao}'],
+    ['tarefa.cancelada', 2, 'tarefa:{id}:v{versao}'],
+    ['tarefa.reaberta', 1, 'tarefa:{id}:v{versao}'],
+    ['tarefa.atrasada', 1, 'tarefa:{id}:atraso:{dia}'],
+  ];
+  for (const [tipo, versao, chave] of esperados) {
+    const e = achar(tipo, versao);
+    assert.ok(e, `${tipo} v${versao} nao registrado`);
+    assert.equal(e.evento_matriz, 46);
+    assert.deepEqual(e.destinos, ['Task_Gifts_V2', 'Zapp_Web_V2']);
+    assert.equal(e.chave_negocio, chave);
+  }
+  // A v1 segue registrada como era (so Zapp) e a trava ainda a protege.
+  assert.deepEqual(achar('tarefa.concluida', 1).destinos, ['Zapp_Web_V2']);
+  const lock = JSON.parse(fs.readFileSync(path.join(RAIZ, 'contratos/compat.lock.json'), 'utf8'));
+  assert.ok(lock['tarefa.concluida@1'] && lock['tarefa.concluida@2'] && lock['tarefa.atrasada@1']);
+  assert.ok(!lock['tarefa.concluida@1'].obrigatorios.includes('tarefa.concluida.dados.concluida_em'));
+});
+
+test('ponte de tarefas: tirar um campo da v2 depois de travada e incompativel', () => {
+  const dir = copia();
+  const alvo = path.join(dir, 'contratos/eventos/tarefa.atrasada/v1.json');
+  const schema = JSON.parse(fs.readFileSync(alvo, 'utf8'));
+  delete schema.properties.dados.properties.dias_uteis_atraso;
+  schema.properties.dados.required = schema.properties.dados.required.filter((c) => c !== 'dias_uteis_atraso');
+  fs.writeFileSync(alvo, JSON.stringify(schema, null, 2));
+  const r = verificar(dir);
+  assert.ok(
+    r.problemas.some((p) => p.includes('incompativel tarefa.atrasada@1') && p.includes('dias_uteis_atraso')),
+    r.problemas.join(' | '),
+  );
 });
 
 test('o pacote da edge está em dia com contratos/ (a edge não lê disco)', () => {
@@ -157,7 +194,7 @@ test('propriedade opcional nova na mesma versão é compatível', () => {
 test('o script sai 0 no repo e 1 com o tipo no stderr quando falta o schema', () => {
   const ok = spawnSync(process.execPath, ['scripts/check-contratos.mjs'], { cwd: RAIZ, encoding: 'utf8' });
   assert.equal(ok.status, 0, ok.stderr);
-  assert.match(ok.stdout, /35 contrato\(s\) conferido\(s\)/);
+  assert.match(ok.stdout, /39 contrato\(s\) conferido\(s\)/);
 
   const dir = copia();
   fs.cpSync(path.join(RAIZ, 'scripts'), path.join(dir, 'scripts'), { recursive: true });

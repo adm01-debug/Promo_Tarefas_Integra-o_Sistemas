@@ -150,12 +150,20 @@ create index if not exists evento_publicacao_falha_vez_idx
 -- -----------------------------------------------------------------------------
 -- Publicar: chamada pelos gatilhos/funções do sistema de origem. Devolve o
 -- evento_id (o existente, se a chave_unica já foi publicada).
+--
+-- p_versao (0.15.0): versao do CONTRATO do evento (contratos/registro.json), que
+-- vai em outbox.versao e no envelope. Padrao 1, entao quem ja chama com 5
+-- argumentos (posicionais ou nomeados) segue igual. A assinatura antiga de 5
+-- argumentos sai antes do create: com as duas no banco, toda chamada de 5
+-- argumentos ficaria ambigua. Reaplicavel: na 2a vez o drop nao acha nada.
+drop function if exists public.eventos_publicar(text, text, jsonb, jsonb, text);
 create or replace function public.eventos_publicar(
   p_tipo text,
   p_origem text,
   p_dados jsonb default '{}'::jsonb,
   p_ids jsonb default '{}'::jsonb,
-  p_chave_unica text default null
+  p_chave_unica text default null,
+  p_versao int default 1
 )
 returns uuid
 language plpgsql
@@ -170,6 +178,9 @@ begin
   -- pagamento em dobro. Recusar é mais barato que descobrir depois.
   if v_chave is null then
     raise exception 'chave_negocio_obrigatoria: %', p_tipo using errcode = '22023';
+  end if;
+  if p_versao is null or p_versao < 1 then
+    raise exception 'versao_invalida: % v%', p_tipo, p_versao using errcode = '22023';
   end if;
 
   -- Sem destino ativo que assine o tipo não há o que entregar: registrar a
@@ -186,8 +197,8 @@ begin
     return null;
   end if;
 
-  insert into public.outbox (tipo, origem, dados, ids, chave_unica)
-  values (p_tipo, p_origem, coalesce(p_dados, '{}'::jsonb), coalesce(p_ids, '{}'::jsonb), v_chave)
+  insert into public.outbox (tipo, versao, origem, dados, ids, chave_unica)
+  values (p_tipo, p_versao, p_origem, coalesce(p_dados, '{}'::jsonb), coalesce(p_ids, '{}'::jsonb), v_chave)
   on conflict (tipo, chave_unica) where chave_unica is not null do nothing
   returning evento_id into v_id;
 
@@ -204,8 +215,8 @@ begin
   return v_id;
 end;
 $$;
-revoke all on function public.eventos_publicar(text, text, jsonb, jsonb, text) from public, anon, authenticated;
-grant execute on function public.eventos_publicar(text, text, jsonb, jsonb, text) to service_role;
+revoke all on function public.eventos_publicar(text, text, jsonb, jsonb, text, int) from public, anon, authenticated;
+grant execute on function public.eventos_publicar(text, text, jsonb, jsonb, text, int) to service_role;
 
 -- Reservar um lote para o despachante. SKIP LOCKED: dois despachantes ao mesmo
 -- tempo nunca pegam a mesma entrega; reserva parada há 5 min (despachante caiu)
