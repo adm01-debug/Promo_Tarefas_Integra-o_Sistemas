@@ -1,0 +1,201 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "promo-tarefas/contratos/eventos/colaborador.criado/v1",
+  "title": "DP V3 cadastrou um colaborador (evento #39)",
+  "description": "Dono: Departamento_Pessoal_V3 (tabela colaboradores, gatilho AFTER INSERT). Sai uma vez por colaborador novo, com chave de negocio dp:colaborador:<id>:criado, logo o mesmo INSERT reenviado nao duplica. Conferido contra o produtor em producao: Departamento_Pessoal_V3/supabase/migrations/20261207130100_colaborador_eventos_e_leitura.sql — recorte publico em :70-94 (colaborador_contrato) e publicacao em :162 (eventos_publicar). Nulabilidade lida no DDL do mesmo repositorio (20250102000000_dp_production.sql e os ALTER TABLE posteriores). O recorte NAO leva CPF, salario, endereco, telefone, conta nem PIX.",
+  "type": "object",
+  "required": [
+    "ids",
+    "dados"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "ids": {
+      "type": "object",
+      "required": [
+        "dp_colaborador_id"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "dp_colaborador_id": {
+          "type": "string",
+          "minLength": 1,
+          "description": "colaboradores.id. Sempre presente."
+        },
+        "dp_empresa_id": {
+          "type": "string",
+          "minLength": 1,
+          "description": "colaboradores.empresa_id. Ausente quando a coluna e nula (o produtor usa jsonb_strip_nulls)."
+        },
+        "dp_cargo_id": {
+          "type": "string",
+          "minLength": 1,
+          "description": "cargos.id. Ausente quando o cargo nao foi casado pela tabela."
+        },
+        "dp_departamento_id": {
+          "type": "string",
+          "minLength": 1,
+          "description": "departamentos.id. Ausente quando o departamento nao foi casado pela tabela."
+        }
+      }
+    },
+    "dados": {
+      "type": "object",
+      "required": [
+        "ativo",
+        "cargo",
+        "cargo_cbo",
+        "cargo_id",
+        "cargo_nivel",
+        "chefe_id",
+        "colaborador_id",
+        "data_admissao",
+        "data_desligamento",
+        "departamento",
+        "departamento_id",
+        "email_corporativo",
+        "empresa_id",
+        "matricula",
+        "nome",
+        "nome_social",
+        "status",
+        "tipo_contrato",
+        "atualizado_em"
+      ],
+      "additionalProperties": true,
+      "properties": {
+        "colaborador_id": {
+          "type": "string",
+          "format": "uuid",
+          "description": "colaboradores.id no DP V3 (PK, nunca nulo)."
+        },
+        "empresa_id": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "colaboradores.empresa_id; coluna nullable (ADD COLUMN sem NOT NULL), por isso pode vir nulo."
+        },
+        "matricula": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "colaboradores.matricula; coluna nullable."
+        },
+        "nome": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "colaboradores.nome_completo; coluna nullable (ADD COLUMN sem NOT NULL)."
+        },
+        "nome_social": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "colaboradores.nome_social; coluna nullable."
+        },
+        "email_corporativo": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "email_corporativo, ou o email pessoal quando termina em @promobrindes.com.br; nulo quando nao ha nenhum dos dois."
+        },
+        "status": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "enum": [
+            "ativo",
+            "ferias",
+            "afastado",
+            "desligado",
+            "admissao"
+          ],
+          "description": "colaboradores.status; mesmo dominio do CHECK da coluna. Nullable porque a coluna tem DEFAULT e nao NOT NULL."
+        },
+        "ativo": {
+          "type": [
+            "boolean",
+            "null"
+          ],
+          "description": "status em (ativo, ferias, afastado). No evento de remocao (DELETE) vem false, fixo."
+        },
+        "tipo_contrato": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "colaboradores.tipo_contrato; coluna nullable."
+        },
+        "data_admissao": {
+          "type": "string",
+          "minLength": 10,
+          "description": "AAAA-MM-DD. Coluna NOT NULL, por isso nunca nulo (o validador do kit so confere uuid e date-time)."
+        },
+        "data_desligamento": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "minLength": 10,
+          "description": "AAAA-MM-DD; nulo enquanto nao ha desligamento."
+        },
+        "cargo_id": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "cargos.id quando o cargo foi casado pela tabela; nulo quando so existe o texto livre."
+        },
+        "cargo": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Nome do cargo. Cai no texto livre colaboradores.cargo, que e NOT NULL, por isso nunca nulo."
+        },
+        "cargo_cbo": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "CBO do cargo; nulo quando nao cadastrado."
+        },
+        "cargo_nivel": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "nivel_hierarquico do cargo casado; nulo quando o cargo nao foi casado pela tabela."
+        },
+        "departamento_id": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "departamentos.id quando casado pelo nome; nulo quando so existe o texto livre."
+        },
+        "departamento": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Nome do departamento. Cai no texto livre colaboradores.departamento, que e NOT NULL."
+        },
+        "chefe_id": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "supervisor_id do colaborador ou responsavel_id do departamento, nunca ele mesmo; nulo quando nao ha chefe."
+        },
+        "atualizado_em": {
+          "type": "string",
+          "format": "date-time",
+          "description": "colaboradores.updated_at (coluna NOT NULL). No evento de remocao (DELETE) vem now()."
+        }
+      }
+    }
+  }
+}

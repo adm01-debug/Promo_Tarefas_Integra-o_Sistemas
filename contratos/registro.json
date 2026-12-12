@@ -1,6 +1,6 @@
 {
   "versao_registro": 1,
-  "atualizado_em": "2026-12-11",
+  "atualizado_em": "2026-12-12",
   "eventos": [
     {
       "tipo": "acesso.provisionar",
@@ -53,6 +53,36 @@
       "schema": "contratos/eventos/champions.pedido.status/v1.json"
     },
     {
+      "tipo": "colaborador.atualizado",
+      "versao": 1,
+      "evento_matriz": 39,
+      "dono": "Departamento_Pessoal_V3",
+      "destinos": [
+        "sistemas que guardam cadastro de pessoa (acesso, responsavel de tarefa, organograma)"
+      ],
+      "schema": "contratos/eventos/colaborador.atualizado/v1.json"
+    },
+    {
+      "tipo": "colaborador.criado",
+      "versao": 1,
+      "evento_matriz": 39,
+      "dono": "Departamento_Pessoal_V3",
+      "destinos": [
+        "sistemas que guardam cadastro de pessoa (acesso, responsavel de tarefa, organograma)"
+      ],
+      "schema": "contratos/eventos/colaborador.criado/v1.json"
+    },
+    {
+      "tipo": "colaborador.desligado",
+      "versao": 1,
+      "evento_matriz": 39,
+      "dono": "Departamento_Pessoal_V3",
+      "destinos": [
+        "sistemas que revogam acesso e fecham tarefa aberta do colaborador"
+      ],
+      "schema": "contratos/eventos/colaborador.desligado/v1.json"
+    },
+    {
       "tipo": "coleta.realizada",
       "versao": 1,
       "evento_matriz": 20,
@@ -92,6 +122,27 @@
         "Promo_Finance_V2 (quadro Contas a Pagar do componente promo-tarefas, cartao RB-024)"
       ],
       "schema": "contratos/eventos/conta_pagar.liberada/v1.json"
+    },
+    {
+      "tipo": "fornecedor.chave_pix.bloqueada",
+      "versao": 1,
+      "evento_matriz": 0,
+      "dono": "Singu_V2",
+      "destinos": [
+        "Promo_Finance_V2 (para o pagamento nessa chave)",
+        "Promo_Supply_V2 (pedido de pagamento do fornecedor)"
+      ],
+      "schema": "contratos/eventos/fornecedor.chave_pix.bloqueada/v1.json"
+    },
+    {
+      "tipo": "fornecedor.chave_pix.validada",
+      "versao": 1,
+      "evento_matriz": 0,
+      "dono": "Singu_V2",
+      "destinos": [
+        "Promo_Finance_V2 (tira a pendencia chave_pix_validada_ausente da conta a pagar)"
+      ],
+      "schema": "contratos/eventos/fornecedor.chave_pix.validada/v1.json"
     },
     {
       "tipo": "gravacao.concluida",
