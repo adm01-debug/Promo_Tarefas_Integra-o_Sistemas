@@ -126,6 +126,199 @@
       ]
     }
   },
+  "colaborador.atualizado@1": {
+    "obrigatorios": [
+      "colaborador.atualizado.dados",
+      "colaborador.atualizado.dados.ativo",
+      "colaborador.atualizado.dados.atualizado_em",
+      "colaborador.atualizado.dados.campos_alterados",
+      "colaborador.atualizado.dados.cargo",
+      "colaborador.atualizado.dados.cargo_cbo",
+      "colaborador.atualizado.dados.cargo_id",
+      "colaborador.atualizado.dados.cargo_nivel",
+      "colaborador.atualizado.dados.chefe_id",
+      "colaborador.atualizado.dados.colaborador_id",
+      "colaborador.atualizado.dados.data_admissao",
+      "colaborador.atualizado.dados.data_desligamento",
+      "colaborador.atualizado.dados.departamento",
+      "colaborador.atualizado.dados.departamento_id",
+      "colaborador.atualizado.dados.email_corporativo",
+      "colaborador.atualizado.dados.empresa_id",
+      "colaborador.atualizado.dados.matricula",
+      "colaborador.atualizado.dados.nome",
+      "colaborador.atualizado.dados.nome_social",
+      "colaborador.atualizado.dados.status",
+      "colaborador.atualizado.dados.tipo_contrato",
+      "colaborador.atualizado.ids",
+      "colaborador.atualizado.ids.dp_colaborador_id"
+    ],
+    "propriedades": [
+      "colaborador.atualizado.dados",
+      "colaborador.atualizado.dados.ativo",
+      "colaborador.atualizado.dados.atualizado_em",
+      "colaborador.atualizado.dados.campos_alterados",
+      "colaborador.atualizado.dados.cargo",
+      "colaborador.atualizado.dados.cargo_cbo",
+      "colaborador.atualizado.dados.cargo_id",
+      "colaborador.atualizado.dados.cargo_nivel",
+      "colaborador.atualizado.dados.chefe_id",
+      "colaborador.atualizado.dados.colaborador_id",
+      "colaborador.atualizado.dados.data_admissao",
+      "colaborador.atualizado.dados.data_desligamento",
+      "colaborador.atualizado.dados.departamento",
+      "colaborador.atualizado.dados.departamento_id",
+      "colaborador.atualizado.dados.email_corporativo",
+      "colaborador.atualizado.dados.empresa_id",
+      "colaborador.atualizado.dados.matricula",
+      "colaborador.atualizado.dados.nome",
+      "colaborador.atualizado.dados.nome_social",
+      "colaborador.atualizado.dados.status",
+      "colaborador.atualizado.dados.tipo_contrato",
+      "colaborador.atualizado.ids",
+      "colaborador.atualizado.ids.dp_cargo_id",
+      "colaborador.atualizado.ids.dp_colaborador_id",
+      "colaborador.atualizado.ids.dp_departamento_id",
+      "colaborador.atualizado.ids.dp_empresa_id"
+    ],
+    "enums": {
+      "colaborador.atualizado.dados.status": [
+        "admissao",
+        "afastado",
+        "ativo",
+        "desligado",
+        "ferias"
+      ]
+    }
+  },
+  "colaborador.criado@1": {
+    "obrigatorios": [
+      "colaborador.criado.dados",
+      "colaborador.criado.dados.ativo",
+      "colaborador.criado.dados.atualizado_em",
+      "colaborador.criado.dados.cargo",
+      "colaborador.criado.dados.cargo_cbo",
+      "colaborador.criado.dados.cargo_id",
+      "colaborador.criado.dados.cargo_nivel",
+      "colaborador.criado.dados.chefe_id",
+      "colaborador.criado.dados.colaborador_id",
+      "colaborador.criado.dados.data_admissao",
+      "colaborador.criado.dados.data_desligamento",
+      "colaborador.criado.dados.departamento",
+      "colaborador.criado.dados.departamento_id",
+      "colaborador.criado.dados.email_corporativo",
+      "colaborador.criado.dados.empresa_id",
+      "colaborador.criado.dados.matricula",
+      "colaborador.criado.dados.nome",
+      "colaborador.criado.dados.nome_social",
+      "colaborador.criado.dados.status",
+      "colaborador.criado.dados.tipo_contrato",
+      "colaborador.criado.ids",
+      "colaborador.criado.ids.dp_colaborador_id"
+    ],
+    "propriedades": [
+      "colaborador.criado.dados",
+      "colaborador.criado.dados.ativo",
+      "colaborador.criado.dados.atualizado_em",
+      "colaborador.criado.dados.cargo",
+      "colaborador.criado.dados.cargo_cbo",
+      "colaborador.criado.dados.cargo_id",
+      "colaborador.criado.dados.cargo_nivel",
+      "colaborador.criado.dados.chefe_id",
+      "colaborador.criado.dados.colaborador_id",
+      "colaborador.criado.dados.data_admissao",
+      "colaborador.criado.dados.data_desligamento",
+      "colaborador.criado.dados.departamento",
+      "colaborador.criado.dados.departamento_id",
+      "colaborador.criado.dados.email_corporativo",
+      "colaborador.criado.dados.empresa_id",
+      "colaborador.criado.dados.matricula",
+      "colaborador.criado.dados.nome",
+      "colaborador.criado.dados.nome_social",
+      "colaborador.criado.dados.status",
+      "colaborador.criado.dados.tipo_contrato",
+      "colaborador.criado.ids",
+      "colaborador.criado.ids.dp_cargo_id",
+      "colaborador.criado.ids.dp_colaborador_id",
+      "colaborador.criado.ids.dp_departamento_id",
+      "colaborador.criado.ids.dp_empresa_id"
+    ],
+    "enums": {
+      "colaborador.criado.dados.status": [
+        "admissao",
+        "afastado",
+        "ativo",
+        "desligado",
+        "ferias"
+      ]
+    }
+  },
+  "colaborador.desligado@1": {
+    "obrigatorios": [
+      "colaborador.desligado.dados",
+      "colaborador.desligado.dados.ativo",
+      "colaborador.desligado.dados.atualizado_em",
+      "colaborador.desligado.dados.cargo",
+      "colaborador.desligado.dados.cargo_cbo",
+      "colaborador.desligado.dados.cargo_id",
+      "colaborador.desligado.dados.cargo_nivel",
+      "colaborador.desligado.dados.chefe_id",
+      "colaborador.desligado.dados.colaborador_id",
+      "colaborador.desligado.dados.data_admissao",
+      "colaborador.desligado.dados.data_desligamento",
+      "colaborador.desligado.dados.departamento",
+      "colaborador.desligado.dados.departamento_id",
+      "colaborador.desligado.dados.email_corporativo",
+      "colaborador.desligado.dados.empresa_id",
+      "colaborador.desligado.dados.matricula",
+      "colaborador.desligado.dados.nome",
+      "colaborador.desligado.dados.nome_social",
+      "colaborador.desligado.dados.status",
+      "colaborador.desligado.dados.tipo_contrato",
+      "colaborador.desligado.ids",
+      "colaborador.desligado.ids.dp_colaborador_id"
+    ],
+    "propriedades": [
+      "colaborador.desligado.dados",
+      "colaborador.desligado.dados.ativo",
+      "colaborador.desligado.dados.atualizado_em",
+      "colaborador.desligado.dados.campos_alterados",
+      "colaborador.desligado.dados.cargo",
+      "colaborador.desligado.dados.cargo_cbo",
+      "colaborador.desligado.dados.cargo_id",
+      "colaborador.desligado.dados.cargo_nivel",
+      "colaborador.desligado.dados.chefe_id",
+      "colaborador.desligado.dados.colaborador_id",
+      "colaborador.desligado.dados.data_admissao",
+      "colaborador.desligado.dados.data_desligamento",
+      "colaborador.desligado.dados.departamento",
+      "colaborador.desligado.dados.departamento_id",
+      "colaborador.desligado.dados.email_corporativo",
+      "colaborador.desligado.dados.empresa_id",
+      "colaborador.desligado.dados.matricula",
+      "colaborador.desligado.dados.motivo",
+      "colaborador.desligado.dados.nome",
+      "colaborador.desligado.dados.nome_social",
+      "colaborador.desligado.dados.status",
+      "colaborador.desligado.dados.tipo_contrato",
+      "colaborador.desligado.ids",
+      "colaborador.desligado.ids.dp_cargo_id",
+      "colaborador.desligado.ids.dp_colaborador_id",
+      "colaborador.desligado.ids.dp_departamento_id",
+      "colaborador.desligado.ids.dp_empresa_id"
+    ],
+    "enums": {
+      "colaborador.desligado.dados.motivo": [
+        "removido"
+      ],
+      "colaborador.desligado.dados.status": [
+        "admissao",
+        "afastado",
+        "ativo",
+        "desligado",
+        "ferias"
+      ]
+    }
+  },
   "coleta.realizada@1": {
     "obrigatorios": [
       "coleta.realizada.dados",
@@ -259,6 +452,152 @@
         "entrada",
         "recebimento_conferido",
         "triagem_aprovada"
+      ]
+    }
+  },
+  "fornecedor.chave_pix.bloqueada@1": {
+    "obrigatorios": [
+      "fornecedor.chave_pix.bloqueada.dados",
+      "fornecedor.chave_pix.bloqueada.dados.bloqueada_em",
+      "fornecedor.chave_pix.bloqueada.dados.cadastrada_em",
+      "fornecedor.chave_pix.bloqueada.dados.chave_pix",
+      "fornecedor.chave_pix.bloqueada.dados.cnpj",
+      "fornecedor.chave_pix.bloqueada.dados.motivo_bloqueio",
+      "fornecedor.chave_pix.bloqueada.dados.pix_tipo",
+      "fornecedor.chave_pix.bloqueada.dados.status",
+      "fornecedor.chave_pix.bloqueada.dados.tipo_chave",
+      "fornecedor.chave_pix.bloqueada.ids",
+      "fornecedor.chave_pix.bloqueada.ids.singu_chave_pix_id",
+      "fornecedor.chave_pix.bloqueada.ids.singu_fornecedor_id"
+    ],
+    "propriedades": [
+      "fornecedor.chave_pix.bloqueada.dados",
+      "fornecedor.chave_pix.bloqueada.dados.bloqueada_em",
+      "fornecedor.chave_pix.bloqueada.dados.bloqueada_por",
+      "fornecedor.chave_pix.bloqueada.dados.cadastrada_em",
+      "fornecedor.chave_pix.bloqueada.dados.cadastrada_por",
+      "fornecedor.chave_pix.bloqueada.dados.chave_pix",
+      "fornecedor.chave_pix.bloqueada.dados.cnpj",
+      "fornecedor.chave_pix.bloqueada.dados.favorecido",
+      "fornecedor.chave_pix.bloqueada.dados.gravacao_arquivo",
+      "fornecedor.chave_pix.bloqueada.dados.gravacao_plataforma",
+      "fornecedor.chave_pix.bloqueada.dados.gravacao_realizada_em",
+      "fornecedor.chave_pix.bloqueada.dados.gravacao_registrada_por",
+      "fornecedor.chave_pix.bloqueada.dados.gravacao_url",
+      "fornecedor.chave_pix.bloqueada.dados.liberada_em",
+      "fornecedor.chave_pix.bloqueada.dados.motivo_bloqueio",
+      "fornecedor.chave_pix.bloqueada.dados.pix_tipo",
+      "fornecedor.chave_pix.bloqueada.dados.status",
+      "fornecedor.chave_pix.bloqueada.dados.tipo_chave",
+      "fornecedor.chave_pix.bloqueada.dados.titular_documento",
+      "fornecedor.chave_pix.bloqueada.dados.validada_em",
+      "fornecedor.chave_pix.bloqueada.dados.validada_por",
+      "fornecedor.chave_pix.bloqueada.dados.video_validacao_ref",
+      "fornecedor.chave_pix.bloqueada.ids",
+      "fornecedor.chave_pix.bloqueada.ids.singu_chave_pix_id",
+      "fornecedor.chave_pix.bloqueada.ids.singu_fornecedor_id"
+    ],
+    "enums": {
+      "fornecedor.chave_pix.bloqueada.dados.gravacao_plataforma": [
+        "google_meet",
+        "outro",
+        "whatsapp_video"
+      ],
+      "fornecedor.chave_pix.bloqueada.dados.pix_tipo": [
+        "aleatoria",
+        "cnpj",
+        "cpf",
+        "email",
+        "telefone"
+      ],
+      "fornecedor.chave_pix.bloqueada.dados.status": [
+        "bloqueada",
+        "cadastrada",
+        "em_validacao",
+        "validada"
+      ],
+      "fornecedor.chave_pix.bloqueada.dados.tipo_chave": [
+        "CNPJ",
+        "CPF",
+        "EMAIL",
+        "EVP",
+        "PHONE"
+      ]
+    }
+  },
+  "fornecedor.chave_pix.validada@1": {
+    "obrigatorios": [
+      "fornecedor.chave_pix.validada.dados",
+      "fornecedor.chave_pix.validada.dados.cadastrada_em",
+      "fornecedor.chave_pix.validada.dados.chave_pix",
+      "fornecedor.chave_pix.validada.dados.cnpj",
+      "fornecedor.chave_pix.validada.dados.gravacao_plataforma",
+      "fornecedor.chave_pix.validada.dados.gravacao_realizada_em",
+      "fornecedor.chave_pix.validada.dados.gravacao_registrada_por",
+      "fornecedor.chave_pix.validada.dados.liberada_em",
+      "fornecedor.chave_pix.validada.dados.pix_tipo",
+      "fornecedor.chave_pix.validada.dados.status",
+      "fornecedor.chave_pix.validada.dados.tipo_chave",
+      "fornecedor.chave_pix.validada.dados.titular_documento",
+      "fornecedor.chave_pix.validada.dados.validada_em",
+      "fornecedor.chave_pix.validada.dados.validada_por",
+      "fornecedor.chave_pix.validada.dados.video_validacao_ref",
+      "fornecedor.chave_pix.validada.ids",
+      "fornecedor.chave_pix.validada.ids.singu_chave_pix_id",
+      "fornecedor.chave_pix.validada.ids.singu_fornecedor_id"
+    ],
+    "propriedades": [
+      "fornecedor.chave_pix.validada.dados",
+      "fornecedor.chave_pix.validada.dados.bloqueada_em",
+      "fornecedor.chave_pix.validada.dados.bloqueada_por",
+      "fornecedor.chave_pix.validada.dados.cadastrada_em",
+      "fornecedor.chave_pix.validada.dados.cadastrada_por",
+      "fornecedor.chave_pix.validada.dados.chave_pix",
+      "fornecedor.chave_pix.validada.dados.cnpj",
+      "fornecedor.chave_pix.validada.dados.favorecido",
+      "fornecedor.chave_pix.validada.dados.gravacao_arquivo",
+      "fornecedor.chave_pix.validada.dados.gravacao_plataforma",
+      "fornecedor.chave_pix.validada.dados.gravacao_realizada_em",
+      "fornecedor.chave_pix.validada.dados.gravacao_registrada_por",
+      "fornecedor.chave_pix.validada.dados.gravacao_url",
+      "fornecedor.chave_pix.validada.dados.liberada_em",
+      "fornecedor.chave_pix.validada.dados.motivo_bloqueio",
+      "fornecedor.chave_pix.validada.dados.pix_tipo",
+      "fornecedor.chave_pix.validada.dados.status",
+      "fornecedor.chave_pix.validada.dados.tipo_chave",
+      "fornecedor.chave_pix.validada.dados.titular_documento",
+      "fornecedor.chave_pix.validada.dados.validada_em",
+      "fornecedor.chave_pix.validada.dados.validada_por",
+      "fornecedor.chave_pix.validada.dados.video_validacao_ref",
+      "fornecedor.chave_pix.validada.ids",
+      "fornecedor.chave_pix.validada.ids.singu_chave_pix_id",
+      "fornecedor.chave_pix.validada.ids.singu_fornecedor_id"
+    ],
+    "enums": {
+      "fornecedor.chave_pix.validada.dados.gravacao_plataforma": [
+        "google_meet",
+        "outro",
+        "whatsapp_video"
+      ],
+      "fornecedor.chave_pix.validada.dados.pix_tipo": [
+        "aleatoria",
+        "cnpj",
+        "cpf",
+        "email",
+        "telefone"
+      ],
+      "fornecedor.chave_pix.validada.dados.status": [
+        "bloqueada",
+        "cadastrada",
+        "em_validacao",
+        "validada"
+      ],
+      "fornecedor.chave_pix.validada.dados.tipo_chave": [
+        "CNPJ",
+        "CPF",
+        "EMAIL",
+        "EVP",
+        "PHONE"
       ]
     }
   },
