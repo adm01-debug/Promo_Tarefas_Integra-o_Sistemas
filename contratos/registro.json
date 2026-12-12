@@ -338,6 +338,18 @@
       "schema": "contratos/eventos/romaneio.pronto/v1.json"
     },
     {
+      "tipo": "tarefa.atrasada",
+      "versao": 1,
+      "evento_matriz": 46,
+      "dono": "promo-tarefas (sistema dono da tarefa)",
+      "destinos": [
+        "Task_Gifts_V2",
+        "Zapp_Web_V2"
+      ],
+      "chave_negocio": "tarefa:{id}:atraso:{dia}",
+      "schema": "contratos/eventos/tarefa.atrasada/v1.json"
+    },
+    {
       "tipo": "tarefa.atualizada",
       "versao": 1,
       "evento_matriz": 46,
@@ -358,6 +370,18 @@
       "schema": "contratos/eventos/tarefa.cancelada/v1.json"
     },
     {
+      "tipo": "tarefa.cancelada",
+      "versao": 2,
+      "evento_matriz": 46,
+      "dono": "promo-tarefas (sistema dono da tarefa)",
+      "destinos": [
+        "Task_Gifts_V2",
+        "Zapp_Web_V2"
+      ],
+      "chave_negocio": "tarefa:{id}:v{versao}",
+      "schema": "contratos/eventos/tarefa.cancelada/v2.json"
+    },
+    {
       "tipo": "tarefa.concluida",
       "versao": 1,
       "evento_matriz": 46,
@@ -368,6 +392,18 @@
       "schema": "contratos/eventos/tarefa.concluida/v1.json"
     },
     {
+      "tipo": "tarefa.concluida",
+      "versao": 2,
+      "evento_matriz": 46,
+      "dono": "promo-tarefas (sistema dono da tarefa)",
+      "destinos": [
+        "Task_Gifts_V2",
+        "Zapp_Web_V2"
+      ],
+      "chave_negocio": "tarefa:{id}:v{versao}",
+      "schema": "contratos/eventos/tarefa.concluida/v2.json"
+    },
+    {
       "tipo": "tarefa.criada",
       "versao": 1,
       "evento_matriz": 46,
@@ -376,6 +412,18 @@
         "Zapp_Web_V2"
       ],
       "schema": "contratos/eventos/tarefa.criada/v1.json"
+    },
+    {
+      "tipo": "tarefa.reaberta",
+      "versao": 1,
+      "evento_matriz": 46,
+      "dono": "promo-tarefas (sistema dono da tarefa)",
+      "destinos": [
+        "Task_Gifts_V2",
+        "Zapp_Web_V2"
+      ],
+      "chave_negocio": "tarefa:{id}:v{versao}",
+      "schema": "contratos/eventos/tarefa.reaberta/v1.json"
     },
     {
       "tipo": "triagem.ok",

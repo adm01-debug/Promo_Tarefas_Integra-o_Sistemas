@@ -1079,6 +1079,37 @@
     ],
     "enums": {}
   },
+  "tarefa.atrasada@1": {
+    "obrigatorios": [
+      "tarefa.atrasada.dados",
+      "tarefa.atrasada.dados.atraso_horas_uteis",
+      "tarefa.atrasada.dados.dia",
+      "tarefa.atrasada.dados.dias_uteis_atraso",
+      "tarefa.atrasada.dados.prazo",
+      "tarefa.atrasada.dados.sistema_dono",
+      "tarefa.atrasada.dados.tipo",
+      "tarefa.atrasada.dados.titulo",
+      "tarefa.atrasada.dados.versao_dono",
+      "tarefa.atrasada.ids",
+      "tarefa.atrasada.ids.tarefa_dono_id"
+    ],
+    "propriedades": [
+      "tarefa.atrasada.dados",
+      "tarefa.atrasada.dados.atraso_horas_uteis",
+      "tarefa.atrasada.dados.dia",
+      "tarefa.atrasada.dados.dias_uteis_atraso",
+      "tarefa.atrasada.dados.prazo",
+      "tarefa.atrasada.dados.responsavel_colaborador_id",
+      "tarefa.atrasada.dados.sistema_dono",
+      "tarefa.atrasada.dados.tipo",
+      "tarefa.atrasada.dados.titulo",
+      "tarefa.atrasada.dados.versao_dono",
+      "tarefa.atrasada.ids",
+      "tarefa.atrasada.ids.dp_colaborador_id",
+      "tarefa.atrasada.ids.tarefa_dono_id"
+    ],
+    "enums": {}
+  },
   "tarefa.atualizada@1": {
     "obrigatorios": [
       "tarefa.atualizada.dados",
@@ -1133,6 +1164,35 @@
     ],
     "enums": {}
   },
+  "tarefa.cancelada@2": {
+    "obrigatorios": [
+      "tarefa.cancelada.dados",
+      "tarefa.cancelada.dados.concluida_em",
+      "tarefa.cancelada.dados.sistema_dono",
+      "tarefa.cancelada.dados.tipo",
+      "tarefa.cancelada.dados.titulo",
+      "tarefa.cancelada.dados.versao_dono",
+      "tarefa.cancelada.ids",
+      "tarefa.cancelada.ids.tarefa_dono_id"
+    ],
+    "propriedades": [
+      "tarefa.cancelada.dados",
+      "tarefa.cancelada.dados.atraso_horas_uteis",
+      "tarefa.cancelada.dados.concluida_em",
+      "tarefa.cancelada.dados.motivo_cancelamento",
+      "tarefa.cancelada.dados.prazo",
+      "tarefa.cancelada.dados.regra_id",
+      "tarefa.cancelada.dados.responsavel_colaborador_id",
+      "tarefa.cancelada.dados.sistema_dono",
+      "tarefa.cancelada.dados.tipo",
+      "tarefa.cancelada.dados.titulo",
+      "tarefa.cancelada.dados.versao_dono",
+      "tarefa.cancelada.ids",
+      "tarefa.cancelada.ids.dp_colaborador_id",
+      "tarefa.cancelada.ids.tarefa_dono_id"
+    ],
+    "enums": {}
+  },
   "tarefa.concluida@1": {
     "obrigatorios": [
       "tarefa.concluida.dados",
@@ -1156,6 +1216,34 @@
       "tarefa.concluida.ids.design_os_id",
       "tarefa.concluida.ids.dp_colaborador_id",
       "tarefa.concluida.ids.supply_pedido_compra_id",
+      "tarefa.concluida.ids.tarefa_dono_id"
+    ],
+    "enums": {}
+  },
+  "tarefa.concluida@2": {
+    "obrigatorios": [
+      "tarefa.concluida.dados",
+      "tarefa.concluida.dados.concluida_em",
+      "tarefa.concluida.dados.sistema_dono",
+      "tarefa.concluida.dados.tipo",
+      "tarefa.concluida.dados.titulo",
+      "tarefa.concluida.dados.versao_dono",
+      "tarefa.concluida.ids",
+      "tarefa.concluida.ids.tarefa_dono_id"
+    ],
+    "propriedades": [
+      "tarefa.concluida.dados",
+      "tarefa.concluida.dados.atraso_horas_uteis",
+      "tarefa.concluida.dados.concluida_em",
+      "tarefa.concluida.dados.prazo",
+      "tarefa.concluida.dados.regra_id",
+      "tarefa.concluida.dados.responsavel_colaborador_id",
+      "tarefa.concluida.dados.sistema_dono",
+      "tarefa.concluida.dados.tipo",
+      "tarefa.concluida.dados.titulo",
+      "tarefa.concluida.dados.versao_dono",
+      "tarefa.concluida.ids",
+      "tarefa.concluida.ids.dp_colaborador_id",
       "tarefa.concluida.ids.tarefa_dono_id"
     ],
     "enums": {}
@@ -1186,6 +1274,39 @@
       "tarefa.criada.ids.tarefa_dono_id"
     ],
     "enums": {}
+  },
+  "tarefa.reaberta@1": {
+    "obrigatorios": [
+      "tarefa.reaberta.dados",
+      "tarefa.reaberta.dados.reaberta_em",
+      "tarefa.reaberta.dados.sistema_dono",
+      "tarefa.reaberta.dados.status_anterior",
+      "tarefa.reaberta.dados.tipo",
+      "tarefa.reaberta.dados.titulo",
+      "tarefa.reaberta.dados.versao_dono",
+      "tarefa.reaberta.ids",
+      "tarefa.reaberta.ids.tarefa_dono_id"
+    ],
+    "propriedades": [
+      "tarefa.reaberta.dados",
+      "tarefa.reaberta.dados.prazo",
+      "tarefa.reaberta.dados.reaberta_em",
+      "tarefa.reaberta.dados.responsavel_colaborador_id",
+      "tarefa.reaberta.dados.sistema_dono",
+      "tarefa.reaberta.dados.status_anterior",
+      "tarefa.reaberta.dados.tipo",
+      "tarefa.reaberta.dados.titulo",
+      "tarefa.reaberta.dados.versao_dono",
+      "tarefa.reaberta.ids",
+      "tarefa.reaberta.ids.dp_colaborador_id",
+      "tarefa.reaberta.ids.tarefa_dono_id"
+    ],
+    "enums": {
+      "tarefa.reaberta.dados.status_anterior": [
+        "cancelled",
+        "done"
+      ]
+    }
   },
   "triagem.ok@1": {
     "obrigatorios": [
