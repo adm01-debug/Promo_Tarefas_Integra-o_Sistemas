@@ -487,6 +487,21 @@ language plpgsql
 set search_path = ''
 as $$
 begin
+  -- Coerência coluna × quadro × status (plano 200, etapa A-02): uma coluna só
+  -- vale para a tarefa se o status bater com o da coluna e o quadro (quando
+  -- informado) for o mesmo da coluna. Vale no INSERT e no UPDATE.
+  if new.coluna_id is not null then
+    perform 1 from public.tarefa_colunas c
+      where c.id = new.coluna_id
+        and c.status = new.status
+        and (new.quadro_id is null or c.quadro_id = new.quadro_id);
+    if not found then
+      raise exception 'coluna % nao pertence ao quadro % ou tem status diferente de %',
+        new.coluna_id, new.quadro_id, new.status
+        using errcode = 'P0001', hint = 'coluna_incoerente';
+    end if;
+  end if;
+
   if tg_op = 'UPDATE' then
     -- "Fechar por evento" só fecha quando o evento chega (ex.: pagamento.efetuado):
     -- ninguém marca feito à mão, nem admin, nem API. Só a função do inbox liga a chave.
@@ -663,7 +678,7 @@ $$;
 revoke all on function public.tarefas_registrar_evento() from public, anon, authenticated;
 
 drop trigger if exists tarefas_antes_de_gravar on public.tarefas;
-create trigger tarefas_antes_de_gravar before update on public.tarefas
+create trigger tarefas_antes_de_gravar before insert or update on public.tarefas
   for each row execute function public.tarefas_antes_de_gravar();
 drop trigger if exists tarefas_registrar_evento on public.tarefas;
 create trigger tarefas_registrar_evento after insert or update on public.tarefas

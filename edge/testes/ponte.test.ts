@@ -517,6 +517,60 @@ Deno.test('trava do prazo: quem criou, o chefe do responsavel e o servidor mudam
   await limpar();
 });
 
+/** Roda SQL direto, sem trocar de role (equivalente ao servidor) — devolve o hint do gatilho. */
+async function comoServidor(sql: string, params: unknown[] = []): Promise<{ linhas: number; erro?: { code?: string; hint?: string } }> {
+  await db.query('begin');
+  try {
+    const r = await db.query(sql, params);
+    await db.query('commit');
+    return { linhas: r.rowCount ?? 0 };
+  } catch (e) {
+    await db.query('rollback');
+    return { linhas: 0, erro: e as { code?: string; hint?: string } };
+  }
+}
+
+Deno.test('coerencia coluna x quadro x status (plano 200, etapa A-02): o gatilho recusa coluna de outro quadro ou com status diferente', async () => {
+  await preparar();
+  const [quadroA] = await q<{ id: string }>(
+    `insert into public.tarefa_quadros (sistema, time_id, nome) values ('finance', 'financeiro', 'Quadro A') returning id`);
+  const [quadroB] = await q<{ id: string }>(
+    `insert into public.tarefa_quadros (sistema, time_id, nome) values ('finance', 'financeiro', 'Quadro B') returning id`);
+  const [colunaDoingA] = await q<{ id: string }>(
+    `insert into public.tarefa_colunas (quadro_id, nome, status, posicao) values ($1, 'Fazendo', 'doing', 0) returning id`, [quadroA.id]);
+  const [colunaDoingB] = await q<{ id: string }>(
+    `insert into public.tarefa_colunas (quadro_id, nome, status, posicao) values ($1, 'Fazendo', 'doing', 0) returning id`, [quadroB.id]);
+
+  // INSERT: coluna de outro quadro é recusada quando o quadro_id é informado.
+  assertEquals((await comoServidor(
+    `insert into public.tarefas (sistema, tipo, titulo, time_id, quadro_id, coluna_id, status)
+     values ('finance', 'avulsa', 'x', 'financeiro', $1, $2, 'doing')`,
+    [quadroA.id, colunaDoingB.id],
+  )).erro?.hint, 'coluna_incoerente');
+
+  // INSERT: coluna com status diferente do da tarefa é recusada.
+  assertEquals((await comoServidor(
+    `insert into public.tarefas (sistema, tipo, titulo, time_id, quadro_id, coluna_id, status)
+     values ('finance', 'avulsa', 'x', 'financeiro', $1, $2, 'todo')`,
+    [quadroA.id, colunaDoingA.id],
+  )).erro?.hint, 'coluna_incoerente');
+
+  // INSERT coerente passa.
+  assertEquals(await comoServidor(
+    `insert into public.tarefas (sistema, tipo, titulo, time_id, quadro_id, coluna_id, status)
+     values ('finance', 'avulsa', 'x', 'financeiro', $1, $2, 'doing')`,
+    [quadroA.id, colunaDoingA.id],
+  ), { linhas: 1 });
+
+  // UPDATE: mover a tarefa para a coluna de OUTRO quadro também é recusado.
+  const [tarefa] = await q<{ id: string }>(`select id from public.tarefas where titulo = 'x' limit 1`);
+  assertEquals((await comoServidor(
+    `update public.tarefas set coluna_id = $1 where id = $2`, [colunaDoingB.id, tarefa.id],
+  )).erro?.hint, 'coluna_incoerente');
+
+  await limpar();
+});
+
 Deno.test({
   name: 'fim',
   fn: async () => { await db.end(); },
