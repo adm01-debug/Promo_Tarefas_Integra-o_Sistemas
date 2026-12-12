@@ -1,0 +1,53 @@
+name: testes-edge
+
+# Lacuna que este arquivo fecha: nenhum workflow do repo roda as duas suítes de
+# `edge/`, então o contrato dos eventos só era conferido quando alguém o rodava
+# à mão.
+#   - kit-ci.yml roda `verificar` (isolamento, contratos, manifesto, typecheck,
+#     scripts, vitest), e o vitest.config.ts só inclui `src/**` -- os testes de
+#     `edge/_shared/*.test.ts` são Deno e ficam de fora;
+#   - chaves-mestras.yml roda deno, mas só na subpasta `edge/_shared/promo-chaves`;
+#   - `edge/testes/*.test.ts` (modelo SQL, fila com retentativa, idempotência,
+#     RLS, prazo em horas úteis) exigem dois Postgres descartáveis, que
+#     scripts/testar-banco.sh monta -- nenhum workflow os chamava.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+concurrency:
+  group: testes-edge-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  compartilhado:
+    name: edge/_shared (Deno, sem banco)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: denoland/setup-deno@22d081ff2d3a40755e97629de92e3bcbfa7cf2ed # v2.0.5
+        with:
+          deno-version: v2.x
+      - run: deno test --node-modules-dir=none edge/_shared/
+
+  banco:
+    name: edge/testes (dois Postgres descartáveis)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: denoland/setup-deno@22d081ff2d3a40755e97629de92e3bcbfa7cf2ed # v2.0.5
+        with:
+          deno-version: v2.x
+      # O motor fica em `auto` (padrão do script): usa Docker se ele responder,
+      # senão initdb + pg_ctl. Ele imprime qual escolheu na primeira linha.
+      - run: npm run test:banco
