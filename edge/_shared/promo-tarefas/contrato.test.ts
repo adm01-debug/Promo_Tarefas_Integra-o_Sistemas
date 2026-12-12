@@ -15,9 +15,9 @@ function erro(r: { erros: string[] }): string {
   return r.erros.join(' | ');
 }
 
-Deno.test('o registro tem os 30 contratos da espinha e dos acrescimos', () => {
+Deno.test('o registro tem os 35 contratos da espinha e dos acrescimos', () => {
   const tipos = tiposRegistrados();
-  assertEquals(tipos.length, 30);
+  assertEquals(tipos.length, 35);
   for (
     const t of [
       'orcamento.criado', 'pedido.criado', 'os.aberta', 'os.fechada', 'compra.emitida',
@@ -32,6 +32,9 @@ Deno.test('o registro tem os 30 contratos da espinha e dos acrescimos', () => {
       'calendario.feriado.criado', 'calendario.feriado.removido',
       // gancho da tarefa "Pagar fornecedor" no Finance (RB-024, evento 46)
       'conta_pagar.criada', 'conta_pagar.liberada',
+      // cadastro de pessoa do DP V3 (evento 39) e chave PIX do fornecedor no Singu
+      'colaborador.criado', 'colaborador.atualizado', 'colaborador.desligado',
+      'fornecedor.chave_pix.validada', 'fornecedor.chave_pix.bloqueada',
     ]
   ) {
     assert(tipos.includes(t), `faltou ${t} no registro`);
@@ -428,4 +431,184 @@ Deno.test('conta_pagar.liberada: id fora do contrato em ids reprova (lista fecha
   });
   assertEquals(r.ok, false);
   assert(erro(r).includes('finance_conta_pagar_id'), erro(r));
+});
+
+// -----------------------------------------------------------------------------
+// Cadastro de pessoa do DP V3 (evento 39) e chave PIX do fornecedor no Singu.
+// Os payloads abaixo sao o que os produtores de producao montam de verdade:
+// o recorte de `colaborador_contrato` (DP V3, migration 20261207130100:70-94) e
+// o jsonb de `fn_chave_pix_publicar_evento` (Singu, 20261207015300:206-236).
+// Entram aqui porque `required` neste kit significa NAO-NULO (contrato.ts:82-85):
+// sem este teste, um campo que o DDL permite nulo entra em `required` sem que
+// nada reprove, e o evento real passa a ser recusado em producao.
+// -----------------------------------------------------------------------------
+const COLABORADOR_RECORTE = {
+  colaborador_id: UUID_A,
+  empresa_id: UUID_B,
+  matricula: 'M-0001',
+  nome: 'Pessoa de Teste',
+  nome_social: null,
+  email_corporativo: 'pessoa@promobrindes.com.br',
+  status: 'ativo',
+  ativo: true,
+  tipo_contrato: 'clt',
+  data_admissao: '2026-01-15',
+  data_desligamento: null,
+  cargo_id: UUID_B,
+  cargo: 'Analista',
+  cargo_cbo: '2522-10',
+  cargo_nivel: null,
+  departamento_id: UUID_B,
+  departamento: 'Financeiro',
+  chefe_id: null,
+};
+const IDS_COLABORADOR = { dp_colaborador_id: UUID_A, dp_empresa_id: UUID_B };
+
+Deno.test('colaborador.criado: o recorte do DP passa mesmo com os campos que o DDL deixa nulos', () => {
+  const r = validarContrato('colaborador.criado', 1, {
+    ids: IDS_COLABORADOR,
+    dados: { ...COLABORADOR_RECORTE, atualizado_em: AGORA },
+  });
+  assertEquals(r.ok, true, erro(r));
+});
+
+Deno.test('colaborador.criado: sem o id do colaborador reprova', () => {
+  const r = validarContrato('colaborador.criado', 1, {
+    ids: {},
+    dados: { ...COLABORADOR_RECORTE, atualizado_em: AGORA },
+  });
+  assertEquals(r.ok, false);
+  assert(erro(r).includes('dp_colaborador_id'), erro(r));
+});
+
+Deno.test('colaborador.criado: status fora do CHECK da coluna reprova', () => {
+  const r = validarContrato('colaborador.criado', 1, {
+    ids: IDS_COLABORADOR,
+    dados: { ...COLABORADOR_RECORTE, status: 'ferias_coletivas', atualizado_em: AGORA },
+  });
+  assertEquals(r.ok, false);
+  assert(erro(r).includes('status'), erro(r));
+});
+
+Deno.test('colaborador.atualizado: passa com campos_alterados e reprova sem ele', () => {
+  const dados = { ...COLABORADOR_RECORTE, atualizado_em: AGORA };
+  const bom = validarContrato('colaborador.atualizado', 1, {
+    ids: IDS_COLABORADOR,
+    dados: { ...dados, campos_alterados: ['cargo', 'departamento'] },
+  });
+  assertEquals(bom.ok, true, erro(bom));
+  const ruim = validarContrato('colaborador.atualizado', 1, { ids: IDS_COLABORADOR, dados });
+  assertEquals(ruim.ok, false);
+  assert(erro(ruim).includes('campos_alterados'), erro(ruim));
+});
+
+Deno.test('colaborador.desligado: passa nos dois caminhos do produtor (status e DELETE)', () => {
+  const porStatus = validarContrato('colaborador.desligado', 1, {
+    ids: { dp_colaborador_id: UUID_A },
+    dados: {
+      ...COLABORADOR_RECORTE,
+      status: 'desligado',
+      ativo: false,
+      data_desligamento: '2026-12-11',
+      campos_alterados: ['ativo', 'status'],
+      atualizado_em: AGORA,
+    },
+  });
+  assertEquals(porStatus.ok, true, erro(porStatus));
+  const porDelete = validarContrato('colaborador.desligado', 1, {
+    ids: { dp_colaborador_id: UUID_A },
+    dados: { ...COLABORADOR_RECORTE, ativo: false, motivo: 'removido', atualizado_em: AGORA },
+  });
+  assertEquals(porDelete.ok, true, erro(porDelete));
+});
+
+Deno.test('colaborador.desligado: motivo fora do enum reprova', () => {
+  const r = validarContrato('colaborador.desligado', 1, {
+    ids: { dp_colaborador_id: UUID_A },
+    dados: { ...COLABORADOR_RECORTE, motivo: 'apagado', atualizado_em: AGORA },
+  });
+  assertEquals(r.ok, false);
+  assert(erro(r).includes('motivo'), erro(r));
+});
+
+const CHAVE_PIX_VALIDADA = {
+  ids: { singu_fornecedor_id: UUID_A, singu_chave_pix_id: UUID_B },
+  dados: {
+    cnpj: '12345678000199',
+    titular_documento: '12345678000199',
+    pix_tipo: 'cnpj',
+    tipo_chave: 'CNPJ',
+    chave_pix: '12345678000199',
+    favorecido: 'Fornecedor de Teste',
+    status: 'validada',
+    cadastrada_em: AGORA,
+    cadastrada_por: UUID_A,
+    liberada_em: AGORA,
+    video_validacao_ref: 'https://exemplo/gravacao',
+    gravacao_url: 'https://exemplo/gravacao',
+    gravacao_arquivo: null,
+    gravacao_plataforma: 'google_meet',
+    gravacao_realizada_em: AGORA,
+    gravacao_registrada_por: UUID_B,
+    validada_por: UUID_B,
+    validada_em: AGORA,
+    bloqueada_por: null,
+    bloqueada_em: null,
+    motivo_bloqueio: null,
+  },
+};
+
+Deno.test('fornecedor.chave_pix.validada: o payload do Singu passa', () => {
+  const r = validarContrato('fornecedor.chave_pix.validada', 1, CHAVE_PIX_VALIDADA);
+  assertEquals(r.ok, true, erro(r));
+});
+
+Deno.test('fornecedor.chave_pix.validada: sem quem validou reprova (quem cadastra nao valida)', () => {
+  const r = validarContrato('fornecedor.chave_pix.validada', 1, {
+    ids: CHAVE_PIX_VALIDADA.ids,
+    dados: { ...CHAVE_PIX_VALIDADA.dados, validada_por: null },
+  });
+  assertEquals(r.ok, false);
+  assert(erro(r).includes('validada_por'), erro(r));
+});
+
+Deno.test('fornecedor.chave_pix.validada: tipo de chave fora do vocabulario do banco reprova', () => {
+  const r = validarContrato('fornecedor.chave_pix.validada', 1, {
+    ids: CHAVE_PIX_VALIDADA.ids,
+    dados: { ...CHAVE_PIX_VALIDADA.dados, tipo_chave: 'PIX' },
+  });
+  assertEquals(r.ok, false);
+  assert(erro(r).includes('tipo_chave'), erro(r));
+});
+
+Deno.test('fornecedor.chave_pix.bloqueada: bloqueio de chave que nunca foi validada passa', () => {
+  const r = validarContrato('fornecedor.chave_pix.bloqueada', 1, {
+    ids: CHAVE_PIX_VALIDADA.ids,
+    dados: {
+      ...CHAVE_PIX_VALIDADA.dados,
+      status: 'bloqueada',
+      titular_documento: null,
+      liberada_em: null,
+      video_validacao_ref: null,
+      gravacao_url: null,
+      gravacao_plataforma: null,
+      gravacao_realizada_em: null,
+      gravacao_registrada_por: null,
+      validada_por: null,
+      validada_em: null,
+      bloqueada_por: UUID_B,
+      bloqueada_em: AGORA,
+      motivo_bloqueio: 'titular divergente',
+    },
+  });
+  assertEquals(r.ok, true, erro(r));
+});
+
+Deno.test('fornecedor.chave_pix.bloqueada: bloqueio sem motivo reprova', () => {
+  const r = validarContrato('fornecedor.chave_pix.bloqueada', 1, {
+    ids: CHAVE_PIX_VALIDADA.ids,
+    dados: { ...CHAVE_PIX_VALIDADA.dados, status: 'bloqueada', bloqueada_em: AGORA },
+  });
+  assertEquals(r.ok, false);
+  assert(erro(r).includes('motivo_bloqueio'), erro(r));
 });
