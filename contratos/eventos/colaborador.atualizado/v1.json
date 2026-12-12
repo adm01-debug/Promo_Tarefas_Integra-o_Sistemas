@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "promo-tarefas/contratos/eventos/colaborador.atualizado/v1",
   "title": "DP V3 mudou algo do recorte publico do colaborador (evento #39)",
-  "description": "Dono: Departamento_Pessoal_V3 (gatilho AFTER UPDATE). So sai quando o recorte publico muda de fato: UPDATE que nao mexe em nenhum campo do recorte nao publica nada. Este e o unico dos tres tipos SEM chave de negocio (o produtor passa chave nula), porque o mesmo colaborador muda muitas vezes; quem consome tem de aceitar varios eventos para o mesmo colaborador e usar atualizado_em para ordenar. Conferido contra o produtor em producao: Departamento_Pessoal_V3/supabase/migrations/20261207130100_colaborador_eventos_e_leitura.sql — recorte publico em :70-94 (colaborador_contrato) e publicacao em :162 (eventos_publicar). Nulabilidade lida no DDL do mesmo repositorio (20250102000000_dp_production.sql e os ALTER TABLE posteriores). O recorte NAO leva CPF, salario, endereco, telefone, conta nem PIX.",
+  "description": "Dono: Departamento_Pessoal_V3 (gatilho AFTER UPDATE). So sai quando o recorte publico muda de fato: UPDATE que nao mexe em nenhum campo do recorte nao publica nada. Este e o unico dos tres tipos SEM chave de negocio (o produtor passa chave nula), porque o mesmo colaborador muda muitas vezes; quem consome tem de aceitar varios eventos para o mesmo colaborador e usar atualizado_em para ordenar. Conferido contra o produtor em producao: Departamento_Pessoal_V3/supabase/migrations/20261207130100_colaborador_eventos_e_leitura.sql — recorte publico em :70-94 (colaborador_contrato) e publicacao em :162 (eventos_publicar). Nulabilidade lida no DDL do mesmo repositorio (20250102000000_dp_production.sql e os ALTER TABLE posteriores). O recorte NAO leva CPF, salario, endereco, telefone, conta nem PIX. NULABILIDADE: `required` neste kit significa NAO-NULO (edge/_shared/promo-tarefas/contrato.ts:82-85), por isso so entram aqui os campos que o DDL garante nao-nulos; os outros vem na mesma chave com valor nulo.",
   "type": "object",
   "required": [
     "ids",
@@ -42,26 +42,12 @@
     "dados": {
       "type": "object",
       "required": [
-        "ativo",
+        "atualizado_em",
+        "campos_alterados",
         "cargo",
-        "cargo_cbo",
-        "cargo_id",
-        "cargo_nivel",
-        "chefe_id",
         "colaborador_id",
         "data_admissao",
-        "data_desligamento",
-        "departamento",
-        "departamento_id",
-        "email_corporativo",
-        "empresa_id",
-        "matricula",
-        "nome",
-        "nome_social",
-        "status",
-        "tipo_contrato",
-        "atualizado_em",
-        "campos_alterados"
+        "departamento"
       ],
       "additionalProperties": true,
       "properties": {
