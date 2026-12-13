@@ -1,6 +1,6 @@
 {
   "versao_registro": 1,
-  "atualizado_em": "2026-12-12",
+  "atualizado_em": "2026-12-13",
   "eventos": [
     {
       "tipo": "acesso.provisionar",
@@ -102,6 +102,18 @@
         "Estoki_V2"
       ],
       "schema": "contratos/eventos/compra.emitida/v1.json"
+    },
+    {
+      "tipo": "compra.emitida",
+      "versao": 2,
+      "evento_matriz": 15,
+      "dono": "Promo_Supply_V2",
+      "destinos": [
+        "Promo_Champions_V2.1",
+        "Estoki_V2"
+      ],
+      "schema": "contratos/eventos/compra.emitida/v2.json",
+      "chave_negocio": "compra:{supply_pedido_compra_id}:emitida"
     },
     {
       "tipo": "conta_pagar.criada",
