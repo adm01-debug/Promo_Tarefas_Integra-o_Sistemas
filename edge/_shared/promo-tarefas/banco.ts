@@ -16,6 +16,12 @@ export interface ResultadoDoEvento {
   concluidas: string[];
   /** A-05: tarefas criadas FORA da coluna pedida pela regra, porque ela estava cheia. */
   retidas?: Array<{ tarefa_id: string; coluna_id: string; motivo: 'coluna_cheia' }>;
+  /** A-08..A-10: o que o evento colaborador.*, acesso.* ou singu.carteira.transferida gravou. */
+  aplicado?: Record<string, unknown>;
+  /** A-08: tarefas que ficaram na fila porque o papel pedido está vago, e a tarefa "definir responsável". */
+  papeis_vagos?: Array<{ tarefa_id: string; papel: string; vaga_tarefa_id: string }>;
+  /** A-08: tarefas de papel vago que fecharam porque o papel ganhou ocupante. */
+  vagas_fechadas?: string[];
 }
 
 export interface ResultadoAtualizacao {

@@ -1079,6 +1079,27 @@
     ],
     "enums": {}
   },
+  "singu.carteira.transferida@1": {
+    "obrigatorios": [
+      "singu.carteira.transferida.dados",
+      "singu.carteira.transferida.dados.transferencia_id",
+      "singu.carteira.transferida.dados.transferida_em",
+      "singu.carteira.transferida.ids",
+      "singu.carteira.transferida.ids.singu_empresa_id"
+    ],
+    "propriedades": [
+      "singu.carteira.transferida.dados",
+      "singu.carteira.transferida.dados.motivo",
+      "singu.carteira.transferida.dados.transferencia_id",
+      "singu.carteira.transferida.dados.transferida_em",
+      "singu.carteira.transferida.dados.vendedor_anterior_colaborador_id",
+      "singu.carteira.transferida.dados.vendedor_colaborador_id",
+      "singu.carteira.transferida.ids",
+      "singu.carteira.transferida.ids.dp_colaborador_id",
+      "singu.carteira.transferida.ids.singu_empresa_id"
+    ],
+    "enums": {}
+  },
   "tarefa.atrasada@1": {
     "obrigatorios": [
       "tarefa.atrasada.dados",

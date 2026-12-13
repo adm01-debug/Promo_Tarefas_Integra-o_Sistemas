@@ -5,9 +5,11 @@
 -- na PR de adoção (a versão segue a regra de cada repositório). Não é aplicado
 -- daqui: este repositório não tem banco.
 --
--- Tabelas (11 do módulo + acesso_usuario): tarefas, tarefa_quadros, tarefa_colunas,
+-- Tabelas (16 do módulo + acesso_usuario e acesso_papeis): tarefas, tarefa_quadros, tarefa_colunas,
 -- tarefa_checklist, tarefa_comentarios, tarefa_anexos, tarefa_eventos,
--- regras_tarefa, tarefa_inbox, tarefa_feriados, tarefa_motivos_cancelamento. GRANT + RLS + policy na mesma migration.
+-- regras_tarefa, tarefa_inbox, tarefa_feriados, tarefa_motivos_cancelamento,
+-- tarefa_times_dp, tarefa_config, tarefa_rodizio_posicao, tarefa_carteira,
+-- tarefa_papeis_vagos. GRANT + RLS + policy na mesma migration.
 --
 -- Quem é "eu": o colaborador do DP V3 ligado ao login (`acesso_usuario`,
 -- desenho de acessos §4.5/§4.9). Conta inativa ou vencida = ninguém (corrige K5).
@@ -36,6 +38,13 @@ create index if not exists acesso_usuario_chefe_idx on public.acesso_usuario (ch
 -- Cargo do colaborador no DP V3 (plano 200, etapa A-03): decide quem vê o quadro
 -- do tipo 'cargo'. Mesma origem das outras colunas (eventos colaborador.* do DP).
 alter table public.acesso_usuario add column if not exists cargo_id text;
+-- A-08/A-09: situação do DP (status: ativo, ferias, afastado, desligado...). Quem
+-- está de férias, afastado ou desligado continua com o login do jeito que o DP
+-- mandou (ativo), mas sai da distribuição: não ocupa papel nem entra no rodízio.
+-- dp_atualizado_em = atualizado_em do último colaborador.* aplicado: evento mais
+-- velho que chega depois (colaborador.atualizado não tem chave) não desfaz o novo.
+alter table public.acesso_usuario add column if not exists situacao text;
+alter table public.acesso_usuario add column if not exists dp_atualizado_em timestamptz;
 
 alter table public.acesso_usuario enable row level security;
 revoke all on public.acesso_usuario from anon, authenticated;
@@ -368,6 +377,19 @@ do $$ begin
   end if;
 end $$;
 
+-- Distribuição da fila (A-09): o coordenador escolhe por quadro se a tarefa de
+-- regra com responsável 'fila' fica na fila do time ('fila', o padrão) ou é
+-- distribuída sozinha entre os membros disponíveis do time ('rodizio' = um de cada
+-- vez; 'menor_carga' = quem tem menos tarefas abertas no quadro).
+alter table public.tarefa_quadros add column if not exists distribuicao text not null default 'fila';
+do $$ begin
+  if not exists (select 1 from pg_constraint
+                  where conrelid = 'public.tarefa_quadros'::regclass and conname = 'tarefa_quadros_distribuicao_check') then
+    alter table public.tarefa_quadros add constraint tarefa_quadros_distribuicao_check
+      check (distribuicao in ('fila', 'rodizio', 'menor_carga'));
+  end if;
+end $$;
+
 -- Motivos de perda/cancelamento (A-04): lista FECHADA por quadro. quadro_id nulo =
 -- lista padrão, usada pelo quadro que não tem lista própria e pela tarefa sem quadro.
 -- Nada é apagado: motivo que sai de uso vira ativo = false.
@@ -405,8 +427,9 @@ create table if not exists public.regras_tarefa (
   time_id           text not null,
   quadro_id         uuid references public.tarefa_quadros(id),
   coluna_id         uuid references public.tarefa_colunas(id),
-  -- {"tipo":"fixo","colaborador_id":...} | {"tipo":"campo","campo":"..."};
-  -- papel/rodízio/carteira/alçada nascem com promo-acessos e Singu (tarefa fica na fila do time).
+  -- {"tipo":"fixo","colaborador_id":...} | {"tipo":"campo","campo":"..."} | {"tipo":"fila"}
+  -- | papel | chefe_imediato | rodizio | carteira (A-08..A-10, seção 5.2,
+  -- tarefas_resolver_responsavel). Alçada nasce com A-27 (tarefa fica na fila do time).
   responsavel       jsonb not null default '{"tipo":"fila"}'::jsonb,
   sla_horas_uteis   numeric check (sla_horas_uteis is null or sla_horas_uteis > 0),
   prazo_campo       text,                                -- campo de `dados` com o prazo (ISO)
@@ -505,6 +528,18 @@ alter table public.tarefas add column if not exists resultado text;
 alter table public.tarefas add column if not exists estimativa_minutos int;
 alter table public.tarefas add column if not exists tempo_gasto_minutos int not null default 0;
 alter table public.tarefas add column if not exists cronometro_iniciado_em timestamptz;
+-- A-08..A-10: de onde veio o responsável (fixo, campo, papel, chefe_imediato,
+-- rodizio, carteira, fila; 'manual' = a pessoa escolheu na tela). O robô (A-20)
+-- lê isto para não trocar o vendedor da carteira (trava-K2). Só a regra grava.
+alter table public.tarefas add column if not exists responsavel_origem text;
+do $$ begin
+  if not exists (select 1 from pg_constraint
+                  where conrelid = 'public.tarefas'::regclass and conname = 'tarefas_responsavel_origem_check') then
+    alter table public.tarefas add constraint tarefas_responsavel_origem_check
+      check (responsavel_origem is null or responsavel_origem in
+             ('fixo', 'campo', 'papel', 'chefe_imediato', 'rodizio', 'carteira', 'fila', 'manual'));
+  end if;
+end $$;
 do $$ begin
   if not exists (select 1 from pg_constraint
                   where conrelid = 'public.tarefas'::regclass and conname = 'tarefas_tempo_check') then
@@ -599,6 +634,12 @@ begin
   -- A coerência coluna × quadro × status (A-02) e os limites (A-05) moram em
   -- tarefas_conferir_coluna (abaixo), que lê a configuração como dono: a coluna
   -- de um quadro que a pessoa não vê (A-03) não pode virar "incoerente" só por isso.
+  -- A-08..A-10: responsável escolhido pela pessoa (tela, criar ou trocar) é 'manual';
+  -- o que a regra e o robô resolvem eles mesmos gravam (o app não tem GRANT na coluna).
+  if current_user in ('authenticated', 'anon')
+     and (tg_op = 'INSERT' or new.responsavel_id is distinct from old.responsavel_id) then
+    new.responsavel_origem := 'manual';
+  end if;
   if tg_op = 'UPDATE' then
     -- "Fechar por evento" só fecha quando o evento chega (ex.: pagamento.efetuado):
     -- ninguém marca feito à mão, nem admin, nem API. Só a função do inbox liga a chave.
@@ -1088,6 +1129,558 @@ exception when others then
 end $$;
 
 -- -----------------------------------------------------------------------------
+-- 5.2 Quem recebe a tarefa: papel, chefe imediato, rodízio e carteira (A-08..A-10)
+-- -----------------------------------------------------------------------------
+-- A regra (e o robô, A-20) aponta para um PAPEL, nunca para uma pessoa: quem sai
+-- de férias ou muda de cargo deixa de receber, e a próxima tarefa vai para quem
+-- ocupa o papel (DIV-AU03). `regras_tarefa.responsavel`:
+--   {"tipo":"fixo","colaborador_id":"..."} | {"tipo":"campo","campo":"..."} | {"tipo":"fila"}  (como antes)
+--   {"tipo":"papel","papel":"analista_financeiro"
+--      [,"do_time":true | "departamento_id":"..."] [,"sistema":"..."] [,"criterio":"vez"|"menor_carga"]}
+--   {"tipo":"chefe_imediato"[,"campo":"dp_colaborador_id"]}   chefe de quem está no campo
+--                                                              (no robô: do responsável atual)
+--   {"tipo":"rodizio"[,"time_id":"..."][,"papel":"..."][,"criterio":"vez"|"menor_carga"]}
+--   {"tipo":"carteira"[,"campo_empresa":"singu_empresa_id"]}  vendedor dono da empresa no Singu
+-- Quem OCUPA um papel: colaborador disponível (tarefas_disponivel) com o cargo do
+-- DP igual ao papel (acesso_usuario.cargo_id, eventos colaborador.*) OU com o papel
+-- provisionado (acesso_papeis, eventos acesso.provisionar/revogar). Papel com mais
+-- de um ocupante reveza entre eles. Papel vago: a tarefa fica na fila do time e
+-- abre UMA tarefa "Papel X sem ocupante" para o coordenador do time, que fecha
+-- sozinha quando o papel ganha ocupante.
+-- O que é decisão do dono fica em tarefa_config (nunca no código): o papel do
+-- coordenador e o prazo da tarefa de papel vago; o de-para dos departamentos do DP
+-- para os times fica em tarefa_times_dp.
+
+-- Papéis provisionados (cópia local do promo-acessos; quando ele existir, é o dono
+-- desta tabela: mesmo nome e colunas). Nada é apagado: revogar = ativo false.
+create table if not exists public.acesso_papeis (
+  id               uuid primary key default gen_random_uuid(),
+  colaborador_id   uuid not null,                       -- colaboradores.id do DP V3
+  sistema          text not null,                       -- dados.sistema do acesso.provisionar
+  papel            text not null check (length(btrim(papel)) between 1 and 120),  -- dados.perfil
+  ativo            boolean not null default true,
+  desde            timestamptz,                         -- vigencia.inicio
+  valido_ate       timestamptz,                         -- vigencia.fim (null = sem prazo)
+  origem_evento_id uuid,
+  atualizado_em    timestamptz not null default now(),
+  unique (colaborador_id, sistema, papel)
+);
+create index if not exists acesso_papeis_papel_idx on public.acesso_papeis (papel) where ativo;
+
+-- De-para do departamento do DP V3 (departamentos.id ou o nome em minúsculas) para
+-- o time_id dos quadros e regras ('financeiro', 'compras'...). Configuração da TI
+-- (decisão do dono sobre a taxonomia); sem linha aqui o evento colaborador.* não
+-- troca o departamento que a TI carregou.
+create table if not exists public.tarefa_times_dp (
+  dp_departamento text primary key check (length(btrim(dp_departamento)) > 0),
+  time_id         text not null check (length(btrim(time_id)) > 0),
+  atualizado_em   timestamptz not null default now()
+);
+
+-- Configuração do motor que depende de decisão do dono. Valor em JSON.
+create table if not exists public.tarefa_config (
+  chave         text primary key check (chave ~ '^[a-z0-9_]+$'),
+  valor         jsonb not null,
+  descricao     text,
+  atualizado_em timestamptz not null default now()
+);
+insert into public.tarefa_config (chave, valor, descricao) values
+  ('papel_coordenador', '"coordenador"'::jsonb,
+   'Papel (cargo do DP ou perfil do promo-acessos) do coordenador do time dono do quadro: recebe "Papel X sem ocupante" e "Tratar robô parado". Proposta do plano 200; o dono confirma o nome.'),
+  ('papel_vago_sla_horas_uteis', '4'::jsonb,
+   'Prazo, em horas úteis, da tarefa "Papel X sem ocupante". Proposta do plano 200 (A-08).')
+on conflict (chave) do nothing;
+
+-- Posição do rodízio (A-09): o último que recebeu em cada fila. Lida com trava de
+-- linha (FOR UPDATE): dois eventos ao mesmo tempo nunca caem na mesma pessoa na mesma vez.
+create table if not exists public.tarefa_rodizio_posicao (
+  chave                 text primary key,               -- 'time:<time_id>[:<papel>]' | 'papel:<papel>:<escopo>'
+  ultimo_colaborador_id uuid,
+  atualizado_em         timestamptz not null default now()
+);
+
+-- Carteira (A-10): espelho local do dono da empresa no Singu V2, alimentado só pelo
+-- evento singu.carteira.transferida. Nenhuma regra nem robô escreve aqui (trava-K2):
+-- o vendedor só muda pelo Singu. vendedor nulo = empresa sem dono (vai para a fila).
+create table if not exists public.tarefa_carteira (
+  singu_empresa_id        text primary key,
+  vendedor_colaborador_id uuid,
+  transferida_em          timestamptz not null,
+  origem_evento_id        uuid,
+  atualizado_em           timestamptz not null default now()
+);
+
+-- Papel vago (A-08): uma tarefa aberta por papel e escopo; fecha quando o papel ganha ocupante.
+create table if not exists public.tarefa_papeis_vagos (
+  tarefa_id  uuid primary key references public.tarefas(id),
+  papel      text not null,
+  escopo     text not null,                               -- departamento do papel; '*' = qualquer
+  sistema    text,                                        -- filtro de sistema do papel; null = qualquer
+  aberta_em  timestamptz not null default now(),
+  fechada_em timestamptz
+);
+create unique index if not exists tarefa_papeis_vagos_aberta_uidx
+  on public.tarefa_papeis_vagos (papel, escopo) where fechada_em is null;
+
+alter table public.acesso_papeis          enable row level security;
+alter table public.tarefa_times_dp        enable row level security;
+alter table public.tarefa_config          enable row level security;
+alter table public.tarefa_rodizio_posicao enable row level security;
+alter table public.tarefa_carteira        enable row level security;
+alter table public.tarefa_papeis_vagos    enable row level security;
+revoke all on public.acesso_papeis, public.tarefa_times_dp, public.tarefa_config,
+              public.tarefa_rodizio_posicao, public.tarefa_carteira, public.tarefa_papeis_vagos
+  from anon, authenticated;
+grant all on public.acesso_papeis, public.tarefa_times_dp, public.tarefa_config,
+             public.tarefa_rodizio_posicao, public.tarefa_carteira, public.tarefa_papeis_vagos
+  to service_role;
+-- O colaborador vê os próprios papéis; a configuração e o de-para, qualquer
+-- colaborador ativo (não é dado de ninguém). Rodízio, carteira e vagas: só o
+-- servidor (a carteira diz quem é dono de qual cliente; o resolvedor lê como dono).
+grant select on public.acesso_papeis, public.tarefa_times_dp, public.tarefa_config to authenticated;
+drop policy if exists acesso_papeis_ler_proprio on public.acesso_papeis;
+create policy acesso_papeis_ler_proprio on public.acesso_papeis
+  for select to authenticated using (colaborador_id = public.tarefas_meu_colaborador_id());
+drop policy if exists tarefa_times_dp_ler on public.tarefa_times_dp;
+create policy tarefa_times_dp_ler on public.tarefa_times_dp
+  for select to authenticated using (public.tarefas_meu_colaborador_id() is not null);
+drop policy if exists tarefa_config_ler on public.tarefa_config;
+create policy tarefa_config_ler on public.tarefa_config
+  for select to authenticated using (public.tarefas_meu_colaborador_id() is not null);
+-- tarefa_rodizio_posicao, tarefa_carteira, tarefa_papeis_vagos: sem policy para
+-- authenticated/anon (só service_role e as funções do dono).
+
+create or replace function public.tarefas_config(p_chave text, p_padrao jsonb)
+returns jsonb
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select coalesce((select c.valor from public.tarefa_config c where c.chave = p_chave), p_padrao)
+$$;
+
+-- Disponível para receber tarefa: conta ativa e no prazo E situação do DP fora de
+-- férias, afastado e desligado.
+create or replace function public.tarefas_disponivel(p_colaborador_id uuid)
+returns boolean
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select coalesce((
+    select u.ativo and (u.valido_ate is null or u.valido_ate > now())
+           and coalesce(u.situacao, 'ativo') not in ('ferias', 'afastado', 'desligado')
+      from public.acesso_usuario u where u.colaborador_id = p_colaborador_id), false)
+$$;
+
+-- Ocupantes disponíveis de um papel (null = qualquer papel) num departamento
+-- (null = qualquer), em ordem estável.
+create or replace function public.tarefas_ocupantes(p_papel text, p_departamento text default null, p_sistema text default null)
+returns uuid[]
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select coalesce(array_agg(u.colaborador_id order by u.colaborador_id), '{}'::uuid[])
+    from public.acesso_usuario u
+   where public.tarefas_disponivel(u.colaborador_id)
+     and (p_departamento is null or u.departamento_id = p_departamento)
+     and (p_papel is null
+          or u.cargo_id = p_papel
+          or exists (select 1 from public.acesso_papeis ap
+                      where ap.colaborador_id = u.colaborador_id and ap.papel = p_papel and ap.ativo
+                        and (ap.desde is null or ap.desde <= now())
+                        and (ap.valido_ate is null or ap.valido_ate > now())
+                        and (p_sistema is null or ap.sistema = p_sistema)))
+$$;
+
+-- Rodízio (A-09): escolhe o próximo da fila `p_chave` entre `p_membros`.
+--   'vez' (padrão)  o primeiro depois do último que recebeu (em ordem de id), dando a volta;
+--   'menor_carga'   quem tem menos tarefas abertas no quadro (sem quadro: no time); empate vai pela vez.
+-- A linha da posição fica travada até o fim da transação: o segundo evento simultâneo
+-- espera e lê a posição já andada.
+create or replace function public.tarefas_rodizio_escolher(
+  p_chave text, p_membros uuid[], p_criterio text, p_quadro_id uuid, p_time_id text)
+returns uuid
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_ultimo uuid;
+  v_escolhido uuid;
+begin
+  if coalesce(cardinality(p_membros), 0) = 0 then
+    return null;
+  end if;
+  insert into public.tarefa_rodizio_posicao (chave) values (p_chave) on conflict (chave) do nothing;
+  select r.ultimo_colaborador_id into v_ultimo
+    from public.tarefa_rodizio_posicao r where r.chave = p_chave for update;
+  select m.id into v_escolhido
+    from unnest(p_membros) as m(id)
+   order by case when p_criterio = 'menor_carga' then
+              (select count(*) from public.tarefas t
+                where t.responsavel_id = m.id and t.status not in ('done', 'cancelled')
+                  and case when p_quadro_id is not null then t.quadro_id = p_quadro_id
+                           else t.time_id is not distinct from p_time_id end)
+            else 0 end,
+            (v_ultimo is not null and m.id <= v_ultimo),
+            m.id
+   limit 1;
+  update public.tarefa_rodizio_posicao
+     set ultimo_colaborador_id = v_escolhido, atualizado_em = now()
+   where chave = p_chave;
+  return v_escolhido;
+end;
+$$;
+
+-- O responsável que a regra (ou o robô) pede, resolvido agora. Devolve
+-- {colaborador_id, origem[, motivo][, papel_vago, escopo, sistema_papel]}; colaborador_id
+-- nulo = fila do time. p_base = de quem é o chefe quando o chefe_imediato não traz
+-- campo (no robô, o responsável atual). Tipo desconhecido segue como antes: fila.
+create or replace function public.tarefas_resolver_responsavel(
+  p_resp jsonb, p_dados jsonb, p_time_id text, p_quadro_id uuid default null, p_base uuid default null)
+returns jsonb
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_tipo    text := coalesce(p_resp->>'tipo', 'fila');
+  v_id      uuid;
+  v_membros uuid[];
+  v_dep     text;
+  v_papel   text;
+  v_base    uuid;
+  v_empresa text;
+  v_dist    text;
+begin
+  if v_tipo = 'fixo' then
+    return jsonb_build_object('colaborador_id', nullif(p_resp->>'colaborador_id', '')::uuid, 'origem', 'fixo');
+  elsif v_tipo = 'campo' then
+    return jsonb_build_object('colaborador_id',
+      nullif(public.tarefas_valor(p_dados, p_resp->>'campo') #>> '{}', '')::uuid, 'origem', 'campo');
+
+  elsif v_tipo = 'papel' then
+    v_papel := nullif(btrim(p_resp->>'papel'), '');
+    v_dep := case when coalesce((p_resp->>'do_time')::boolean, false) then p_time_id
+                  else nullif(p_resp->>'departamento_id', '') end;
+    v_membros := public.tarefas_ocupantes(v_papel, v_dep, nullif(p_resp->>'sistema', ''));
+    if v_papel is null or cardinality(v_membros) = 0 then
+      return jsonb_strip_nulls(jsonb_build_object('colaborador_id', null, 'origem', 'fila', 'motivo', 'papel_vago',
+        'papel_vago', v_papel, 'escopo', coalesce(v_dep, '*'), 'sistema_papel', nullif(p_resp->>'sistema', '')));
+    end if;
+    v_id := case when cardinality(v_membros) = 1 then v_membros[1]
+                 else public.tarefas_rodizio_escolher('papel:' || v_papel || ':' || coalesce(v_dep, '*'),
+                                                       v_membros, p_resp->>'criterio', p_quadro_id, p_time_id) end;
+    return jsonb_build_object('colaborador_id', v_id, 'origem', 'papel');
+
+  elsif v_tipo = 'chefe_imediato' then
+    v_base := coalesce(case when p_resp ? 'campo'
+                            then nullif(public.tarefas_valor(p_dados, p_resp->>'campo') #>> '{}', '')::uuid end,
+                       p_base);
+    select u.chefe_id into v_id from public.acesso_usuario u where u.colaborador_id = v_base;
+    if v_id is null or not public.tarefas_disponivel(v_id) then
+      return jsonb_build_object('colaborador_id', null, 'origem', 'fila', 'motivo', 'sem_chefe');
+    end if;
+    return jsonb_build_object('colaborador_id', v_id, 'origem', 'chefe_imediato');
+
+  elsif v_tipo = 'rodizio' then
+    v_dep := coalesce(nullif(p_resp->>'time_id', ''), p_time_id);
+    v_papel := nullif(btrim(p_resp->>'papel'), '');
+    if v_dep is null then
+      return jsonb_build_object('colaborador_id', null, 'origem', 'fila', 'motivo', 'rodizio_sem_time');
+    end if;
+    v_id := public.tarefas_rodizio_escolher('time:' || v_dep || coalesce(':' || v_papel, ''),
+                                            public.tarefas_ocupantes(v_papel, v_dep, null),
+                                            p_resp->>'criterio', p_quadro_id, v_dep);
+    if v_id is null then
+      return jsonb_build_object('colaborador_id', null, 'origem', 'fila', 'motivo', 'time_sem_membro');
+    end if;
+    return jsonb_build_object('colaborador_id', v_id, 'origem', 'rodizio');
+
+  elsif v_tipo = 'carteira' then
+    v_empresa := nullif(public.tarefas_valor(p_dados, coalesce(nullif(p_resp->>'campo_empresa', ''), 'singu_empresa_id')) #>> '{}', '');
+    select k.vendedor_colaborador_id into v_id from public.tarefa_carteira k where k.singu_empresa_id = v_empresa;
+    if v_id is null then
+      return jsonb_build_object('colaborador_id', null, 'origem', 'fila', 'motivo', 'empresa_sem_dono');
+    end if;
+    if not public.tarefas_disponivel(v_id) then
+      return jsonb_build_object('colaborador_id', null, 'origem', 'fila', 'motivo', 'vendedor_indisponivel');
+    end if;
+    return jsonb_build_object('colaborador_id', v_id, 'origem', 'carteira');
+
+  elsif v_tipo = 'fila' then
+    select q.distribuicao into v_dist from public.tarefa_quadros q where q.id = p_quadro_id;
+    if v_dist in ('rodizio', 'menor_carga') then
+      return public.tarefas_resolver_responsavel(
+        jsonb_build_object('tipo', 'rodizio', 'criterio', case when v_dist = 'menor_carga' then 'menor_carga' else 'vez' end),
+        p_dados, p_time_id, p_quadro_id, p_base);
+    end if;
+    return jsonb_build_object('colaborador_id', null, 'origem', 'fila');
+  end if;
+  return jsonb_build_object('colaborador_id', null, 'origem', 'fila', 'motivo', 'tipo_desconhecido');
+end;
+$$;
+
+-- O responsável que se grava é conferido ao gravar a regra (e o robô): tipo
+-- conhecido e o que cada tipo exige. not valid: regra antiga não barra a reaplicação.
+create or replace function public.tarefas_responsavel_valido(p_resp jsonb)
+returns boolean
+language sql
+immutable
+set search_path = ''
+as $$
+  select jsonb_typeof(p_resp) = 'object'
+     and case coalesce(p_resp->>'tipo', '')
+           when 'fila' then true
+           when 'fixo' then coalesce(p_resp->>'colaborador_id', '') ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
+           when 'campo' then length(btrim(coalesce(p_resp->>'campo', ''))) > 0
+           when 'papel' then length(btrim(coalesce(p_resp->>'papel', ''))) > 0
+           when 'chefe_imediato' then true
+           when 'rodizio' then true
+           when 'carteira' then true
+           else false
+         end
+     and coalesce(p_resp->>'criterio', 'vez') in ('vez', 'menor_carga')
+$$;
+do $$ begin
+  if not exists (select 1 from pg_constraint
+                  where conrelid = 'public.regras_tarefa'::regclass and conname = 'regras_tarefa_responsavel_valido') then
+    alter table public.regras_tarefa add constraint regras_tarefa_responsavel_valido
+      check (public.tarefas_responsavel_valido(responsavel)) not valid;
+  end if;
+end $$;
+
+-- Papel vago (A-08): abre (uma só) "Papel X sem ocupante: definir responsável" para
+-- o coordenador do time (tarefa_config.papel_coordenador). Coordenador também vago
+-- (ou é o próprio papel vago) = fila do time, sem abrir outra vaga em cascata.
+create or replace function public.tarefas_abrir_papel_vago(
+  p_papel text, p_escopo text, p_sistema_papel text, p_sistema text, p_time_id text, p_evento_id uuid)
+returns uuid
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_id     uuid;
+  v_coord  text := public.tarefas_config('papel_coordenador', '"coordenador"'::jsonb) #>> '{}';
+  v_sla    numeric := (public.tarefas_config('papel_vago_sla_horas_uteis', '4'::jsonb) #>> '{}')::numeric;
+  v_resp   jsonb := '{}'::jsonb;
+begin
+  perform pg_advisory_xact_lock(hashtextextended('promo_tarefas:papel_vago:' || p_escopo || ':' || p_papel, 0));
+  -- Vaga cuja tarefa alguém já fechou (cancelou) não segura a próxima.
+  update public.tarefa_papeis_vagos pv set fechada_em = now()
+   where pv.papel = p_papel and pv.escopo = p_escopo and pv.fechada_em is null
+     and exists (select 1 from public.tarefas t where t.id = pv.tarefa_id and t.status in ('done', 'cancelled'));
+  select pv.tarefa_id into v_id from public.tarefa_papeis_vagos pv
+   where pv.papel = p_papel and pv.escopo = p_escopo and pv.fechada_em is null;
+  if v_id is not null then
+    return v_id;
+  end if;
+
+  if v_coord is not null and v_coord <> p_papel then
+    v_resp := public.tarefas_resolver_responsavel(
+      jsonb_build_object('tipo', 'papel', 'papel', v_coord, 'departamento_id', p_time_id), '{}'::jsonb, p_time_id);
+  end if;
+  insert into public.tarefas (
+    sistema, tipo, titulo, descricao, responsavel_id, responsavel_origem, time_id, status, prioridade,
+    prazo, sla_horas_uteis, origem_evento_id, conclusao, evento_conclusao, chave_idempotencia
+  ) values (
+    p_sistema, 'papel_vago',
+    'Papel ' || p_papel || ' sem ocupante: definir responsável',
+    'Uma regra ou robô pediu o papel ' || p_papel
+      || case when p_escopo <> '*' then ' do time ' || p_escopo else '' end
+      || ' e ninguém disponível o ocupa. A tarefa ficou na fila do time. Esta fecha sozinha quando o papel'
+      || ' ganhar ocupante (acesso.provisionar ou colaborador.atualizado).',
+    nullif(v_resp->>'colaborador_id', '')::uuid,
+    case when v_resp ? 'colaborador_id' and v_resp->>'colaborador_id' is not null then 'papel' else 'fila' end,
+    p_time_id, 'todo', 'high',
+    public.tarefas_prazo_horas_uteis(now(), v_sla), v_sla, p_evento_id,
+    'por_evento', 'acesso.provisionar',
+    'papel_vago:' || p_escopo || ':' || p_papel || ':' || coalesce(p_evento_id::text, gen_random_uuid()::text)
+  )
+  on conflict (chave_idempotencia) where chave_idempotencia is not null do nothing
+  returning id into v_id;
+  if v_id is not null then
+    insert into public.tarefa_papeis_vagos (tarefa_id, papel, escopo, sistema) values (v_id, p_papel, p_escopo, p_sistema_papel);
+  end if;
+  return v_id;
+end;
+$$;
+
+-- Fecha as tarefas de papel vago cujo papel já tem ocupante (depois de um
+-- colaborador.* ou acesso.*). Conclusão pelo evento: grava o resultado sozinha.
+create or replace function public.tarefas_fechar_papeis_preenchidos(p_tipo text)
+returns uuid[]
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v record;
+  v_fechadas uuid[] := '{}';
+begin
+  for v in select pv.* from public.tarefa_papeis_vagos pv where pv.fechada_em is null order by pv.aberta_em loop
+    continue when cardinality(public.tarefas_ocupantes(v.papel, nullif(v.escopo, '*'), v.sistema)) = 0;
+    perform set_config('promo_tarefas.via_evento', 'sim', true);
+    update public.tarefas t
+       set status = 'done',
+           resultado = coalesce(nullif(btrim(t.resultado), ''), 'Papel ' || v.papel || ' ganhou ocupante (evento ' || p_tipo || ')')
+     where t.id = v.tarefa_id and t.status not in ('done', 'cancelled');
+    perform set_config('promo_tarefas.via_evento', '', true);
+    update public.tarefa_papeis_vagos set fechada_em = now() where tarefa_id = v.tarefa_id;
+    v_fechadas := v_fechadas || v.tarefa_id;
+  end loop;
+  return v_fechadas;
+end;
+$$;
+
+-- colaborador.criado | atualizado | desligado (DP V3) -> acesso_usuario. Cargo e chefe
+-- vêm como o DP mandou (nulo = não casado). Departamento: pelo de-para tarefa_times_dp;
+-- sem de-para, fica o que a TI carregou (colaborador novo fica com o id do DP).
+-- auth_user_id (o login deste sistema) nunca vem do DP. Evento mais velho que o último
+-- aplicado (atualizado_em) é ignorado: colaborador.atualizado não tem chave de negócio.
+create or replace function public.tarefas_aplicar_colaborador(p_tipo text, p_dados jsonb)
+returns jsonb
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  u        public.acesso_usuario%rowtype;
+  v_achou  boolean;
+  v_id     uuid := coalesce(nullif(p_dados->>'colaborador_id', ''), nullif(p_dados->>'dp_colaborador_id', ''))::uuid;
+  v_em     timestamptz := nullif(p_dados->>'atualizado_em', '')::timestamptz;
+  v_time   text;
+  v_dep    text;
+  v_cargo  text;
+  v_chefe  uuid;
+begin
+  if v_id is null then
+    raise exception 'colaborador_sem_id' using errcode = '22023';
+  end if;
+  select * into u from public.acesso_usuario where colaborador_id = v_id for update;
+  v_achou := found;
+  if v_achou and u.dp_atualizado_em is not null and v_em is not null and v_em < u.dp_atualizado_em then
+    return jsonb_build_object('colaborador_id', v_id, 'aplicado', false, 'motivo', 'evento_mais_velho');
+  end if;
+
+  select d.time_id into v_time from public.tarefa_times_dp d
+   where d.dp_departamento in (nullif(p_dados->>'departamento_id', ''), nullif(p_dados->>'dp_departamento_id', ''),
+                               lower(btrim(nullif(p_dados->>'departamento', ''))))
+   order by (d.dp_departamento = lower(btrim(coalesce(p_dados->>'departamento', '')))), d.dp_departamento
+   limit 1;
+  v_dep := coalesce(v_time,
+                    case when v_achou then u.departamento_id end,
+                    nullif(p_dados->>'departamento_id', ''), nullif(p_dados->>'dp_departamento_id', ''));
+  v_cargo := case when p_dados ? 'cargo_id' or p_dados ? 'dp_cargo_id'
+                  then coalesce(nullif(p_dados->>'cargo_id', ''), nullif(p_dados->>'dp_cargo_id', ''))
+                  else u.cargo_id end;
+  v_chefe := case when p_dados ? 'chefe_id' then nullif(p_dados->>'chefe_id', '')::uuid else u.chefe_id end;
+
+  insert into public.acesso_usuario (colaborador_id, email, ativo, departamento_id, chefe_id, cargo_id,
+                                     situacao, dp_atualizado_em, atualizado_em)
+  values (v_id,
+          coalesce(nullif(p_dados->>'email_corporativo', ''), u.email, ''),
+          case when p_tipo = 'colaborador.desligado' then false
+               else coalesce((p_dados->>'ativo')::boolean, u.ativo, true) end,
+          v_dep, v_chefe, v_cargo,
+          case when p_tipo = 'colaborador.desligado' then 'desligado'
+               else coalesce(nullif(p_dados->>'status', ''), u.situacao) end,
+          coalesce(v_em, u.dp_atualizado_em), now())
+  on conflict (colaborador_id) do update set
+    email = excluded.email, ativo = excluded.ativo, departamento_id = excluded.departamento_id,
+    chefe_id = excluded.chefe_id, cargo_id = excluded.cargo_id, situacao = excluded.situacao,
+    dp_atualizado_em = excluded.dp_atualizado_em, atualizado_em = now();
+  return jsonb_strip_nulls(jsonb_build_object('colaborador_id', v_id, 'aplicado', true,
+    'aviso', case when v_time is null and coalesce(p_dados->>'departamento_id', p_dados->>'departamento') is not null
+                  then 'departamento_sem_de_para' end));
+end;
+$$;
+
+-- acesso.provisionar | acesso.revogar (Central de Acessos do DP) -> acesso_papeis.
+-- Provisionar garante a linha do colaborador em acesso_usuario (sem login ainda).
+create or replace function public.tarefas_aplicar_acesso(p_tipo text, p_evento_id uuid, p_dados jsonb)
+returns jsonb
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_id      uuid := coalesce(nullif(p_dados->>'dp_colaborador_id', ''), nullif(p_dados->>'colaborador_id', ''))::uuid;
+  v_sistema text := nullif(btrim(p_dados->>'sistema'), '');
+  v_papel   text := nullif(btrim(p_dados->>'perfil'), '');
+  v_n       int;
+begin
+  if v_id is null or v_sistema is null or (p_tipo = 'acesso.provisionar' and v_papel is null) then
+    raise exception 'acesso_sem_colaborador_sistema_ou_perfil' using errcode = '22023';
+  end if;
+  if p_tipo = 'acesso.provisionar' then
+    insert into public.acesso_usuario (colaborador_id, email) values (v_id, '') on conflict (colaborador_id) do nothing;
+    insert into public.acesso_papeis (colaborador_id, sistema, papel, ativo, desde, valido_ate, origem_evento_id)
+    values (v_id, v_sistema, v_papel, true,
+            nullif(p_dados #>> '{vigencia,inicio}', '')::timestamptz,
+            nullif(p_dados #>> '{vigencia,fim}', '')::timestamptz, p_evento_id)
+    on conflict (colaborador_id, sistema, papel) do update set
+      ativo = true, desde = excluded.desde, valido_ate = excluded.valido_ate,
+      origem_evento_id = excluded.origem_evento_id, atualizado_em = now();
+    return jsonb_build_object('colaborador_id', v_id, 'papel', v_papel, 'aplicado', true);
+  end if;
+  update public.acesso_papeis set ativo = false, atualizado_em = now(), origem_evento_id = p_evento_id
+   where colaborador_id = v_id and sistema = v_sistema and (v_papel is null or papel = v_papel) and ativo;
+  get diagnostics v_n = row_count;
+  return jsonb_strip_nulls(jsonb_build_object('colaborador_id', v_id, 'papel', v_papel, 'revogados', v_n));
+end;
+$$;
+
+-- singu.carteira.transferida (Singu V2) -> tarefa_carteira. Transferência mais
+-- velha que a gravada não desfaz a nova.
+create or replace function public.tarefas_aplicar_carteira(p_evento_id uuid, p_dados jsonb)
+returns jsonb
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_empresa text := coalesce(nullif(p_dados->>'singu_empresa_id', ''), nullif(p_dados->>'empresa_id', ''));
+  v_vend    uuid := nullif(p_dados->>'vendedor_colaborador_id', '')::uuid;
+  v_em      timestamptz := coalesce(nullif(p_dados->>'transferida_em', '')::timestamptz, now());
+  v_n       int;
+begin
+  if v_empresa is null then
+    raise exception 'carteira_sem_empresa' using errcode = '22023';
+  end if;
+  insert into public.tarefa_carteira (singu_empresa_id, vendedor_colaborador_id, transferida_em, origem_evento_id)
+  values (v_empresa, v_vend, v_em, p_evento_id)
+  on conflict (singu_empresa_id) do update set
+    vendedor_colaborador_id = excluded.vendedor_colaborador_id, transferida_em = excluded.transferida_em,
+    origem_evento_id = excluded.origem_evento_id, atualizado_em = now()
+  where public.tarefa_carteira.transferida_em <= excluded.transferida_em;
+  get diagnostics v_n = row_count;
+  return jsonb_build_object('singu_empresa_id', v_empresa, 'aplicado', v_n > 0);
+end;
+$$;
+
+revoke all on function public.tarefas_config(text, jsonb) from public, anon, authenticated;
+revoke all on function public.tarefas_disponivel(uuid) from public, anon, authenticated;
+revoke all on function public.tarefas_ocupantes(text, text, text) from public, anon, authenticated;
+revoke all on function public.tarefas_rodizio_escolher(text, uuid[], text, uuid, text) from public, anon, authenticated;
+revoke all on function public.tarefas_resolver_responsavel(jsonb, jsonb, text, uuid, uuid) from public, anon, authenticated;
+revoke all on function public.tarefas_abrir_papel_vago(text, text, text, text, text, uuid) from public, anon, authenticated;
+revoke all on function public.tarefas_fechar_papeis_preenchidos(text) from public, anon, authenticated;
+revoke all on function public.tarefas_aplicar_colaborador(text, jsonb) from public, anon, authenticated;
+revoke all on function public.tarefas_aplicar_acesso(text, uuid, jsonb) from public, anon, authenticated;
+revoke all on function public.tarefas_aplicar_carteira(uuid, jsonb) from public, anon, authenticated;
+grant execute on function public.tarefas_config(text, jsonb) to service_role;
+grant execute on function public.tarefas_disponivel(uuid) to service_role;
+grant execute on function public.tarefas_ocupantes(text, text, text) to service_role;
+grant execute on function public.tarefas_resolver_responsavel(jsonb, jsonb, text, uuid, uuid) to service_role;
+
+-- -----------------------------------------------------------------------------
 -- 6. Funções de regra (puras) e o processamento do evento
 -- -----------------------------------------------------------------------------
 -- Valor de `dados` por caminho com pontos ('fornecedor.nome').
@@ -1192,6 +1785,10 @@ declare
   v_retida uuid;
   v_hint text;
   v_resultado jsonb;
+  v_quem jsonb;
+  v_aplicado jsonb;
+  v_vagas jsonb := '[]'::jsonb;
+  v_vagas_fechadas uuid[] := '{}';
 begin
   if p_evento_id is null or coalesce(btrim(p_tipo), '') = '' then
     raise exception 'evento sem evento_id ou tipo' using errcode = '22023';
@@ -1221,15 +1818,29 @@ begin
     end if;
   end if;
 
+  -- Quem é quem (A-08..A-10), pelo mesmo caminho assinado e com a mesma trava 1:
+  -- cargo, chefe e situação do DP; papéis do promo-acessos; dono da carteira do Singu.
+  if p_tipo in ('colaborador.criado', 'colaborador.atualizado', 'colaborador.desligado') then
+    v_aplicado := public.tarefas_aplicar_colaborador(p_tipo, p_dados);
+  elsif p_tipo in ('acesso.provisionar', 'acesso.revogar') then
+    v_aplicado := public.tarefas_aplicar_acesso(p_tipo, p_evento_id, p_dados);
+  elsif p_tipo = 'singu.carteira.transferida' then
+    v_aplicado := public.tarefas_aplicar_carteira(p_evento_id, p_dados);
+  end if;
+  if p_tipo like 'colaborador.%' or p_tipo like 'acesso.%' then
+    v_vagas_fechadas := public.tarefas_fechar_papeis_preenchidos(p_tipo);
+  end if;
+
   -- Criar
   for r in select * from public.regras_tarefa where ativa and evento = p_tipo order by criado_em, id loop
     continue when not public.tarefas_avaliar_condicao(r.condicao, p_dados);
     v_chave := r.id::text || ':' || coalesce(nullif(public.tarefas_preencher_modelo(r.chave_negocio, p_dados), ''), p_evento_id::text);
-    v_resp := case r.responsavel->>'tipo'
-                when 'fixo'  then nullif(r.responsavel->>'colaborador_id', '')::uuid
-                when 'campo' then nullif(public.tarefas_valor(p_dados, r.responsavel->>'campo') #>> '{}', '')::uuid
-                else null                                   -- fila do time
-              end;
+    -- Mesmo fato já virou tarefa: nem resolve o responsável (o rodízio não anda à toa).
+    continue when exists (select 1 from public.tarefas t where t.chave_idempotencia = v_chave);
+    -- A-08..A-10: fixo, campo, papel, chefe imediato, rodízio, carteira ou fila
+    -- (e a distribuição do quadro, quando a regra manda para a fila).
+    v_quem := public.tarefas_resolver_responsavel(r.responsavel, p_dados, r.time_id, r.quadro_id);
+    v_resp := nullif(v_quem->>'colaborador_id', '')::uuid;
     -- Prazo: data pronta no evento vence; senão, SLA da regra em horas úteis
     -- (RB-005 · DD-89, §0.1). Antes desta linha a tarefa nascia sem prazo e sem SLA.
     v_prazo := case
@@ -1248,7 +1859,7 @@ begin
     loop
       begin
         insert into public.tarefas (
-          sistema, tipo, titulo, descricao, responsavel_id, time_id, quadro_id, coluna_id, coluna_retida_id,
+          sistema, tipo, titulo, descricao, responsavel_id, responsavel_origem, time_id, quadro_id, coluna_id, coluna_retida_id,
           status, prioridade, prazo, sla_horas_uteis, origem_evento, origem_evento_id,
           ref_tipo, ref_id, pedido_id, item_id, os_id, compra_id,
           regra_id, conclusao, evento_conclusao, campos_travados, chave_idempotencia
@@ -1256,7 +1867,7 @@ begin
           r.sistema, r.tipo,
           public.tarefas_preencher_modelo(r.titulo_modelo, p_dados),
           public.tarefas_preencher_modelo(r.descricao_modelo, p_dados),
-          v_resp, r.time_id, r.quadro_id, v_coluna, v_retida,
+          v_resp, v_quem->>'origem', r.time_id, r.quadro_id, v_coluna, v_retida,
           coalesce((select c.status from public.tarefa_colunas c where c.id = r.coluna_id), 'todo'),
           r.prioridade, v_prazo, r.sla_horas_uteis, p_tipo, p_evento_id,
           p_dados->>'ref_tipo',
@@ -1286,6 +1897,12 @@ begin
       select v_id, i->>'item', coalesce((i->>'obrigatorio')::boolean, false), (ord - 1)::int
         from jsonb_array_elements(r.checklist_modelo) with ordinality as t(i, ord);
       v_criadas := v_criadas || v_id;
+      -- Papel vago (A-08): a tarefa fica na fila e o coordenador recebe (uma) "definir responsável".
+      if v_quem ? 'papel_vago' then
+        v_vagas := v_vagas || jsonb_build_object('tarefa_id', v_id, 'papel', v_quem->>'papel_vago',
+          'vaga_tarefa_id', public.tarefas_abrir_papel_vago(v_quem->>'papel_vago', v_quem->>'escopo',
+                                                            v_quem->>'sistema_papel', r.sistema, r.time_id, p_evento_id));
+      end if;
     end if;
   end loop;
 
@@ -1315,6 +1932,15 @@ begin
                                     'concluidas', to_jsonb(v_concluidas));
   if jsonb_array_length(v_retidas) > 0 then
     v_resultado := v_resultado || jsonb_build_object('retidas', v_retidas);
+  end if;
+  if v_aplicado is not null then
+    v_resultado := v_resultado || jsonb_build_object('aplicado', v_aplicado);
+  end if;
+  if jsonb_array_length(v_vagas) > 0 then
+    v_resultado := v_resultado || jsonb_build_object('papeis_vagos', v_vagas);
+  end if;
+  if cardinality(v_vagas_fechadas) > 0 then
+    v_resultado := v_resultado || jsonb_build_object('vagas_fechadas', to_jsonb(v_vagas_fechadas));
   end if;
   update public.tarefa_inbox set processado_em = now(), resultado = v_resultado where evento_id = p_evento_id;
   return v_resultado;
