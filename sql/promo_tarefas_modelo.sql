@@ -1493,13 +1493,15 @@ drop policy if exists regras_tarefa_ler on public.regras_tarefa;
 create policy regras_tarefa_ler on public.regras_tarefa
   for select to authenticated using (public.tarefas_meu_colaborador_id() is not null);
 
--- Tarefas: o app grava só as colunas de trabalho; origem, chave, regra, conclusão,
--- travas e versão são da regra/gatilho.
+-- Tarefas: o app grava só as colunas de trabalho; origem, regra, conclusão,
+-- travas e versão são da regra/gatilho. A chave idempotente da tela (duplo envio
+-- do "+") entra só no espaço `tela:<criado_por_id>:` (policy abaixo): a chave de
+-- regra é `<regra_id>:<chave de negócio>` e a tela não consegue ocupá-la.
 grant select on public.tarefas to authenticated;
 grant insert (sistema, tipo, titulo, descricao, responsavel_id, time_id, criado_por_id, quadro_id, coluna_id,
               posicao, status, motivo_espera, prioridade, etiquetas, prazo, lembrar_em, inicio_previsto,
               fim_previsto, recurso_id, ref_tipo, ref_id, pedido_id, item_id, os_id, compra_id,
-              estimativa_minutos)
+              estimativa_minutos, chave_idempotencia)
   on public.tarefas to authenticated;
 drop policy if exists tarefas_ler on public.tarefas;
 create policy tarefas_ler on public.tarefas
@@ -1510,7 +1512,9 @@ create policy tarefas_criar on public.tarefas
   for insert to authenticated
   with check (
     criado_por_id = public.tarefas_meu_colaborador_id()
-    and regra_id is null and chave_idempotencia is null and conclusao = 'manual'
+    and regra_id is null and conclusao = 'manual'
+    and (chave_idempotencia is null
+         or starts_with(chave_idempotencia, 'tela:' || criado_por_id::text || ':'))
   );
 drop policy if exists tarefas_editar on public.tarefas;
 create policy tarefas_editar on public.tarefas

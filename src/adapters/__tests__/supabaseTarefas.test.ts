@@ -213,6 +213,21 @@ describe('patchParaBanco / inserir com quadro (A-03)', () => {
     expect(inserts[1]).not.toContain('quadro_id');
   });
 
+  it('a chave do clique vai no espaço da tela (tela:<criado_por_id>:<clique>), que a policy aceita', async () => {
+    const { cliente, chamadas } = clientePorTabela({ tarefas: { data: { id: 'novo' }, error: null } });
+    const fonte = criarFonteTarefas(cliente, { sistema: 'finance' });
+    const base = {
+      title: 'x', description: null, contact_id: null, created_by: 'eu-1', assigned_to: 'eu-1',
+      priority: 'medium', status: 'backlog', position: 0, due_date: null, remind_at: null,
+      waiting_reason: null,
+    };
+    await fonte.inserir({ ...base, client_task_id: 'click-1' });
+    await fonte.inserir({ ...base, client_task_id: null });
+    const inserts = chamadas.filter((c) => c.startsWith('tarefas.insert('));
+    expect(inserts[0]).toContain('"chave_idempotencia":"tela:eu-1:click-1"');
+    expect(inserts[1]).toContain('"chave_idempotencia":null');
+  });
+
   it('linhaDoBanco leva coluna_retida_id (cartão retido pela regra, A-05)', () => {
     expect(linhaDoBanco({ ...linhaBase, coluna_id: null, coluna_retida_id: 'c9' }).coluna_retida_id).toBe('c9');
   });

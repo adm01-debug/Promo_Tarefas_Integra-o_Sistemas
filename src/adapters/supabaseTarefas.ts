@@ -195,7 +195,9 @@ export function criarFonteTarefas(supabase: ClienteSupabase, opcoes: OpcoesFonte
         prazo: tarefa.due_date,
         lembrar_em: tarefa.remind_at,
         motivo_espera: tarefa.waiting_reason,
-        chave_idempotencia: tarefa.client_task_id,
+        // A policy `tarefas_criar` só aceita a chave da tela no espaço
+        // `tela:<criado_por_id>:` (a de regra é `<regra_id>:<chave>`).
+        chave_idempotencia: tarefa.client_task_id ? `tela:${tarefa.created_by}:${tarefa.client_task_id}` : null,
         ...(tarefa.quadro_id ? { quadro_id: tarefa.quadro_id, coluna_id: tarefa.coluna_id ?? null } : {}),
       };
       const { data, error } = await supabase.from(TABELA).insert(row).select('id').single();
