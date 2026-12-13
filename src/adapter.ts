@@ -17,6 +17,7 @@
  */
 import type { ComponentType, ReactNode } from 'react';
 import type { WorkItemContact } from './hooks/tasks/workItem.types';
+import type { ConfigQuadros } from './hooks/tasks/colunasPorTime';
 
 // ---------------------------------------------------------------------------
 // Linhas como o banco devolve e grava
@@ -56,6 +57,8 @@ export interface LinhaTarefa {
   sla_horas_uteis?: number | null;
   /** Campos que só a regra altera (`tarefas.campos_travados`); a UI trava a edição desses campos. */
   campos_travados?: string[];
+  /** A-05: coluna que a regra pediu e estava cheia (`tarefas.coluna_retida_id`). */
+  coluna_retida_id?: string | null;
 }
 
 /** Colunas que o badge do menu lê. */
@@ -76,6 +79,9 @@ export interface NovaTarefa {
   waiting_reason: string | null;
   /** Chave idempotente do clique (índice único com `created_by`). */
   client_task_id: string | null;
+  /** A-03: quadro e coluna de destino (só a fonte da tabela `tarefas` usa). */
+  quadro_id?: string | null;
+  coluna_id?: string | null;
 }
 
 /** Campos que o módulo altera numa tarefa existente. */
@@ -93,6 +99,7 @@ export type PatchTarefa = Partial<
     | 'status'
     | 'completed_at'
     | 'started_at'
+    | 'coluna_id'
   >
 >;
 
@@ -131,6 +138,12 @@ export interface FonteDeTarefas {
   gravarPosicoes(linhas: PosicaoTarefa[]): Promise<void>;
   /** Avisa quando qualquer tarefa do usuário muda. Devolve a função que encerra a escuta. */
   assinarMudancas(usuarioId: string, aoMudar: () => void): () => void;
+  /**
+   * A-03 (opcional): quadros e colunas que a pessoa vê (a RLS já recortou por
+   * time, cargo e departamento). Sem este método o modo Quadro segue com as 5
+   * colunas padrão e o limite pessoal de 3, como no Zapp (`conversation_tasks`).
+   */
+  listarQuadros?(): Promise<ConfigQuadros>;
 }
 
 // ---------------------------------------------------------------------------

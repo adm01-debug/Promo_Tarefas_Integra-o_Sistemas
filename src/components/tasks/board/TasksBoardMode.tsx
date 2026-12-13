@@ -25,6 +25,10 @@ interface Props extends WorkItemCardActions {
   /** A-02: as colunas do quadro do time, na ordem; sem a prop (ou time sem
    *  configuração ainda), as 5 colunas padrão de sempre (`colunasPadraoTrilho`). */
   colunas?: ColunaConfig[];
+  /** A-05: presente = quadro de time — o limite pessoal de 3 sai e vale o
+   *  `limite_por_pessoa` do quadro (nulo = sem teto por pessoa). Ausente =
+   *  quadro pessoal, com o limite de 3 de sempre. */
+  limitePorPessoa?: number | null;
   onMove: (item: WorkItem, to: WorkItemStatus, opts?: MoveOpts) => void;
   /** Etapa 29: o kebab/menu do card passa pelo portão do Aguardando. */
   onMoveTo?: (item: WorkItem, to: WorkItemStatus) => void;
@@ -52,7 +56,7 @@ const idDaAba = (colunaId: string) => `board-tab-${colunaId}`;
 
 
 export function TasksBoardMode({
-  byStatus, isLoading, doingCount, byStatusFull, colunas: colunasProp, onMove, onMoveTo, onRequestWaitingReason, onReorder, onOpen, onDelete, onCreate,
+  byStatus, isLoading, doingCount, byStatusFull, colunas: colunasProp, limitePorPessoa, onMove, onMoveTo, onRequestWaitingReason, onReorder, onOpen, onDelete, onCreate,
   onOpenContact, onComplete, onReopen, onSnooze, onClearReminder, onOpenReminder,
 }: Props) {
   // A-02: sem `colunas` (time ainda sem quadro próprio) usa as 5 padrão — mesmo
@@ -64,10 +68,14 @@ export function TasksBoardMode({
     () => byStatusFull ? (Object.values(byStatusFull).flat() as WorkItemEquipe[]) : undefined,
     [byStatusFull],
   );
-  const porColuna = useMemo(
-    () => agruparPorColuna(todosOsItens, colunasEfetivas).porColuna,
+  const agrupado = useMemo(
+    () => agruparPorColuna(todosOsItens, colunasEfetivas),
     [todosOsItens, colunasEfetivas],
   );
+  const porColuna = agrupado.porColuna;
+  // A-05: cartões que a regra criou com a coluna pedida cheia ficam fora das
+  // colunas (coluna_retida_id); aparecem numa faixa própria, nunca somem.
+  const retidos = useMemo(() => agrupado.semColuna.filter(i => i.coluna_retida_id), [agrupado]);
   const porColunaCompleta = useMemo(
     () => todosOsItensCompletos ? agruparPorColuna(todosOsItensCompletos, colunasEfetivas).porColuna : undefined,
     [todosOsItensCompletos, colunasEfetivas],
@@ -183,6 +191,9 @@ export function TasksBoardMode({
           // teto global de "Fazendo" — mesma UX de tranco + aviso.
           const nome = colunasEfetivas.find(c => c.id === alvoTranco)?.nome ?? 'a coluna';
           toast.error(`${nome} está cheia. Conclua um item antes.`);
+        } else if (decisao.reason === 'limite_por_pessoa') {
+          // A-05: teto por pessoa do QUADRO (não o pessoal de 3).
+          toast.error(`Limite do quadro: ${limitePorPessoa} em andamento por pessoa. Conclua um antes.`);
         } else {
           return;
         }
@@ -194,15 +205,15 @@ export function TasksBoardMode({
         onMove(decisao.item, decisao.to, decisao.opts);
         return;
     }
-  }, [colunasEfetivas, onMove, onRequestWaitingReason, onReorder, tremerColuna]);
+  }, [colunasEfetivas, limitePorPessoa, onMove, onRequestWaitingReason, onReorder, tremerColuna]);
 
   const handleDragEnd = useCallback((result: DropResult) => {
     setDragSourceColunaId(null);
     aplicarDecisao(
-      resolveDragEnd(result, colunasEfetivas, porColuna, doingCount, porColunaCompleta),
+      resolveDragEnd(result, colunasEfetivas, porColuna, doingCount, porColunaCompleta, limitePorPessoa),
       result.destination?.droppableId,
     );
-  }, [aplicarDecisao, colunasEfetivas, porColuna, porColunaCompleta, doingCount]);
+  }, [aplicarDecisao, colunasEfetivas, porColuna, porColunaCompleta, doingCount, limitePorPessoa]);
 
   /**
    * Etapa 097 — teclado do Quadro. Com o foco num cartão: ←/→ andam entre
@@ -233,7 +244,7 @@ export function TasksBoardMode({
       const item = (porColuna[colunaId] ?? []).find(it => it.id === cartao.getAttribute('data-item-id'));
       if (!item) return;
       aplicarDecisao(
-        resolverMoverPorTeclado(item, vizinha, colunasEfetivas, porColuna, doingCount, porColunaCompleta),
+        resolverMoverPorTeclado(item, vizinha, colunasEfetivas, porColuna, doingCount, porColunaCompleta, limitePorPessoa),
         vizinha.id,
       );
       return;
@@ -259,7 +270,7 @@ export function TasksBoardMode({
         c = colunaVizinha(colunasEfetivas, c.id, passo);
       }
     }
-  }, [aplicarDecisao, colunasEfetivas, porColuna, porColunaCompleta, doingCount, dragSourceColunaId]);
+  }, [aplicarDecisao, colunasEfetivas, porColuna, porColunaCompleta, doingCount, limitePorPessoa, dragSourceColunaId]);
 
   const ultimaColuna = colunasVisiveis.length - 1;
   // Etapa 099: com o toggle "Concluídas" desligado a faixa encurta — a coluna à
@@ -297,6 +308,30 @@ export function TasksBoardMode({
             Concluídas
           </button>
         </div>
+
+        {retidos.length > 0 && (
+          <div
+            data-testid="board-retidos"
+            role="region"
+            aria-label="Aguardando vaga na coluna"
+            className="flex w-full min-w-0 flex-wrap items-center gap-2 rounded-lg border border-dashed border-border/70 px-3 py-2 text-xs"
+          >
+            <span className="font-medium text-muted-foreground">
+              Aguardando vaga ({retidos.length.toLocaleString('pt-BR')}):
+            </span>
+            {retidos.map(item => (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => onOpen(item)}
+                title={`Pedido para ${colunasEfetivas.find(c => c.id === item.coluna_retida_id)?.nome ?? 'uma coluna cheia'}`}
+                className="min-h-9 rounded-md border border-border/70 px-2 text-left hover:bg-muted"
+              >
+                {item.title}
+              </button>
+            ))}
+          </div>
+        )}
 
         {/* Etapa 099: abaixo de 768px as cinco colunas viram UMA coluna por vez e
             a troca é por estas abas (D1: Quadro por estado). `flex-wrap` é de

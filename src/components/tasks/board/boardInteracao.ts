@@ -54,6 +54,7 @@ export function resolverMoverPorTeclado(
   porColuna: Record<string, WorkItemEquipe[]>,
   doingCount?: number,
   porColunaCompleta?: Record<string, WorkItemEquipe[]>,
+  limitePorPessoa?: number | null,
 ): DragEndResolution | null {
   const origemId = item.coluna_id ?? colunas.find(c => c.status === item.status)?.id ?? destino.id;
   const sourceIndex = Math.max((porColuna[origemId] ?? []).findIndex(i => i.id === item.id), 0);
@@ -66,7 +67,7 @@ export function resolverMoverPorTeclado(
     mode: 'FLUID',
     combine: null,
   } as unknown as DropResult;
-  return resolveDragEnd(result, colunas, porColuna, doingCount, porColunaCompleta);
+  return resolveDragEnd(result, colunas, porColuna, doingCount, porColunaCompleta, limitePorPessoa);
 }
 
 /** Etapa 098 — sombra das bordas: só onde ainda há conteúdo escondido no trilho. */

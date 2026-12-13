@@ -143,3 +143,76 @@ describe('criarFonteTarefas — atualizar', () => {
     });
   });
 });
+
+// ---------------------------------------------------------------------------
+// A-03 / A-05
+// ---------------------------------------------------------------------------
+/** Fake por tabela: cada `from(tabela)` resolve com o resultado daquela tabela. */
+function clientePorTabela(resultados: Record<string, { data: unknown; error: unknown }>) {
+  const chamadas: string[] = [];
+  const from = vi.fn((tabela: string) => {
+    const builder: Record<string, unknown> = {};
+    for (const nome of ['select', 'eq', 'in', 'order', 'range', 'update', 'insert', 'single']) {
+      builder[nome] = (...args: unknown[]) => {
+        chamadas.push(`${tabela}.${nome}(${args.map((a) => JSON.stringify(a)).join(',')})`);
+        return builder;
+      };
+    }
+    (builder as { then: (fn: (r: unknown) => void) => void }).then = (fn) => fn(resultados[tabela] ?? { data: [], error: null });
+    return builder;
+  });
+  const cliente: ClienteSupabase = { from, channel: vi.fn(), removeChannel: vi.fn() };
+  return { cliente, chamadas };
+}
+
+describe('criarFonteTarefas — listarQuadros (A-03)', () => {
+  it('lê os quadros ativos do sistema e as colunas deles; quem vê o quê é a RLS', async () => {
+    const quadros = [{ id: 'q1', sistema: 'finance', time_id: 'financeiro', nome: 'Contas a Pagar', ativo: true, tipo: 'time', slug: 'contas-a-pagar', posicao: 0, limite_por_pessoa: null }];
+    const colunas = [{ id: 'c1', quadro_id: 'q1', nome: 'A pagar', status: 'todo', posicao: 0, limite_cartoes: 5, ativo: true }];
+    const { cliente, chamadas } = clientePorTabela({
+      tarefa_quadros: { data: quadros, error: null },
+      tarefa_colunas: { data: colunas, error: null },
+    });
+    const r = await criarFonteTarefas(cliente, { sistema: 'finance' }).listarQuadros!();
+    expect(r).toEqual({ quadros, colunas });
+    expect(chamadas).toContain('tarefa_quadros.eq("sistema","finance")');
+    expect(chamadas).toContain('tarefa_colunas.in("quadro_id",["q1"])');
+  });
+
+  it('sem quadro visível não lê colunas', async () => {
+    const { cliente, chamadas } = clientePorTabela({ tarefa_quadros: { data: [], error: null } });
+    expect(await criarFonteTarefas(cliente, { sistema: 'finance' }).listarQuadros!()).toEqual({ quadros: [], colunas: [] });
+    expect(chamadas.some((c) => c.startsWith('tarefa_colunas'))).toBe(false);
+  });
+
+  it('erro de leitura lança (o hook mostra o aviso), nunca devolve lista parcial', async () => {
+    const { cliente } = clientePorTabela({ tarefa_quadros: { data: null, error: { message: 'rls' } } });
+    await expect(criarFonteTarefas(cliente, { sistema: 'finance' }).listarQuadros!()).rejects.toThrow('rls');
+  });
+});
+
+describe('patchParaBanco / inserir com quadro (A-03)', () => {
+  it('coluna_id vai para o banco (mover entre colunas do quadro)', () => {
+    expect(patchParaBanco({ status: 'doing', coluna_id: 'c2' })).toEqual({ status: 'doing', coluna_id: 'c2' });
+  });
+
+  it('inserir com quadro grava quadro_id e coluna_id; sem quadro, não manda as colunas', async () => {
+    const { cliente, chamadas } = clientePorTabela({ tarefas: { data: { id: 'novo' }, error: null } });
+    const fonte = criarFonteTarefas(cliente, { sistema: 'finance' });
+    const base = {
+      title: 'x', description: null, contact_id: null, created_by: 'eu', assigned_to: 'eu',
+      priority: 'medium', status: 'backlog', position: 0, due_date: null, remind_at: null,
+      waiting_reason: null, client_task_id: null,
+    };
+    await fonte.inserir({ ...base, quadro_id: 'q1', coluna_id: 'c1' });
+    await fonte.inserir(base);
+    const inserts = chamadas.filter((c) => c.startsWith('tarefas.insert('));
+    expect(inserts[0]).toContain('"quadro_id":"q1"');
+    expect(inserts[0]).toContain('"coluna_id":"c1"');
+    expect(inserts[1]).not.toContain('quadro_id');
+  });
+
+  it('linhaDoBanco leva coluna_retida_id (cartão retido pela regra, A-05)', () => {
+    expect(linhaDoBanco({ ...linhaBase, coluna_id: null, coluna_retida_id: 'c9' }).coluna_retida_id).toBe('c9');
+  });
+});
