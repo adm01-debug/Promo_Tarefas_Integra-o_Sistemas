@@ -22,6 +22,8 @@ export interface ResultadoDoEvento {
   papeis_vagos?: Array<{ tarefa_id: string; papel: string; vaga_tarefa_id: string }>;
   /** A-08: tarefas de papel vago que fecharam porque o papel ganhou ocupante. */
   vagas_fechadas?: string[];
+  /** A-22: robôs de "mover por evento" que o evento acionou (ou nada_a_mover, sem tarefa aberta). */
+  robos?: Array<{ robo_id: string; tarefa_id?: string; execucao_id?: string; status?: string | null; repetido?: boolean; nada_a_mover?: boolean; motivo?: string }>;
 }
 
 export interface ResultadoAtualizacao {

@@ -361,6 +361,28 @@
       "schema": "contratos/eventos/singu.carteira.transferida/v1.json"
     },
     {
+      "tipo": "tarefa.aviso",
+      "versao": 1,
+      "evento_matriz": 0,
+      "dono": "promo-tarefas (sistema dono da tarefa)",
+      "destinos": [
+        "Zapp_Web_V2"
+      ],
+      "chave_negocio": "robo:{execucao_id}:{ordem}",
+      "schema": "contratos/eventos/tarefa.aviso/v1.json"
+    },
+    {
+      "tipo": "tarefa.solicitada",
+      "versao": 1,
+      "evento_matriz": 0,
+      "dono": "promo-tarefas (sistema que pede)",
+      "destinos": [
+        "tarefas-inbox do sistema_destino (componente promo-tarefas)"
+      ],
+      "chave_negocio": "robo:{execucao_id}:{ordem}",
+      "schema": "contratos/eventos/tarefa.solicitada/v1.json"
+    },
+    {
       "tipo": "tarefa.atrasada",
       "versao": 1,
       "evento_matriz": 46,
