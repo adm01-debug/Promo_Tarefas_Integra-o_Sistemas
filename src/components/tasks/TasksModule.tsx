@@ -26,6 +26,10 @@ import { TasksListMode }    from './list/TasksListMode';
 import { TasksBoardMode }   from './board/TasksBoardMode';
 import { TasksAgendaMode }  from './agenda/TasksAgendaMode';
 import { WorkItemSheet }    from './shared/WorkItemSheet';
+import { CancelarTarefaDialog } from './shared/CancelarTarefaDialog';
+import { usePedeMotivo, usePerdidos, perdidosKey } from '../../hooks/tasks/usePerda';
+import { useQueryClient } from '@tanstack/react-query';
+import { obterAdaptadorTarefas } from '../../adapter';
 import { TasksHeaderMenu }  from './shared/TasksHeaderMenu';
 import { useTasksUi }       from './shared/tasksUi';
 
@@ -263,6 +267,29 @@ export function TasksModule() {
     void move(item, to, opts);
   }, [move, anunciarMovimento]);
 
+  // A-04: perda com motivo. A fonte com lista de motivos (tabela `tarefas`) faz o
+  // "Cancelar" abrir a escolha do motivo e mostra a coluna "Perdido / Cancelado";
+  // a do Zapp cancela direto, como sempre.
+  const pedeMotivo = usePedeMotivo();
+  const queryClient = useQueryClient();
+  const usuarioIdPerda = obterAdaptadorTarefas().useUsuarioId();
+  const [cancelando, setCancelando] = useState<WorkItem | null>(null);
+  const perdidosTodos = usePerdidos();
+  const perdidos = useMemo(
+    () => (perdidosTodos ? perdidosTodos.filter(noQuadroAtual) : undefined),
+    [perdidosTodos, noQuadroAtual],
+  );
+  const pedirCancelar = useCallback((item: WorkItem) => {
+    if (pedeMotivo) setCancelando(item);
+    else void deleteItem(item);
+  }, [pedeMotivo, deleteItem]);
+  const confirmarCancelar = useCallback((item: WorkItem, motivo: string) => {
+    setCancelando(null);
+    hook.cancel(item, motivo)
+      .then(() => queryClient.invalidateQueries({ queryKey: perdidosKey(usuarioIdPerda) }))
+      .catch(() => { /* o hook já avisou e desfez o otimista */ });
+  }, [hook, queryClient, usuarioIdPerda]);
+
   // A-03/A-05: no quadro de time o arrasto grava a coluna nova e troca o limite
   // pessoal de 3 pelo do quadro; sem colunas próprias (padrão) não há coluna_id
   // para gravar — o id da coluna padrão é o próprio status.
@@ -359,8 +386,8 @@ export function TasksModule() {
     if (!item) return;
     if (id === 'tasks-open-sheet') abrirSheet(item);
     if (id === 'tasks-complete') void handleToggleDone(item);
-    if (id === 'tasks-cancel') void deleteItem(item);
-  }, [hook.items, abrirSheet, handleToggleDone, deleteItem]);
+    if (id === 'tasks-cancel') pedirCancelar(item);
+  }, [hook.items, abrirSheet, handleToggleDone, pedirCancelar]);
 
   // O handler fica numa ref para o listener não se remontar a cada render e sair
   // das deps do efeito (mesmo padrão do registry), sem `useEffect` + `setState`.
@@ -491,7 +518,7 @@ export function TasksModule() {
               onOpen={abrirSheet}
               onToggleDone={handleToggleDone}
               onMoveTo={handleMoveTo}
-              onDelete={deleteItem}
+              onDelete={pedirCancelar}
               onClearFilter={filtros.clear}
               hasMounted={hasMounted}
               doingCount={doingReal}
@@ -528,8 +555,9 @@ export function TasksModule() {
               onRequestWaitingReason={handleRequestWaitingReason}
               onReorder={reorder}
               onOpen={abrirSheet}
-              onDelete={deleteItem}
+              onDelete={pedirCancelar}
               onCreate={criarNoQuadro}
+              perdidos={perdidos}
               onOpenContact={handleOpenContact}
               onComplete={handleComplete}
               onReopen={handleReopen}
@@ -548,7 +576,7 @@ export function TasksModule() {
               onOpen={abrirSheet}
               onToggleDone={handleToggleDone}
               onMoveTo={handleMoveTo}
-              onDelete={deleteItem}
+              onDelete={pedirCancelar}
               doingCount={doingReal}
               onOpenContact={handleOpenContact}
               onRequestWaitingReason={handleRequestWaitingReason}
@@ -562,6 +590,8 @@ export function TasksModule() {
         </motion.div>
       </AnimatePresence>
 
+      <CancelarTarefaDialog item={cancelando} onConfirmar={confirmarCancelar} onFechar={() => setCancelando(null)} />
+
       {/* Etapa 26 (B3): clicar no card abre o Sheet de edição */}
       <WorkItemSheet
         item={itemAberto}
@@ -571,7 +601,7 @@ export function TasksModule() {
         onMove={(it, to, waitingReason) => move(it, to, waitingReason ? { waitingReason } : undefined)}
         onSnooze={(it, minutes) => { void hook.snooze(it, minutes); }}
         onSetReminder={(it, iso) => { void hook.setReminder(it, iso); }}
-        onCancel={(it) => { void hook.cancel(it); }}
+        onCancel={pedirCancelar}
         contactOptions={contactOptions}
         doingCount={doingReal}
         focusField={focusField}

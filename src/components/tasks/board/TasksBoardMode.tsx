@@ -38,6 +38,8 @@ interface Props extends WorkItemCardActions {
   onOpen: (item: WorkItem) => void;
   onDelete: (item: WorkItem) => void;
   onCreate: (input: WorkItemInput) => Promise<void>;
+  /** A-04: canceladas dos últimos 30 dias, com o motivo. Ausente = sem a faixa (Zapp). */
+  perdidos?: WorkItem[];
 }
 
 /** Etapa 099/A-02: rótulo CURTO da aba — o abreviado de sempre nas 5 colunas
@@ -57,8 +59,9 @@ const idDaAba = (colunaId: string) => `board-tab-${colunaId}`;
 
 export function TasksBoardMode({
   byStatus, isLoading, doingCount, byStatusFull, colunas: colunasProp, limitePorPessoa, onMove, onMoveTo, onRequestWaitingReason, onReorder, onOpen, onDelete, onCreate,
-  onOpenContact, onComplete, onReopen, onSnooze, onClearReminder, onOpenReminder,
+  onOpenContact, onComplete, onReopen, onSnooze, onClearReminder, onOpenReminder, perdidos,
 }: Props) {
+  const [verPerdidos, setVerPerdidos] = useState(false);
   // A-02: sem `colunas` (time ainda sem quadro próprio) usa as 5 padrão — mesmo
   // id do status de sempre, então todo o resto do componente (abas, atalhos de
   // teclado, droppableId) continua se comportando EXATAMENTE como antes da etapa.
@@ -428,6 +431,42 @@ export function TasksBoardMode({
           ))}
           </div>
         </div>
+
+        {/* A-04: "Perdido / Cancelado" recolhida, fora do arrasto (cancelar é pelo
+            botão, com motivo). Últimos 30 dias, com o motivo no cartão. */}
+        {perdidos && (
+          <section data-testid="board-perdidos" aria-label="Perdido / Cancelado" className="w-full min-w-0 rounded-lg border border-border/70">
+            <button
+              type="button"
+              data-testid="board-perdidos-toggle"
+              aria-expanded={verPerdidos}
+              onClick={() => setVerPerdidos(v => !v)}
+              className="flex min-h-9 w-full items-center justify-between px-3 text-xs font-medium text-muted-foreground hover:bg-muted"
+            >
+              <span>Perdido / Cancelado — últimos 30 dias ({perdidos.length.toLocaleString('pt-BR')})</span>
+              <span aria-hidden>{verPerdidos ? '▾' : '▸'}</span>
+            </button>
+            {verPerdidos && (
+              <ul className="flex flex-col gap-1 px-3 pb-2">
+                {perdidos.length === 0 && <li className="text-xs text-muted-foreground">Nada perdido nos últimos 30 dias.</li>}
+                {perdidos.map(item => (
+                  <li key={item.id}>
+                    <button
+                      type="button"
+                      onClick={() => onOpen(item)}
+                      className="flex min-h-9 w-full items-center justify-between gap-2 rounded-md px-2 text-left text-xs hover:bg-muted"
+                    >
+                      <span className="min-w-0 truncate line-through">{item.title}</span>
+                      <span data-testid="board-perdido-motivo" className="shrink-0 rounded border border-border/70 px-1.5 text-2xs text-muted-foreground">
+                        {(item as WorkItemEquipe).motivo_cancelamento ?? 'sem motivo'}
+                      </span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
+        )}
       </div>
     </DragDropContext>
   );

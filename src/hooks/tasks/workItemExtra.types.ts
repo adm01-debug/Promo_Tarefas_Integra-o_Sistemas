@@ -30,4 +30,8 @@ export interface WorkItemEquipe extends WorkItem {
   parent_recurrence_id?: string | null;
   /** Campos que só a regra altera (`tarefas.campos_travados`). */
   campos_travados?: string[];
+  /** A-04: motivo da perda (lista fechada do quadro). */
+  motivo_cancelamento?: string | null;
+  /** A-06: resultado escrito ao concluir. */
+  resultado?: string | null;
 }

@@ -28,12 +28,14 @@ import type {
 } from '../adapter';
 import type { ClienteSupabase } from './supabaseConversationTasks';
 import type { ColunaConfig, ConfigQuadros, QuadroConfig } from '../hooks/tasks/colunasPorTime';
+import { criarPainelTarefas } from './supabaseTarefasPainel';
 
 const TABELA = 'tarefas';
 const COLUNAS =
   'id,titulo,descricao,status,prioridade,prazo,lembrar_em,avisado_em,motivo_espera,' +
   'posicao,iniciada_em,status_mudou_em,concluida_em,criado_por_id,responsavel_id,' +
-  'created_at,updated_at,quadro_id,coluna_id,time_id,sla_horas_uteis,campos_travados,coluna_retida_id';
+  'created_at,updated_at,quadro_id,coluna_id,time_id,sla_horas_uteis,campos_travados,coluna_retida_id,' +
+  'motivo_cancelamento,resultado';
 const COLUNAS_QUADRO = 'id,sistema,time_id,nome,ativo,tipo,cargo_id,departamento_id,slug,posicao,limite_por_pessoa';
 const COLUNAS_COLUNA = 'id,quadro_id,nome,status,posicao,limite_cartoes,ativo';
 
@@ -62,6 +64,8 @@ interface LinhaBanco {
   sla_horas_uteis: number | null;
   campos_travados: string[] | null;
   coluna_retida_id?: string | null;
+  motivo_cancelamento?: string | null;
+  resultado?: string | null;
 }
 
 /** `tarefas` (banco) → `LinhaTarefa` (vocabulário do módulo). */
@@ -95,6 +99,8 @@ export function linhaDoBanco(linha: LinhaBanco): LinhaTarefa {
     sla_horas_uteis: linha.sla_horas_uteis,
     campos_travados: linha.campos_travados ?? [],
     coluna_retida_id: linha.coluna_retida_id ?? null,
+    motivo_cancelamento: linha.motivo_cancelamento ?? null,
+    resultado: linha.resultado ?? null,
   };
 }
 
@@ -112,6 +118,8 @@ export function patchParaBanco(patch: PatchTarefa): Record<string, unknown> {
   if (patch.completed_at !== undefined) out.concluida_em = patch.completed_at;
   if (patch.started_at !== undefined) out.iniciada_em = patch.started_at;
   if (patch.coluna_id !== undefined) out.coluna_id = patch.coluna_id;
+  if (patch.motivo_cancelamento !== undefined) out.motivo_cancelamento = patch.motivo_cancelamento;
+  if (patch.resultado !== undefined) out.resultado = patch.resultado;
   // `contact_id` não existe em `tarefas`: nenhum sistema fora do Zapp manda
   // esse campo (só `NewTaskDialog`/`WorkItemSheet`, que o Zapp usa com a fonte
   // de `conversation_tasks`) — ignorado de propósito, sem lançar.
@@ -121,6 +129,8 @@ export function patchParaBanco(patch: PatchTarefa): Record<string, unknown> {
 export interface OpcoesFonteTarefas {
   /** Nome do sistema dono (`tarefas.sistema`), ex.: `'promo-supply-v2'`. */
   sistema: string;
+  /** A-06: colegas citáveis com `@nome` no comentário (os nomes vêm do DP, pelo hospedeiro). */
+  colegas?: () => Promise<Array<{ id: string; nome: string }>>;
 }
 
 export function criarFonteTarefas(supabase: ClienteSupabase, opcoes: OpcoesFonteTarefas): FonteDeTarefas {
@@ -232,6 +242,40 @@ export function criarFonteTarefas(supabase: ClienteSupabase, opcoes: OpcoesFonte
         );
       if (error) throw error;
     },
+
+    async motivosCancelamento(quadroId) {
+      // A-04: a RLS mostra a lista padrão a todo colaborador ativo e a do quadro a
+      // quem vê o quadro. O quadro com lista própria usa só ela (o banco confere igual).
+      let q = supabase
+        .from('tarefa_motivos_cancelamento')
+        .select('motivo,quadro_id,posicao')
+        .eq('ativo', true);
+      q = quadroId ? q.or(`quadro_id.is.null,quadro_id.eq.${quadroId}`) : q.is('quadro_id', null);
+      const { data, error } = await q.order('posicao', { ascending: true }).order('motivo', { ascending: true });
+      if (error) throw new Error(error.message);
+      const linhas = (data ?? []) as Array<{ motivo: string; quadro_id: string | null }>;
+      const doQuadro = linhas.filter((l) => quadroId && l.quadro_id === quadroId);
+      return (doQuadro.length > 0 ? doQuadro : linhas.filter((l) => l.quadro_id === null)).map((l) => l.motivo);
+    },
+
+    async listarCanceladas(desde) {
+      const { rows, incomplete, error } = await fetchAllRows<LinhaBanco>(
+        (from, to) => supabase
+          .from(TABELA)
+          .select(COLUNAS)
+          .eq('sistema', sistema)
+          .eq('status', 'cancelled')
+          .gte('concluida_em', desde)
+          .order('concluida_em', { ascending: false })
+          .order('id', { ascending: true })
+          .range(from, to) as unknown as PromiseLike<PageResult<LinhaBanco>>,
+      );
+      if (error) throw new Error(error.message);
+      if (incomplete) throw new Error('Leitura de canceladas incompleta');
+      return rows.map(linhaDoBanco);
+    },
+
+    painel: criarPainelTarefas(supabase, opcoes.colegas),
 
     async listarQuadros(): Promise<ConfigQuadros> {
       // A-03: a RLS (`tarefas_pode_ver_quadro`) já devolve só os quadros que a

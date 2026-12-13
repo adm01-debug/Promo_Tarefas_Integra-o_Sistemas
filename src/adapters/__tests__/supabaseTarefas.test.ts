@@ -1,6 +1,7 @@
 import { describe, it, expect, vi } from 'vitest';
 import { criarFonteTarefas, linhaDoBanco, patchParaBanco } from '../supabaseTarefas';
 import type { ClienteSupabase } from '../supabaseConversationTasks';
+import { criarPainelTarefas, nomeNoStorage, sha256Hex } from '../supabaseTarefasPainel';
 
 const linhaBase = {
   id: 't1',
@@ -214,5 +215,105 @@ describe('patchParaBanco / inserir com quadro (A-03)', () => {
 
   it('linhaDoBanco leva coluna_retida_id (cartão retido pela regra, A-05)', () => {
     expect(linhaDoBanco({ ...linhaBase, coluna_id: null, coluna_retida_id: 'c9' }).coluna_retida_id).toBe('c9');
+  });
+});
+
+// ---------------------------------------------------------------------------
+// A-04 / A-06
+// ---------------------------------------------------------------------------
+function clienteCompleto(resultados: Record<string, { data: unknown; error: unknown }>) {
+  const base = clientePorTabela(resultados);
+  // O fake por tabela não tem `is`, `or`, `gte`, `limit`: acrescenta sem mudar o resto.
+  const fromOriginal = base.cliente.from;
+  base.cliente.from = vi.fn((tabela: string) => {
+    const b = (fromOriginal as (t: string) => Record<string, unknown>)(tabela);
+    for (const nome of ['is', 'or', 'gte', 'limit']) {
+      b[nome] = (...args: unknown[]) => {
+        base.chamadas.push(`${tabela}.${nome}(${args.map((a) => JSON.stringify(a)).join(',')})`);
+        return b;
+      };
+    }
+    return b;
+  });
+  const upload = vi.fn(async () => ({ data: { path: 'p' }, error: null }));
+  const rpc = vi.fn(async (): Promise<{ data: unknown; error: unknown }> => ({ data: {}, error: null }));
+  base.cliente.storage = { from: vi.fn(() => ({ upload })) };
+  base.cliente.rpc = rpc;
+  return { ...base, upload, rpc };
+}
+
+describe('A-04 — motivos e canceladas na fonte `tarefas`', () => {
+  it('quadro com lista própria devolve só ela; sem lista própria, a padrão', async () => {
+    const linhas = [
+      { motivo: 'Valor', quadro_id: null }, { motivo: 'Prazo', quadro_id: null },
+      { motivo: 'Fornecedor sem estoque', quadro_id: 'q1' },
+    ];
+    const { cliente, chamadas } = clienteCompleto({ tarefa_motivos_cancelamento: { data: linhas, error: null } });
+    const fonte = criarFonteTarefas(cliente, { sistema: 'finance' });
+    expect(await fonte.motivosCancelamento!('q1')).toEqual(['Fornecedor sem estoque']);
+    expect(await fonte.motivosCancelamento!('q-sem-lista')).toEqual(['Valor', 'Prazo']);
+    expect(chamadas).toContain('tarefa_motivos_cancelamento.or("quadro_id.is.null,quadro_id.eq.q1")');
+    await fonte.motivosCancelamento!(null);
+    expect(chamadas).toContain('tarefa_motivos_cancelamento.is("quadro_id",null)');
+  });
+
+  it('canceladas: só cancelled do sistema desde a data, com o motivo mapeado', async () => {
+    const { cliente, chamadas } = clienteCompleto({
+      tarefas: { data: [{ ...linhaBase, status: 'cancelled', motivo_cancelamento: 'Valor' }], error: null },
+    });
+    const r = await criarFonteTarefas(cliente, { sistema: 'finance' }).listarCanceladas!('2026-11-13T00:00:00Z');
+    expect(r[0]).toMatchObject({ status: 'cancelled', motivo_cancelamento: 'Valor' });
+    expect(chamadas).toContain('tarefas.eq("status","cancelled")');
+    expect(chamadas).toContain('tarefas.gte("concluida_em","2026-11-13T00:00:00Z")');
+  });
+
+  it('patch leva motivo_cancelamento e resultado com o nome do banco', () => {
+    expect(patchParaBanco({ status: 'cancelled', motivo_cancelamento: 'Prazo' })).toEqual({ status: 'cancelled', motivo_cancelamento: 'Prazo' });
+    expect(patchParaBanco({ resultado: 'Pago' })).toEqual({ resultado: 'Pago' });
+  });
+});
+
+describe('A-06 — painel na fonte `tarefas`', () => {
+  it('anexar: SHA-256 do conteúdo, caminho <tarefa>/<hash>-<nome>, Storage e depois o registro', async () => {
+    const { cliente, chamadas, upload } = clienteCompleto({ tarefa_anexos: { data: null, error: null } });
+    const painel = criarPainelTarefas(cliente);
+    const arquivo = new File(['abc'], 'nota fiscal/marco.pdf', { type: 'application/pdf' });
+    await painel.anexar('t1', 'ana', arquivo);
+    const hash = await sha256Hex(new TextEncoder().encode('abc').buffer as ArrayBuffer);
+    expect(hash).toBe('ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad');
+    expect(upload).toHaveBeenCalledWith(`t1/${hash}-nota fiscal-marco.pdf`, arquivo, { upsert: false, contentType: 'application/pdf' });
+    const insert = chamadas.find((c) => c.startsWith('tarefa_anexos.insert('))!;
+    expect(insert).toContain(`"hash_sha256":"${hash}"`);
+    expect(insert).toContain('"tamanho_bytes":3');
+    expect(insert).toContain('"enviado_por_id":"ana"');
+  });
+
+  it('anexar acima de 25 MB nem chega ao Storage', async () => {
+    const { cliente, upload } = clienteCompleto({});
+    const grande = new File(['x'], 'g.zip');
+    Object.defineProperty(grande, 'size', { value: 25 * 1024 * 1024 + 1 });
+    await expect(criarPainelTarefas(cliente).anexar('t1', 'ana', grande)).rejects.toMatchObject({ hint: 'grande_demais' });
+    expect(upload).not.toHaveBeenCalled();
+  });
+
+  it('cronômetro vai pelo RPC tarefas_cronometro; o erro do banco sobe com o hint', async () => {
+    const { cliente, rpc } = clienteCompleto({});
+    await criarPainelTarefas(cliente).cronometro('t1', 'lancar', 15);
+    expect(rpc).toHaveBeenCalledWith('tarefas_cronometro', { p_tarefa_id: 't1', p_acao: 'lancar', p_minutos: 15 });
+    rpc.mockResolvedValueOnce({ data: null, error: { message: 'x', hint: 'tarefa_fechada' } });
+    await expect(criarPainelTarefas(cliente).cronometro('t1', 'iniciar')).rejects.toMatchObject({ hint: 'tarefa_fechada' });
+  });
+
+  it('nome no Storage sem barra e com teto de tamanho', () => {
+    expect(nomeNoStorage('a/b\\c  d.pdf')).toBe('a-b-c d.pdf');
+    expect(nomeNoStorage('   ')).toBe('arquivo');
+    expect(nomeNoStorage('x'.repeat(300))).toHaveLength(120);
+  });
+
+  it('colegas do hospedeiro viram listarColegas (para a @menção)', async () => {
+    const { cliente } = clienteCompleto({});
+    const colegas = vi.fn(async () => [{ id: 'c', nome: 'Carla' }]);
+    expect(criarPainelTarefas(cliente).listarColegas).toBeUndefined();
+    expect(await criarFonteTarefas(cliente, { sistema: 'finance', colegas }).painel!.listarColegas!()).toEqual([{ id: 'c', nome: 'Carla' }]);
   });
 });
