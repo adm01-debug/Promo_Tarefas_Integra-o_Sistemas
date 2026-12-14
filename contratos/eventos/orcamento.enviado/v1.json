@@ -1,8 +1,8 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "promo-tarefas/contratos/eventos/orcamento.enviado/v1",
-  "title": "Orcamento enviado ao cliente por WhatsApp, e-mail ou os dois",
-  "description": "Dono: Promo_Champions_V2.1. Decisao do dono em 14/12/2026 (canal do orcamento e da venda fechada).",
+  "title": "Orcamento enviado ao cliente pelo Gifts (WhatsApp, e-mail ou os dois) e espelhado no Champions",
+  "description": "Evento 7 da matriz. Dono: Promo_Gifts_V4 (decisao do dono em 14/12/2026: o envio e feito no Gifts; o Champions espelha para follow-up, cadencia e conversao em venda; o Singu registra no historico).",
   "type": "object",
   "required": [
     "ids",
@@ -13,11 +13,11 @@
     "ids": {
       "type": "object",
       "required": [
-        "champions_orcamento_id",
+        "gifts_orcamento_id",
         "singu_empresa_id"
       ],
       "properties": {
-        "champions_orcamento_id": {
+        "gifts_orcamento_id": {
           "type": "string",
           "minLength": 1
         },

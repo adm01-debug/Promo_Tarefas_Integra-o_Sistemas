@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "promo-tarefas/contratos/eventos/pedido.formalizado/v1",
   "title": "Venda fechada: o cliente deu o de acordo por e-mail",
-  "description": "Dono: Promo_Champions_V2.1. Decisao do dono em 14/12/2026 (canal do orcamento e da venda fechada).",
+  "description": "Evento 9 da matriz. Dono: Promo_Champions_V2.1. Regra do dono (14/12/2026) e DD-20: venda fechada e sempre por e-mail.",
   "type": "object",
   "required": [
     "ids",

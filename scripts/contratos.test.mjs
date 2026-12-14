@@ -27,10 +27,10 @@ function caminhoSchema(dir, tipo) {
   return path.join(dir, `contratos/eventos/${tipo}/v1.json`);
 }
 
-test('o repo está coerente: nenhum problema e 43 contratos (35 v1 de antes + 4 da ponte de tarefas + compra.emitida v2 + singu.carteira.transferida + tarefa.aviso e tarefa.solicitada dos robôs)', () => {
+test('o repo está coerente: nenhum problema e 45 contratos (35 v1 de antes + 4 da ponte de tarefas + compra.emitida v2 + singu.carteira.transferida + tarefa.aviso e tarefa.solicitada dos robôs + orcamento.enviado e pedido.formalizado)', () => {
   const r = verificar(RAIZ);
   assert.deepEqual(r.problemas, []);
-  assert.equal(r.tipos, 43);
+  assert.equal(r.tipos, 45);
 });
 
 test('ponte de tarefas: 4 contratos novos para o Task Gifts e o Zapp, com chave; v1 intocada', () => {
