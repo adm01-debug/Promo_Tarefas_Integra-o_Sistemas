@@ -30,6 +30,8 @@ import { aceitaLembrete, MOTIVO_SEM_LEMBRETE } from './cardActions';
 import { PlanejamentoSection } from './sheet/PlanejamentoSection';
 import { formatCriadaEm } from './sheet/planejamento';
 import { PainelRodape } from './sheet/PainelRodape';
+import { PainelColaboracao } from './sheet/PainelColaboracao';
+import { painelDaFonte } from '../../../adapter';
 import {
   classeDeLargura,
   gravarExpandidoArmazenado,
@@ -321,6 +323,7 @@ function Formulario({
   onMudouChange,
   onPedirConfirmacao,
 }: FormProps) {
+  const temPainel = !!painelDaFonte();
   const [title, setTitle] = useState(item.title);
   const [description, setDescription] = useState(item.description ?? '');
   const [prioridade, setPrioridade] = useState<Priority>(item.priority);
@@ -692,6 +695,10 @@ function Formulario({
             </p>
           )}
         </div>
+
+        {/* A-06: checklist, comentários, anexos, histórico, resultado e tempo — só
+            com a fonte que tem painel (tabela `tarefas`); no Zapp nada muda. */}
+        {temPainel && <PainelColaboracao tarefaId={item.id} fechada={item.status === 'done' || item.status === 'cancelled'} />}
       </div>
 
       {erroSalvar && (

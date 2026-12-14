@@ -39,6 +39,10 @@ async function zerar() {
   await q(`truncate public.tarefa_eventos, public.tarefa_checklist, public.tarefa_comentarios, public.tarefa_anexos,
                     public.tarefas, public.regras_tarefa, public.tarefa_colunas, public.tarefa_quadros,
                     public.tarefa_inbox, public.acesso_usuario restart identity cascade`);
+  // A-04: o TRUNCATE ... cascade de tarefa_quadros leva junto a lista padrão de motivos.
+  await q(`insert into public.tarefa_motivos_cancelamento (quadro_id, motivo, posicao)
+           values (null, 'Valor', 0), (null, 'Prazo', 1), (null, 'Atendimento', 2), (null, 'Desistiu', 3)
+           on conflict do nothing`);
   await q(`insert into public.acesso_usuario (colaborador_id, auth_user_id, email, ativo, valido_ate, departamento_id, chefe_id) values
     ($1, $2, 'ana@promo',   true,  null, 'financeiro', $9),
     ($3, $4, 'bruno@promo', true,  null, 'compras',    null),

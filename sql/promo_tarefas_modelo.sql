@@ -5,9 +5,9 @@
 -- na PR de adoção (a versão segue a regra de cada repositório). Não é aplicado
 -- daqui: este repositório não tem banco.
 --
--- Tabelas (10 do módulo + acesso_usuario): tarefas, tarefa_quadros, tarefa_colunas,
+-- Tabelas (11 do módulo + acesso_usuario): tarefas, tarefa_quadros, tarefa_colunas,
 -- tarefa_checklist, tarefa_comentarios, tarefa_anexos, tarefa_eventos,
--- regras_tarefa, tarefa_inbox, tarefa_feriados. GRANT + RLS + policy na mesma migration.
+-- regras_tarefa, tarefa_inbox, tarefa_feriados, tarefa_motivos_cancelamento. GRANT + RLS + policy na mesma migration.
 --
 -- Quem é "eu": o colaborador do DP V3 ligado ao login (`acesso_usuario`,
 -- desenho de acessos §4.5/§4.9). Conta inativa ou vencida = ninguém (corrige K5).
@@ -357,6 +357,37 @@ end $$;
 create unique index if not exists tarefa_quadros_slug_uidx on public.tarefa_quadros (sistema, slug) where slug is not null;
 create index if not exists tarefa_quadros_sistema_idx on public.tarefa_quadros (sistema, posicao) where ativo;
 
+-- Resultado ao concluir (A-06): 'regra' (padrão) exige para tarefa criada por regra
+-- e deixa opcional para a própria; 'sempre' exige de todas; 'nunca' não exige.
+alter table public.tarefa_quadros add column if not exists exigir_resultado text not null default 'regra';
+do $$ begin
+  if not exists (select 1 from pg_constraint
+                  where conrelid = 'public.tarefa_quadros'::regclass and conname = 'tarefa_quadros_exigir_resultado_check') then
+    alter table public.tarefa_quadros add constraint tarefa_quadros_exigir_resultado_check
+      check (exigir_resultado in ('nunca', 'regra', 'sempre'));
+  end if;
+end $$;
+
+-- Motivos de perda/cancelamento (A-04): lista FECHADA por quadro. quadro_id nulo =
+-- lista padrão, usada pelo quadro que não tem lista própria e pela tarefa sem quadro.
+-- Nada é apagado: motivo que sai de uso vira ativo = false.
+create table if not exists public.tarefa_motivos_cancelamento (
+  id         uuid primary key default gen_random_uuid(),
+  quadro_id  uuid references public.tarefa_quadros(id),
+  motivo     text not null check (length(btrim(motivo)) between 1 and 80),
+  posicao    int not null default 0,
+  ativo      boolean not null default true,
+  criado_em  timestamptz not null default now()
+);
+create unique index if not exists tarefa_motivos_cancelamento_uidx
+  on public.tarefa_motivos_cancelamento
+  (coalesce(quadro_id, '00000000-0000-0000-0000-000000000000'::uuid), lower(btrim(motivo)));
+insert into public.tarefa_motivos_cancelamento (quadro_id, motivo, posicao)
+select null, m.motivo, m.posicao
+  from (values ('Valor', 0), ('Prazo', 1), ('Atendimento', 2), ('Desistiu', 3)) as m(motivo, posicao)
+ where not exists (select 1 from public.tarefa_motivos_cancelamento x
+                    where x.quadro_id is null and lower(x.motivo) = lower(m.motivo));
+
 -- -----------------------------------------------------------------------------
 -- 2. Regras gatilho → tarefa (§2.3). Dono: o sistema de destino.
 -- -----------------------------------------------------------------------------
@@ -468,6 +499,20 @@ end $$;
 -- assim (o fato não se perde e o remetente não reenvia para sempre), mas fora
 -- da coluna: coluna_id fica nulo e coluna_retida_id guarda a coluna pedida.
 alter table public.tarefas add column if not exists coluna_retida_id uuid references public.tarefa_colunas(id);
+-- A-06: resultado ao concluir (o quadro diz se é obrigatório), estimativa e tempo
+-- gasto (cronômetro iniciar/pausar, gravado no histórico; não mexe em pontos).
+alter table public.tarefas add column if not exists resultado text;
+alter table public.tarefas add column if not exists estimativa_minutos int;
+alter table public.tarefas add column if not exists tempo_gasto_minutos int not null default 0;
+alter table public.tarefas add column if not exists cronometro_iniciado_em timestamptz;
+do $$ begin
+  if not exists (select 1 from pg_constraint
+                  where conrelid = 'public.tarefas'::regclass and conname = 'tarefas_tempo_check') then
+    alter table public.tarefas add constraint tarefas_tempo_check
+      check ((estimativa_minutos is null or estimativa_minutos > 0) and tempo_gasto_minutos >= 0
+             and (resultado is null or length(resultado) <= 4000));
+  end if;
+end $$;
 
 -- -----------------------------------------------------------------------------
 -- 4. Tabelas ao lado
@@ -504,6 +549,20 @@ create table if not exists public.tarefa_anexos (
   criado_em       timestamptz not null default now()
 );
 create index if not exists tarefa_anexos_tarefa_idx on public.tarefa_anexos (tarefa_id);
+-- A-06: anexo com nome, tamanho (até 25 MB) e SHA-256 conferidos. not valid: linha
+-- antiga não barra a reaplicação; todo anexo novo passa pela conferência.
+alter table public.tarefa_anexos add column if not exists nome text;
+alter table public.tarefa_anexos add column if not exists tamanho_bytes bigint;
+do $$ begin
+  if not exists (select 1 from pg_constraint
+                  where conrelid = 'public.tarefa_anexos'::regclass and conname = 'tarefa_anexos_arquivo_check') then
+    alter table public.tarefa_anexos add constraint tarefa_anexos_arquivo_check
+      check (tamanho_bytes between 1 and 26214400
+             and hash_sha256 ~ '^[0-9a-f]{64}$'
+             and length(btrim(coalesce(nome, ''))) between 1 and 255
+             and caminho like tarefa_id::text || '/%') not valid;
+  end if;
+end $$;
 
 -- Histórico e fila de saída (para o "Minhas tarefas" do Zapp, §2.4), em ordem por `seq`.
 create table if not exists public.tarefa_eventos (
@@ -706,7 +765,19 @@ begin
   end if;
   insert into public.tarefa_eventos (tarefa_id, tipo, versao, autor_id, dados)
   values (new.id, v_tipo, new.versao, public.tarefas_meu_colaborador_id(),
-          jsonb_build_object('status', new.status, 'responsavel_id', new.responsavel_id, 'prazo', new.prazo));
+          jsonb_strip_nulls(jsonb_build_object(
+            'status', new.status, 'responsavel_id', new.responsavel_id, 'prazo', new.prazo,
+            -- A-03/A-04/A-06: o histórico do painel mostra a coluna, o motivo da perda,
+            -- o resultado e o cronômetro sem ler outra tabela.
+            'coluna_id', new.coluna_id,
+            'motivo_cancelamento', case when new.status = 'cancelled' then new.motivo_cancelamento end,
+            'resultado', case when new.status = 'done' then new.resultado end,
+            'cronometro', case when tg_op = 'UPDATE'
+                                and (new.cronometro_iniciado_em is null) <> (old.cronometro_iniciado_em is null)
+                               then case when new.cronometro_iniciado_em is null then 'pausado' else 'iniciado' end end,
+            'tempo_gasto_minutos', case when tg_op = 'UPDATE'
+                                         and new.tempo_gasto_minutos is distinct from old.tempo_gasto_minutos
+                                        then new.tempo_gasto_minutos end)));
   if tg_op = 'UPDATE' then
     perform public.tarefas_publicar_ponte(new, old.status, old.prazo);
   end if;
@@ -748,6 +819,72 @@ revoke all on function public.tarefas_conferir_checklist() from public, anon, au
 drop trigger if exists tarefas_conferir_checklist on public.tarefas;
 create trigger tarefas_conferir_checklist before update on public.tarefas
   for each row execute function public.tarefas_conferir_checklist();
+
+-- Fechamento (A-04 e A-06), na tela, na API, na regra e no robô:
+--   - cancelar exige motivo da lista FECHADA do quadro (a própria, ou a padrão
+--     quando o quadro não tem lista ou a tarefa não tem quadro):
+--     motivo_cancelamento_obrigatorio (vazio) / motivo_cancelamento_invalido (fora da lista).
+--     O motivo é gravado com a grafia da lista. Reabrir limpa o motivo.
+--   - concluir exige resultado quando o quadro manda (exigir_resultado; padrão
+--     'regra' = tarefa de regra exige, a própria não): resultado_obrigatorio.
+--     Conclusão pelo evento grava o resultado sozinha (tarefas_processar_evento).
+--   - concluir ou cancelar pausa o cronômetro e soma o tempo.
+-- SECURITY DEFINER para ler a lista e o quadro que a RLS pode esconder de quem fecha.
+create or replace function public.tarefas_conferir_fechamento()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_motivo text;
+  v_exigir text;
+begin
+  if new.status = 'cancelled' and (tg_op = 'INSERT' or old.status is distinct from 'cancelled') then
+    if length(btrim(coalesce(new.motivo_cancelamento, ''))) = 0 then
+      raise exception 'tarefa % só cancela com motivo', new.id
+        using errcode = 'P0001', hint = 'motivo_cancelamento_obrigatorio';
+    end if;
+    select m.motivo into v_motivo
+      from public.tarefa_motivos_cancelamento m
+     where m.ativo
+       and lower(btrim(m.motivo)) = lower(btrim(new.motivo_cancelamento))
+       and m.quadro_id is not distinct from (
+             case when new.quadro_id is not null and exists (
+                    select 1 from public.tarefa_motivos_cancelamento p
+                     where p.quadro_id = new.quadro_id and p.ativo)
+                  then new.quadro_id end);
+    if v_motivo is null then
+      raise exception 'motivo "%" não está na lista do quadro', new.motivo_cancelamento
+        using errcode = 'P0001', hint = 'motivo_cancelamento_invalido';
+    end if;
+    new.motivo_cancelamento := v_motivo;
+  elsif new.status <> 'cancelled' and tg_op = 'UPDATE' and old.status = 'cancelled' then
+    new.motivo_cancelamento := null;
+  end if;
+
+  if new.status = 'done' and (tg_op = 'INSERT' or old.status is distinct from 'done')
+     and length(btrim(coalesce(new.resultado, ''))) = 0 then
+    select q.exigir_resultado into v_exigir from public.tarefa_quadros q where q.id = new.quadro_id;
+    v_exigir := coalesce(v_exigir, 'regra');
+    if v_exigir = 'sempre' or (v_exigir = 'regra' and new.regra_id is not null) then
+      raise exception 'tarefa % só conclui com o resultado escrito', new.id
+        using errcode = 'P0001', hint = 'resultado_obrigatorio';
+    end if;
+  end if;
+
+  if new.status in ('done', 'cancelled') and new.cronometro_iniciado_em is not null then
+    new.tempo_gasto_minutos := new.tempo_gasto_minutos
+      + greatest(0, round(extract(epoch from (now() - new.cronometro_iniciado_em)) / 60))::int;
+    new.cronometro_iniciado_em := null;
+  end if;
+  return new;
+end;
+$$;
+revoke all on function public.tarefas_conferir_fechamento() from public, anon, authenticated;
+drop trigger if exists tarefas_conferir_fechamento on public.tarefas;
+create trigger tarefas_conferir_fechamento before insert or update on public.tarefas
+  for each row execute function public.tarefas_conferir_fechamento();
 
 -- Coluna da tarefa: reposição, coerência (A-02) e limites (A-05), na tela, na API,
 -- na regra e no robô. SECURITY DEFINER porque conta cartões que a RLS esconde de
@@ -1160,7 +1297,9 @@ begin
     v_chave := r.id::text || ':' || v_chave;
     for v_id in
       update public.tarefas t
-         set status = 'done'
+         set status = 'done',
+             -- A-06: o fato que fechou a tarefa É o resultado (quem escreveu antes, fica).
+             resultado = coalesce(nullif(btrim(t.resultado), ''), 'Concluída pelo evento ' || p_tipo)
        where t.regra_id = r.id
          and t.chave_idempotencia = v_chave
          and t.status not in ('done', 'cancelled')
@@ -1202,7 +1341,9 @@ declare
   -- coluna_id (A-05): mover de coluna pela API passa pelas MESMAS travas da tela
   -- (coluna_cheia, limite_por_pessoa, coluna_incoerente); sem `status` no patch,
   -- o status é o da coluna de destino.
-  v_permitidos constant text[] := array['status','motivo_espera','prioridade','prazo','lembrar_em','descricao','titulo','posicao','coluna_id'];
+  -- motivo_cancelamento (A-04) e resultado (A-06) passam pelas travas do gatilho de fechamento.
+  v_permitidos constant text[] := array['status','motivo_espera','prioridade','prazo','lembrar_em','descricao','titulo','posicao','coluna_id',
+                                        'motivo_cancelamento','resultado'];
   k text;
   v_coluna uuid;
   v_status text;
@@ -1237,7 +1378,9 @@ begin
     lembrar_em    = case when p_patch ? 'lembrar_em' then (p_patch->>'lembrar_em')::timestamptz else lembrar_em end,
     descricao     = case when p_patch ? 'descricao' then p_patch->>'descricao' else descricao end,
     titulo        = coalesce(p_patch->>'titulo', titulo),
-    posicao       = coalesce((p_patch->>'posicao')::int, posicao)
+    posicao       = coalesce((p_patch->>'posicao')::int, posicao),
+    motivo_cancelamento = case when p_patch ? 'motivo_cancelamento' then p_patch->>'motivo_cancelamento' else motivo_cancelamento end,
+    resultado     = case when p_patch ? 'resultado' then p_patch->>'resultado' else resultado end
   where id = p_tarefa_id
   returning * into t;
 
@@ -1290,6 +1433,7 @@ alter table public.tarefa_comentarios enable row level security;
 alter table public.tarefa_anexos      enable row level security;
 alter table public.tarefa_eventos     enable row level security;
 alter table public.tarefa_inbox       enable row level security;
+alter table public.tarefa_motivos_cancelamento enable row level security;
 
 revoke all on public.tarefa_quadros, public.tarefa_colunas, public.regras_tarefa, public.tarefas,
               public.tarefa_checklist, public.tarefa_comentarios, public.tarefa_anexos,
@@ -1299,6 +1443,8 @@ grant all on public.tarefa_quadros, public.tarefa_colunas, public.regras_tarefa,
              public.tarefa_checklist, public.tarefa_comentarios, public.tarefa_anexos,
              public.tarefa_eventos, public.tarefa_inbox
   to service_role;
+revoke all on public.tarefa_motivos_cancelamento from anon, authenticated;
+grant all on public.tarefa_motivos_cancelamento to service_role;
 
 -- Quem vê o quadro (A-03): 'time' e 'rotina' para quem é do time_id; 'cargo'
 -- para quem tem o cargo_id; 'departamento' para quem é do departamento_id. Conta
@@ -1334,16 +1480,28 @@ create policy tarefa_quadros_ler on public.tarefa_quadros
 drop policy if exists tarefa_colunas_ler on public.tarefa_colunas;
 create policy tarefa_colunas_ler on public.tarefa_colunas
   for select to authenticated using (public.tarefas_pode_ver_quadro(quadro_id));
+-- Motivos (A-04): a lista padrão para qualquer colaborador ativo; a do quadro, para
+-- quem vê o quadro. Mudar a lista é configuração (TI via service_role, depois o
+-- coordenador pelo promo-acessos).
+grant select on public.tarefa_motivos_cancelamento to authenticated;
+drop policy if exists tarefa_motivos_cancelamento_ler on public.tarefa_motivos_cancelamento;
+create policy tarefa_motivos_cancelamento_ler on public.tarefa_motivos_cancelamento
+  for select to authenticated
+  using (case when quadro_id is null then public.tarefas_meu_colaborador_id() is not null
+              else public.tarefas_pode_ver_quadro(quadro_id) end);
 drop policy if exists regras_tarefa_ler on public.regras_tarefa;
 create policy regras_tarefa_ler on public.regras_tarefa
   for select to authenticated using (public.tarefas_meu_colaborador_id() is not null);
 
--- Tarefas: o app grava só as colunas de trabalho; origem, chave, regra, conclusão,
--- travas e versão são da regra/gatilho.
+-- Tarefas: o app grava só as colunas de trabalho; origem, regra, conclusão,
+-- travas e versão são da regra/gatilho. A chave idempotente da tela (duplo envio
+-- do "+") entra só no espaço `tela:<criado_por_id>:` (policy abaixo): a chave de
+-- regra é `<regra_id>:<chave de negócio>` e a tela não consegue ocupá-la.
 grant select on public.tarefas to authenticated;
 grant insert (sistema, tipo, titulo, descricao, responsavel_id, time_id, criado_por_id, quadro_id, coluna_id,
               posicao, status, motivo_espera, prioridade, etiquetas, prazo, lembrar_em, inicio_previsto,
-              fim_previsto, recurso_id, ref_tipo, ref_id, pedido_id, item_id, os_id, compra_id)
+              fim_previsto, recurso_id, ref_tipo, ref_id, pedido_id, item_id, os_id, compra_id,
+              estimativa_minutos, chave_idempotencia)
   on public.tarefas to authenticated;
 drop policy if exists tarefas_ler on public.tarefas;
 create policy tarefas_ler on public.tarefas
@@ -1354,7 +1512,9 @@ create policy tarefas_criar on public.tarefas
   for insert to authenticated
   with check (
     criado_por_id = public.tarefas_meu_colaborador_id()
-    and regra_id is null and chave_idempotencia is null and conclusao = 'manual'
+    and regra_id is null and conclusao = 'manual'
+    and (chave_idempotencia is null
+         or starts_with(chave_idempotencia, 'tela:' || criado_por_id::text || ':'))
   );
 drop policy if exists tarefas_editar on public.tarefas;
 create policy tarefas_editar on public.tarefas
@@ -1364,7 +1524,7 @@ create policy tarefas_editar on public.tarefas
 
 grant update (titulo, descricao, responsavel_id, quadro_id, coluna_id, posicao, status, motivo_espera,
               prioridade, etiquetas, prazo, lembrar_em, avisado_em, inicio_previsto, fim_previsto,
-              recurso_id, motivo_cancelamento)
+              recurso_id, motivo_cancelamento, resultado, estimativa_minutos)
   on public.tarefas to authenticated;
 
 -- Checklist, comentários e anexos seguem a tarefa.
@@ -1414,6 +1574,80 @@ drop policy if exists tarefa_anexos_criar on public.tarefa_anexos;
 create policy tarefa_anexos_criar on public.tarefa_anexos
   for insert to authenticated
   with check (enviado_por_id = public.tarefas_meu_colaborador_id() and public.tarefas_pode_na_tarefa('editar', tarefa_id));
+
+-- Cronômetro (A-06): iniciar, pausar e lançar minutos à mão. Tempo gasto só muda
+-- por aqui (o app não tem GRANT na coluna); cada passo entra no histórico pelo
+-- gatilho (dados.cronometro / tempo_gasto_minutos). Não mexe em pontos.
+create or replace function public.tarefas_cronometro(p_tarefa_id uuid, p_acao text, p_minutos int default null)
+returns jsonb
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  t public.tarefas%rowtype;
+begin
+  if public.tarefas_meu_colaborador_id() is null or not public.tarefas_pode_na_tarefa('editar', p_tarefa_id) then
+    raise exception 'sem permissão na tarefa %', p_tarefa_id using errcode = '42501', hint = 'sem_permissao';
+  end if;
+  select * into t from public.tarefas where id = p_tarefa_id for update;
+  if p_acao = 'iniciar' then
+    if t.status in ('done', 'cancelled') then
+      raise exception 'tarefa % está fechada', p_tarefa_id using errcode = 'P0001', hint = 'tarefa_fechada';
+    end if;
+    update public.tarefas set cronometro_iniciado_em = coalesce(cronometro_iniciado_em, now())
+     where id = p_tarefa_id and cronometro_iniciado_em is null;
+  elsif p_acao = 'pausar' then
+    update public.tarefas
+       set tempo_gasto_minutos = tempo_gasto_minutos
+             + greatest(0, round(extract(epoch from (now() - cronometro_iniciado_em)) / 60))::int,
+           cronometro_iniciado_em = null
+     where id = p_tarefa_id and cronometro_iniciado_em is not null;
+  elsif p_acao = 'lancar' then
+    if p_minutos is null or p_minutos not between 1 and 1440 then
+      raise exception 'minutos fora de 1..1440' using errcode = 'P0001', hint = 'minutos_invalidos';
+    end if;
+    update public.tarefas set tempo_gasto_minutos = tempo_gasto_minutos + p_minutos where id = p_tarefa_id;
+  else
+    raise exception 'ação % desconhecida', p_acao using errcode = 'P0001', hint = 'acao_invalida';
+  end if;
+  select * into t from public.tarefas where id = p_tarefa_id;
+  return jsonb_build_object('tempo_gasto_minutos', t.tempo_gasto_minutos,
+                            'cronometro_iniciado_em', t.cronometro_iniciado_em, 'versao', t.versao);
+end;
+$$;
+revoke all on function public.tarefas_cronometro(uuid, text, int) from public, anon;
+grant execute on function public.tarefas_cronometro(uuid, text, int) to authenticated, service_role;
+
+-- Anexos no Storage (A-06): bucket privado `tarefas-anexos`, até 25 MB, caminho
+-- `<tarefa_id>/<sha256>-<nome>`. Lê quem vê a tarefa; envia quem edita; ninguém
+-- troca nem apaga pelo app (sem policy de update/delete). Só onde há Storage.
+create or replace function public.tarefas_pode_no_anexo(p_acao text, p_caminho text)
+returns boolean
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select case when p_caminho ~ '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/[^/]+$'
+              then public.tarefas_pode_na_tarefa(p_acao, split_part(p_caminho, '/', 1)::uuid)
+              else false end
+$$;
+revoke all on function public.tarefas_pode_no_anexo(text, text) from public, anon;
+grant execute on function public.tarefas_pode_no_anexo(text, text) to authenticated, service_role;
+do $$ begin
+  if to_regclass('storage.objects') is not null then
+    execute $q$insert into storage.buckets (id, name, public, file_size_limit)
+               values ('tarefas-anexos', 'tarefas-anexos', false, 26214400)
+               on conflict (id) do update set public = false, file_size_limit = 26214400$q$;
+    execute 'drop policy if exists tarefas_anexos_ler on storage.objects';
+    execute $q$create policy tarefas_anexos_ler on storage.objects for select to authenticated
+               using (bucket_id = 'tarefas-anexos' and public.tarefas_pode_no_anexo('ler', name))$q$;
+    execute 'drop policy if exists tarefas_anexos_enviar on storage.objects';
+    execute $q$create policy tarefas_anexos_enviar on storage.objects for insert to authenticated
+               with check (bucket_id = 'tarefas-anexos' and public.tarefas_pode_no_anexo('editar', name))$q$;
+  end if;
+end $$;
 
 -- Histórico: só leitura para quem vê a tarefa (escrita pelo gatilho).
 grant select on public.tarefa_eventos to authenticated;
