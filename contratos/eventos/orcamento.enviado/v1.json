@@ -32,6 +32,11 @@
         "dp_colaborador_id": {
           "type": "string",
           "minLength": 1
+        },
+        "champions_cadencia_id": {
+          "type": "string",
+          "minLength": 1,
+          "description": "cadencia de follow-up escolhida pelo vendedor entre as pre-configuradas no Champions (decisao do dono, 14/12/2026); ausente = Champions aplica a padrao e abre tarefa para o vendedor escolher"
         }
       },
       "additionalProperties": false

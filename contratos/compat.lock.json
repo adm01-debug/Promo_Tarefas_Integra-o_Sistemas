@@ -1505,6 +1505,7 @@
       "orcamento.enviado.dados.validade",
       "orcamento.enviado.dados.valor_total",
       "orcamento.enviado.ids",
+      "orcamento.enviado.ids.champions_cadencia_id",
       "orcamento.enviado.ids.dp_colaborador_id",
       "orcamento.enviado.ids.gifts_orcamento_id",
       "orcamento.enviado.ids.singu_contato_id",
