@@ -27,12 +27,15 @@ import type {
   PosicaoTarefa,
 } from '../adapter';
 import type { ClienteSupabase } from './supabaseConversationTasks';
+import type { ColunaConfig, ConfigQuadros, QuadroConfig } from '../hooks/tasks/colunasPorTime';
 
 const TABELA = 'tarefas';
 const COLUNAS =
   'id,titulo,descricao,status,prioridade,prazo,lembrar_em,avisado_em,motivo_espera,' +
   'posicao,iniciada_em,status_mudou_em,concluida_em,criado_por_id,responsavel_id,' +
-  'created_at,updated_at,quadro_id,coluna_id,time_id,sla_horas_uteis,campos_travados';
+  'created_at,updated_at,quadro_id,coluna_id,time_id,sla_horas_uteis,campos_travados,coluna_retida_id';
+const COLUNAS_QUADRO = 'id,sistema,time_id,nome,ativo,tipo,cargo_id,departamento_id,slug,posicao,limite_por_pessoa';
+const COLUNAS_COLUNA = 'id,quadro_id,nome,status,posicao,limite_cartoes,ativo';
 
 /** Linha como a tabela `tarefas` devolve (nomes do banco, em português). */
 interface LinhaBanco {
@@ -58,6 +61,7 @@ interface LinhaBanco {
   time_id: string | null;
   sla_horas_uteis: number | null;
   campos_travados: string[] | null;
+  coluna_retida_id?: string | null;
 }
 
 /** `tarefas` (banco) → `LinhaTarefa` (vocabulário do módulo). */
@@ -90,6 +94,7 @@ export function linhaDoBanco(linha: LinhaBanco): LinhaTarefa {
     time_id: linha.time_id,
     sla_horas_uteis: linha.sla_horas_uteis,
     campos_travados: linha.campos_travados ?? [],
+    coluna_retida_id: linha.coluna_retida_id ?? null,
   };
 }
 
@@ -106,6 +111,7 @@ export function patchParaBanco(patch: PatchTarefa): Record<string, unknown> {
   if (patch.status !== undefined) out.status = patch.status;
   if (patch.completed_at !== undefined) out.concluida_em = patch.completed_at;
   if (patch.started_at !== undefined) out.iniciada_em = patch.started_at;
+  if (patch.coluna_id !== undefined) out.coluna_id = patch.coluna_id;
   // `contact_id` não existe em `tarefas`: nenhum sistema fora do Zapp manda
   // esse campo (só `NewTaskDialog`/`WorkItemSheet`, que o Zapp usa com a fonte
   // de `conversation_tasks`) — ignorado de propósito, sem lançar.
@@ -180,6 +186,7 @@ export function criarFonteTarefas(supabase: ClienteSupabase, opcoes: OpcoesFonte
         lembrar_em: tarefa.remind_at,
         motivo_espera: tarefa.waiting_reason,
         chave_idempotencia: tarefa.client_task_id,
+        ...(tarefa.quadro_id ? { quadro_id: tarefa.quadro_id, coluna_id: tarefa.coluna_id ?? null } : {}),
       };
       const { data, error } = await supabase.from(TABELA).insert(row).select('id').single();
       if (error) {
@@ -224,6 +231,39 @@ export function criarFonteTarefas(supabase: ClienteSupabase, opcoes: OpcoesFonte
           { onConflict: 'id' },
         );
       if (error) throw error;
+    },
+
+    async listarQuadros(): Promise<ConfigQuadros> {
+      // A-03: a RLS (`tarefas_pode_ver_quadro`) já devolve só os quadros que a
+      // pessoa vê — do time, do cargo e do departamento dela — e as colunas deles.
+      const quadros = await fetchAllRows<QuadroConfig>(
+        (from, to) => supabase
+          .from('tarefa_quadros')
+          .select(COLUNAS_QUADRO)
+          .eq('sistema', sistema)
+          .eq('ativo', true)
+          .order('posicao', { ascending: true })
+          .order('nome', { ascending: true })
+          .order('id', { ascending: true })
+          .range(from, to) as unknown as PromiseLike<PageResult<QuadroConfig>>,
+      );
+      if (quadros.error) throw new Error(quadros.error.message);
+      if (quadros.incomplete) throw new Error('Leitura de quadros incompleta');
+      const ids = quadros.rows.map((q) => q.id);
+      if (ids.length === 0) return { quadros: [], colunas: [] };
+      const colunas = await fetchAllRows<ColunaConfig>(
+        (from, to) => supabase
+          .from('tarefa_colunas')
+          .select(COLUNAS_COLUNA)
+          .in('quadro_id', ids)
+          .eq('ativo', true)
+          .order('posicao', { ascending: true })
+          .order('id', { ascending: true })
+          .range(from, to) as unknown as PromiseLike<PageResult<ColunaConfig>>,
+      );
+      if (colunas.error) throw new Error(colunas.error.message);
+      if (colunas.incomplete) throw new Error('Leitura de colunas incompleta');
+      return { quadros: quadros.rows, colunas: colunas.rows };
     },
 
     assinarMudancas(_usuarioId, aoMudar) {

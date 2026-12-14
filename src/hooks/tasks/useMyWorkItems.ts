@@ -103,6 +103,9 @@ export interface WorkItemInput {
    * pedido não cria duas tarefas. Sem ela o hook gera um uuid por chamada.
    */
   clientTaskId?: string | null;
+  /** A-03: criar já num quadro de time (e numa coluna dele). Sem isso, tarefa sem quadro. */
+  quadroId?: string | null;
+  colunaId?: string | null;
 }
 
 export interface MoveOpts {
@@ -110,6 +113,14 @@ export interface MoveOpts {
   index?: number;
   /** Motivo obrigatorio ao mover para `waiting`. */
   waitingReason?: string;
+  /** A-03: coluna configurada do quadro de destino (`tarefa_colunas.id`). */
+  coluna_id?: string;
+  /**
+   * A-05: presente = quadro de time. O limite pessoal de 3 nao vale aqui; quem
+   * cobra o `limite_por_pessoa` do quadro e o teto da coluna e o banco
+   * (`coluna_cheia` / `limite_por_pessoa`), e o quadro ja conferiu antes.
+   */
+  limitePorPessoa?: number | null;
 }
 
 // ---------------------------------------------------------------------------
@@ -286,6 +297,8 @@ export function useMyWorkItems(opts: UseMyWorkItemsOpts = {}) {
         remind_at: input.remindAt ?? null,
         waiting_reason: input.waitingReason ?? null,
         client_task_id: clientTaskId,
+        // Só quando vem: a fonte do Zapp grava a linha como está e não tem essas colunas.
+        ...(input.quadroId ? { quadro_id: input.quadroId, coluna_id: input.colunaId ?? null } : {}),
       };
       // Devolve o id: quem cria fora do modulo precisa dele para abrir o item
       // (o /remind da fase F abria o Sheet e fazia uma leitura extra so para isso).
@@ -368,7 +381,8 @@ export function useMyWorkItems(opts: UseMyWorkItemsOpts = {}) {
   // move (transicao de status, otimista)
   const moveMutation = useMutation({
     mutationFn: async ({ item, to, opts: moveOpts }: { item: WorkItem; to: WorkItemStatus; opts?: MoveOpts }) => {
-      const doingCount = countDoing(items);
+      const quadroDeTime = moveOpts?.limitePorPessoa !== undefined;
+      const doingCount = quadroDeTime ? 0 : countDoing(items);
       const result = canTransition(item.status, to, {
         doingCount,
         waitingReason: moveOpts?.waitingReason,
@@ -376,6 +390,7 @@ export function useMyWorkItems(opts: UseMyWorkItemsOpts = {}) {
       if (!result.ok) throw Object.assign(new Error(result.reason), { blocked: result.reason });
 
       const patch: TaskUpdate = { status: to };
+      if (moveOpts?.coluna_id) patch.coluna_id = moveOpts.coluna_id;
       if (to === 'waiting' && moveOpts?.waitingReason) patch.waiting_reason = moveOpts.waitingReason;
       if (to !== 'waiting') patch.waiting_reason = null;
       if (to === 'done' || to === 'cancelled') {
@@ -401,6 +416,7 @@ export function useMyWorkItems(opts: UseMyWorkItemsOpts = {}) {
                 ...applyTransition(i, to),
                 ...(to === 'waiting' && moveOpts?.waitingReason ? { waiting_reason: moveOpts.waitingReason } : {}),
                 ...(moveOpts?.index !== undefined ? { position: moveOpts.index } : {}),
+                ...(moveOpts?.coluna_id ? { coluna_id: moveOpts.coluna_id } : {}),
               }
             : i
         )
@@ -413,6 +429,11 @@ export function useMyWorkItems(opts: UseMyWorkItemsOpts = {}) {
         toast.error('Limite de Fazendo atingido (max. 3). Conclua ou mova um item antes.');
       else if (err.blocked === 'waiting_reason_required')
         toast.error('Escreva o motivo da espera antes de mover.');
+      // A-05: as travas do banco (tarefas_conferir_coluna) chegam pelo hint do erro.
+      else if ((err as { hint?: string }).hint === 'coluna_cheia')
+        toast.error('A coluna está cheia. Conclua ou mova um item antes.');
+      else if ((err as { hint?: string }).hint === 'limite_por_pessoa')
+        toast.error('O responsável já está no limite de tarefas em andamento deste quadro.');
       else
         toast.error('Erro ao mover tarefa');
     },

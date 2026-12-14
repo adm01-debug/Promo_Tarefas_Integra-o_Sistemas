@@ -18,6 +18,8 @@ export interface WorkItemEquipe extends WorkItem {
   quadro_id?: string | null;
   /** Coluna configurada do time (`tarefa_colunas.id`). */
   coluna_id?: string | null;
+  /** A-05: coluna que a regra pediu e estava cheia; o cartão fica fora das colunas até entrar numa. */
+  coluna_retida_id?: string | null;
   time_id?: string | null;
   /** SLA da regra, em horas úteis (`sla_horas_uteis`). */
   sla_horas_uteis?: number | null;

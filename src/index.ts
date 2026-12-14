@@ -30,6 +30,10 @@ export {
   criarNotificacoesSupabase,
   type ClienteSupabase,
 } from './adapters/supabaseConversationTasks';
+// Fonte da tabela `tarefas` do modelo SQL (A-01), com quadros e colunas (A-03)
+export { criarFonteTarefas, type OpcoesFonteTarefas } from './adapters/supabaseTarefas';
+export { useQuadros, quadrosKey, type QuadrosDoUsuario } from './hooks/tasks/useQuadros';
+export { QuadroSelector, CHAVE_SEM_QUADRO } from './components/tasks/board/QuadroSelector';
 
 // Tela e peças
 export { TasksModule } from './components/tasks/TasksModule';

@@ -16,7 +16,7 @@ import type {
   TransitionBlockReason,
 } from '../../../hooks/tasks/workItem.types';
 import { precisaMotivoDeEspera } from '../../../hooks/tasks/workItemMachine';
-import { validarMovimento, type BloqueioDeColuna, type ColunaConfig } from '../../../hooks/tasks/colunasPorTime';
+import { doingDoResponsavel, validarMovimento, type BloqueioDeColuna, type ColunaConfig } from '../../../hooks/tasks/colunasPorTime';
 import type { WorkItemEquipe } from '../../../hooks/tasks/workItemExtra.types';
 
 /** Opções levadas ao `onMove` — mesmo shape de `MoveOpts` (`index` persiste a
@@ -26,6 +26,8 @@ export interface DragEndMoveOpts {
   index: number;
   waitingReason?: string;
   coluna_id?: string;
+  /** A-05: quadro de time — o hook troca o limite pessoal de 3 pelo do quadro. */
+  limitePorPessoa?: number | null;
 }
 
 /**
@@ -87,6 +89,9 @@ export function indiceDeDestino(
  * @param porColunaCompleta cartões SEM o recorte do filtro (lista completa do
  *                       hook); quando vem, o índice de destino é traduzido por
  *                       ela (#423)
+ * @param limitePorPessoa A-05: presente = quadro de time; o limite pessoal de 3
+ *                       sai e vale o `limite_por_pessoa` do quadro (nulo = sem
+ *                       teto por pessoa), contando os `doing` do responsável
  */
 export function resolveDragEnd(
   result: DropResult,
@@ -94,6 +99,7 @@ export function resolveDragEnd(
   porColuna: Record<string, WorkItemEquipe[]>,
   doingCount?: number,
   porColunaCompleta?: Record<string, WorkItemEquipe[]>,
+  limitePorPessoa?: number | null,
 ): DragEndResolution | null {
   const { source, destination } = result;
   if (!destination) return null;
@@ -124,15 +130,19 @@ export function resolveDragEnd(
     return { action: 'need_reason', item };
   }
 
-  const doingReal = doingCount ?? colunas
-    .filter(c => c.status === 'doing')
-    .reduce((n, c) => n + (porColuna[c.id]?.length ?? 0), 0);
+  const doingReal = limitePorPessoa !== undefined
+    ? doingDoResponsavel(Object.values(porColunaCompleta ?? porColuna).flat(), item)
+    : doingCount ?? colunas
+      .filter(c => c.status === 'doing')
+      .reduce((n, c) => n + (porColuna[c.id]?.length ?? 0), 0);
   const check = validarMovimento({
     item,
     destino,
-    naColuna: (porColuna[destino.id] ?? []).length,
+    // Com filtro, a coluna visível é um recorte: o teto conta a coluna inteira.
+    naColuna: ((porColunaCompleta ?? porColuna)[destino.id] ?? []).length,
     doingCount: doingReal,
     waitingReason: item.waiting_reason ?? undefined,
+    ...(limitePorPessoa !== undefined ? { limitePorPessoa } : {}),
   });
   if (!check.ok) return { action: 'blocked', reason: check.reason };
 
@@ -148,6 +158,7 @@ export function resolveDragEnd(
         ? indiceDeDestino(porColuna[destino.id] ?? [], porColunaCompleta[destino.id] ?? [], destination.index)
         : destination.index,
       coluna_id: destino.id,
+      ...(limitePorPessoa !== undefined ? { limitePorPessoa } : {}),
       ...(destino.status === 'waiting' && item.waiting_reason
         ? { waitingReason: item.waiting_reason }
         : {}),

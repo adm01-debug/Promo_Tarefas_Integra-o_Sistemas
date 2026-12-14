@@ -33,6 +33,9 @@ create table if not exists public.acesso_usuario (
 );
 create index if not exists acesso_usuario_departamento_idx on public.acesso_usuario (departamento_id);
 create index if not exists acesso_usuario_chefe_idx on public.acesso_usuario (chefe_id);
+-- Cargo do colaborador no DP V3 (plano 200, etapa A-03): decide quem vê o quadro
+-- do tipo 'cargo'. Mesma origem das outras colunas (eventos colaborador.* do DP).
+alter table public.acesso_usuario add column if not exists cargo_id text;
 
 alter table public.acesso_usuario enable row level security;
 revoke all on public.acesso_usuario from anon, authenticated;
@@ -311,6 +314,49 @@ create table if not exists public.tarefa_colunas (
 );
 create index if not exists tarefa_colunas_quadro_idx on public.tarefa_colunas (quadro_id, posicao);
 
+-- Vários quadros por time e quadros por cargo, departamento e rotina (plano 200,
+-- etapa A-03). O Finance tem Contas a Pagar, a Receber e Faturamento no mesmo
+-- time; o Estoki, Entrada, Triagem e Saída. Cada coluna continua apontando para 1
+-- dos 6 status, então SLA, robôs e pontos valem igual em qualquer quadro.
+--   tipo             'time' (padrão) e 'rotina' aparecem para quem é do time_id;
+--                    'cargo' só para quem tem o cargo_id; 'departamento' só para
+--                    quem é do departamento_id (tarefas_pode_ver_quadro, seção 7)
+--   slug             nome curto do quadro na URL (?quadro=<slug>), único por sistema
+--   posicao          ordem no seletor do modo Quadro
+--   limite_por_pessoa (A-05) teto de cartões em 'doing' por responsável NESTE quadro;
+--                    nulo = o quadro não limita por pessoa (o limite pessoal de 3
+--                    vale só no quadro pessoal e em "Minhas tarefas", na tela)
+alter table public.tarefa_quadros add column if not exists tipo text not null default 'time';
+alter table public.tarefa_quadros add column if not exists cargo_id text;
+alter table public.tarefa_quadros add column if not exists departamento_id text;
+alter table public.tarefa_quadros add column if not exists slug text;
+alter table public.tarefa_quadros add column if not exists posicao int not null default 0;
+alter table public.tarefa_quadros add column if not exists limite_por_pessoa int;
+do $$ begin
+  if not exists (select 1 from pg_constraint
+                  where conrelid = 'public.tarefa_quadros'::regclass and conname = 'tarefa_quadros_tipo_check') then
+    alter table public.tarefa_quadros add constraint tarefa_quadros_tipo_check
+      check (tipo in ('time', 'cargo', 'departamento', 'rotina'));
+  end if;
+  if not exists (select 1 from pg_constraint
+                  where conrelid = 'public.tarefa_quadros'::regclass and conname = 'tarefa_quadros_alvo_check') then
+    alter table public.tarefa_quadros add constraint tarefa_quadros_alvo_check
+      check ((tipo <> 'cargo' or cargo_id is not null) and (tipo <> 'departamento' or departamento_id is not null));
+  end if;
+  if not exists (select 1 from pg_constraint
+                  where conrelid = 'public.tarefa_quadros'::regclass and conname = 'tarefa_quadros_slug_check') then
+    alter table public.tarefa_quadros add constraint tarefa_quadros_slug_check
+      check (slug is null or slug ~ '^[a-z0-9]+(-[a-z0-9]+)*$');
+  end if;
+  if not exists (select 1 from pg_constraint
+                  where conrelid = 'public.tarefa_quadros'::regclass and conname = 'tarefa_quadros_limite_por_pessoa_check') then
+    alter table public.tarefa_quadros add constraint tarefa_quadros_limite_por_pessoa_check
+      check (limite_por_pessoa is null or limite_por_pessoa > 0);
+  end if;
+end $$;
+create unique index if not exists tarefa_quadros_slug_uidx on public.tarefa_quadros (sistema, slug) where slug is not null;
+create index if not exists tarefa_quadros_sistema_idx on public.tarefa_quadros (sistema, posicao) where ativo;
+
 -- -----------------------------------------------------------------------------
 -- 2. Regras gatilho → tarefa (§2.3). Dono: o sistema de destino.
 -- -----------------------------------------------------------------------------
@@ -418,6 +464,10 @@ do $$ begin
       check (prazo is null or isfinite(prazo)) not valid;
   end if;
 end $$;
+-- A-05: a regra que tentou pôr o cartão numa coluna CHEIA cria a tarefa mesmo
+-- assim (o fato não se perde e o remetente não reenvia para sempre), mas fora
+-- da coluna: coluna_id fica nulo e coluna_retida_id guarda a coluna pedida.
+alter table public.tarefas add column if not exists coluna_retida_id uuid references public.tarefa_colunas(id);
 
 -- -----------------------------------------------------------------------------
 -- 4. Tabelas ao lado
@@ -487,21 +537,9 @@ language plpgsql
 set search_path = ''
 as $$
 begin
-  -- Coerência coluna × quadro × status (plano 200, etapa A-02): uma coluna só
-  -- vale para a tarefa se o status bater com o da coluna e o quadro (quando
-  -- informado) for o mesmo da coluna. Vale no INSERT e no UPDATE.
-  if new.coluna_id is not null then
-    perform 1 from public.tarefa_colunas c
-      where c.id = new.coluna_id
-        and c.status = new.status
-        and (new.quadro_id is null or c.quadro_id = new.quadro_id);
-    if not found then
-      raise exception 'coluna % nao pertence ao quadro % ou tem status diferente de %',
-        new.coluna_id, new.quadro_id, new.status
-        using errcode = 'P0001', hint = 'coluna_incoerente';
-    end if;
-  end if;
-
+  -- A coerência coluna × quadro × status (A-02) e os limites (A-05) moram em
+  -- tarefas_conferir_coluna (abaixo), que lê a configuração como dono: a coluna
+  -- de um quadro que a pessoa não vê (A-03) não pode virar "incoerente" só por isso.
   if tg_op = 'UPDATE' then
     -- "Fechar por evento" só fecha quando o evento chega (ex.: pagamento.efetuado):
     -- ninguém marca feito à mão, nem admin, nem API. Só a função do inbox liga a chave.
@@ -710,6 +748,93 @@ revoke all on function public.tarefas_conferir_checklist() from public, anon, au
 drop trigger if exists tarefas_conferir_checklist on public.tarefas;
 create trigger tarefas_conferir_checklist before update on public.tarefas
   for each row execute function public.tarefas_conferir_checklist();
+
+-- Coluna da tarefa: reposição, coerência (A-02) e limites (A-05), na tela, na API,
+-- na regra e no robô. SECURITY DEFINER porque conta cartões que a RLS esconde de
+-- quem move (a coluna enche com cartões de todo o time) e lê a configuração de
+-- quadros que a pessoa não vê. É função de gatilho: o Postgres não deixa chamá-la
+-- fora do gatilho, então quem chega aqui já passou pela RLS da própria tarefa.
+--   1. reposição: UPDATE que muda só o status (concluir pela lista, a API, a regra
+--      que fecha por evento) leva o cartão para a 1ª coluna ativa do MESMO quadro
+--      com o status novo; sem coluna assim, o cartão sai da coluna (coluna_id nulo).
+--   2. coerência: a coluna tem o status da tarefa e é do quadro dela (coluna_incoerente).
+--   3. coluna_cheia: entrar (INSERT ou troca de coluna_id) numa coluna com
+--      limite_cartoes que já tem esse número de cartões. Coluna de done/cancelled
+--      não enche (é histórico). Reordenar dentro da coluna não conta.
+--   4. limite_por_pessoa: o quadro com limite_por_pessoa recusa o responsável que
+--      PUXA (UPDATE para 'doing', troca de responsável ou de quadro) o cartão a mais
+--      em 'doing' NAQUELE quadro. A tarefa que a regra já cria em 'doing' não é
+--      barrada: quem puxa trabalho é a pessoa, não o evento.
+-- As contagens rodam com trava de transação por coluna e por (quadro, pessoa):
+-- dois cartões entrando ao mesmo tempo não passam juntos pelo último lugar.
+create or replace function public.tarefas_conferir_coluna()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  c public.tarefa_colunas%rowtype;
+  v_quadro uuid;
+  v_limite int;
+  v_n int;
+begin
+  if tg_op = 'UPDATE' and new.coluna_id is not null and new.coluna_id is not distinct from old.coluna_id
+     and new.status is distinct from old.status then
+    select * into c from public.tarefa_colunas where id = new.coluna_id;
+    if found and c.status <> new.status then
+      new.coluna_id := (select c2.id from public.tarefa_colunas c2
+                         where c2.quadro_id = c.quadro_id and c2.ativo and c2.status = new.status
+                         order by c2.posicao, c2.nome, c2.id limit 1);
+    end if;
+  end if;
+
+  if new.coluna_id is not null then
+    select * into c from public.tarefa_colunas where id = new.coluna_id;
+    if not found or c.status <> new.status or (new.quadro_id is not null and c.quadro_id <> new.quadro_id) then
+      raise exception 'coluna % nao pertence ao quadro % ou tem status diferente de %',
+        new.coluna_id, new.quadro_id, new.status
+        using errcode = 'P0001', hint = 'coluna_incoerente';
+    end if;
+    if (tg_op = 'INSERT' or new.coluna_id is distinct from old.coluna_id)
+       and c.limite_cartoes is not null and c.status not in ('done', 'cancelled') then
+      perform pg_advisory_xact_lock(hashtextextended('promo_tarefas:coluna:' || new.coluna_id::text, 0));
+      select count(*) into v_n from public.tarefas t where t.coluna_id = new.coluna_id and t.id <> new.id;
+      if v_n >= c.limite_cartoes then
+        raise exception 'coluna % (%) cheia: % de % cartoes', c.nome, new.coluna_id, v_n, c.limite_cartoes
+          using errcode = 'P0001', hint = 'coluna_cheia';
+      end if;
+    end if;
+    new.coluna_retida_id := null;                  -- o cartão retido entrou numa coluna
+  end if;
+
+  v_quadro := coalesce(new.quadro_id, c.quadro_id);
+  if tg_op = 'UPDATE' and new.status = 'doing' and new.responsavel_id is not null and v_quadro is not null
+     and (old.status <> 'doing' or new.responsavel_id is distinct from old.responsavel_id
+          or new.quadro_id is distinct from old.quadro_id) then
+    select q.limite_por_pessoa into v_limite from public.tarefa_quadros q where q.id = v_quadro;
+    if v_limite is not null then
+      perform pg_advisory_xact_lock(
+        hashtextextended('promo_tarefas:pessoa:' || v_quadro::text || ':' || new.responsavel_id::text, 0));
+      select count(*) into v_n
+        from public.tarefas t
+       where t.id <> new.id and t.status = 'doing' and t.responsavel_id = new.responsavel_id
+         and (t.quadro_id = v_quadro
+              or t.coluna_id in (select c3.id from public.tarefa_colunas c3 where c3.quadro_id = v_quadro));
+      if v_n >= v_limite then
+        raise exception 'responsavel % ja tem % de % cartoes em andamento no quadro %',
+          new.responsavel_id, v_n, v_limite, v_quadro
+          using errcode = 'P0001', hint = 'limite_por_pessoa';
+      end if;
+    end if;
+  end if;
+  return new;
+end;
+$$;
+revoke all on function public.tarefas_conferir_coluna() from public, anon, authenticated;
+drop trigger if exists tarefas_conferir_coluna on public.tarefas;
+create trigger tarefas_conferir_coluna before insert or update on public.tarefas
+  for each row execute function public.tarefas_conferir_coluna();
 
 -- -----------------------------------------------------------------------------
 -- 5.1 Penalidade diaria por atraso (0.15.0): tarefa.atrasada v1
@@ -925,6 +1050,10 @@ declare
   v_prazo timestamptz;
   v_criadas uuid[] := '{}';
   v_concluidas uuid[] := '{}';
+  v_retidas jsonb := '[]'::jsonb;
+  v_coluna uuid;
+  v_retida uuid;
+  v_hint text;
   v_resultado jsonb;
 begin
   if p_evento_id is null or coalesce(btrim(p_tipo), '') = '' then
@@ -975,26 +1104,45 @@ begin
                end;
 
     -- Trava 2: mesma chave de negócio por regra = mesma tarefa.
-    insert into public.tarefas (
-      sistema, tipo, titulo, descricao, responsavel_id, time_id, quadro_id, coluna_id,
-      status, prioridade, prazo, sla_horas_uteis, origem_evento, origem_evento_id,
-      ref_tipo, ref_id, pedido_id, item_id, os_id, compra_id,
-      regra_id, conclusao, evento_conclusao, campos_travados, chave_idempotencia
-    ) values (
-      r.sistema, r.tipo,
-      public.tarefas_preencher_modelo(r.titulo_modelo, p_dados),
-      public.tarefas_preencher_modelo(r.descricao_modelo, p_dados),
-      v_resp, r.time_id, r.quadro_id, r.coluna_id,
-      coalesce((select c.status from public.tarefa_colunas c where c.id = r.coluna_id), 'todo'),
-      r.prioridade, v_prazo, r.sla_horas_uteis, p_tipo, p_evento_id,
-      p_dados->>'ref_tipo',
-      nullif(p_dados->>'ref_id', '')::uuid, nullif(p_dados->>'pedido_id', '')::uuid,
-      nullif(p_dados->>'item_id', '')::uuid, nullif(p_dados->>'os_id', '')::uuid,
-      nullif(p_dados->>'compra_id', '')::uuid,
-      r.id, r.conclusao, r.evento_conclusao, r.campos_travados, v_chave
-    )
-    on conflict (chave_idempotencia) where chave_idempotencia is not null do nothing
-    returning id into v_id;
+    -- A-05: coluna cheia não perde o fato nem trava o remetente: a tarefa nasce
+    -- fora da coluna (coluna_id nulo, coluna_retida_id = a pedida) e entra em `retidas`.
+    v_coluna := r.coluna_id;
+    v_retida := null;
+    loop
+      begin
+        insert into public.tarefas (
+          sistema, tipo, titulo, descricao, responsavel_id, time_id, quadro_id, coluna_id, coluna_retida_id,
+          status, prioridade, prazo, sla_horas_uteis, origem_evento, origem_evento_id,
+          ref_tipo, ref_id, pedido_id, item_id, os_id, compra_id,
+          regra_id, conclusao, evento_conclusao, campos_travados, chave_idempotencia
+        ) values (
+          r.sistema, r.tipo,
+          public.tarefas_preencher_modelo(r.titulo_modelo, p_dados),
+          public.tarefas_preencher_modelo(r.descricao_modelo, p_dados),
+          v_resp, r.time_id, r.quadro_id, v_coluna, v_retida,
+          coalesce((select c.status from public.tarefa_colunas c where c.id = r.coluna_id), 'todo'),
+          r.prioridade, v_prazo, r.sla_horas_uteis, p_tipo, p_evento_id,
+          p_dados->>'ref_tipo',
+          nullif(p_dados->>'ref_id', '')::uuid, nullif(p_dados->>'pedido_id', '')::uuid,
+          nullif(p_dados->>'item_id', '')::uuid, nullif(p_dados->>'os_id', '')::uuid,
+          nullif(p_dados->>'compra_id', '')::uuid,
+          r.id, r.conclusao, r.evento_conclusao, r.campos_travados, v_chave
+        )
+        on conflict (chave_idempotencia) where chave_idempotencia is not null do nothing
+        returning id into v_id;
+        exit;
+      exception when sqlstate 'P0001' then
+        get stacked diagnostics v_hint = pg_exception_hint;
+        if v_hint is distinct from 'coluna_cheia' or v_coluna is null then
+          raise;
+        end if;
+        v_retida := v_coluna;
+        v_coluna := null;
+      end;
+    end loop;
+    if v_id is not null and v_retida is not null then
+      v_retidas := v_retidas || jsonb_build_object('tarefa_id', v_id, 'coluna_id', v_retida, 'motivo', 'coluna_cheia');
+    end if;
 
     if v_id is not null then
       insert into public.tarefa_checklist (tarefa_id, item, obrigatorio, posicao)
@@ -1026,6 +1174,9 @@ begin
   v_resultado := jsonb_build_object('repetido', false,
                                     'criadas', to_jsonb(v_criadas),
                                     'concluidas', to_jsonb(v_concluidas));
+  if jsonb_array_length(v_retidas) > 0 then
+    v_resultado := v_resultado || jsonb_build_object('retidas', v_retidas);
+  end if;
   update public.tarefa_inbox set processado_em = now(), resultado = v_resultado where evento_id = p_evento_id;
   return v_resultado;
 end;
@@ -1048,8 +1199,13 @@ set search_path = ''
 as $$
 declare
   t public.tarefas%rowtype;
-  v_permitidos constant text[] := array['status','motivo_espera','prioridade','prazo','lembrar_em','descricao','titulo','posicao'];
+  -- coluna_id (A-05): mover de coluna pela API passa pelas MESMAS travas da tela
+  -- (coluna_cheia, limite_por_pessoa, coluna_incoerente); sem `status` no patch,
+  -- o status é o da coluna de destino.
+  v_permitidos constant text[] := array['status','motivo_espera','prioridade','prazo','lembrar_em','descricao','titulo','posicao','coluna_id'];
   k text;
+  v_coluna uuid;
+  v_status text;
 begin
   select * into t from public.tarefas where id = p_tarefa_id for update;
   if not found then
@@ -1067,8 +1223,14 @@ begin
     end if;
   end loop;
 
+  v_coluna := case when p_patch ? 'coluna_id' then nullif(p_patch->>'coluna_id', '')::uuid else t.coluna_id end;
+  v_status := coalesce(p_patch->>'status',
+                       case when p_patch ? 'coluna_id' and v_coluna is not null
+                            then (select c.status from public.tarefa_colunas c where c.id = v_coluna) end,
+                       t.status);
   update public.tarefas set
-    status        = coalesce(p_patch->>'status', status),
+    status        = v_status,
+    coluna_id     = v_coluna,
     motivo_espera = case when p_patch ? 'motivo_espera' then p_patch->>'motivo_espera' else motivo_espera end,
     prioridade    = coalesce(p_patch->>'prioridade', prioridade),
     prazo         = case when p_patch ? 'prazo' then (p_patch->>'prazo')::timestamptz else prazo end,
@@ -1138,15 +1300,40 @@ grant all on public.tarefa_quadros, public.tarefa_colunas, public.regras_tarefa,
              public.tarefa_eventos, public.tarefa_inbox
   to service_role;
 
--- Configuração (quadros, colunas, regras): qualquer colaborador ativo lê;
--- mudar é do coordenador do time pela ação "Robôs/Configurar" do promo-acessos (por enquanto, TI via service_role).
+-- Quem vê o quadro (A-03): 'time' e 'rotina' para quem é do time_id; 'cargo'
+-- para quem tem o cargo_id; 'departamento' para quem é do departamento_id. Conta
+-- inativa ou vencida não vê nenhum. As colunas seguem o quadro. A visão de outro
+-- departamento (diretoria) nasce com o promo-acessos, como em tarefas_pode.
+create or replace function public.tarefas_pode_ver_quadro(p_quadro_id uuid)
+returns boolean
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select coalesce((
+    select case q.tipo
+             when 'cargo'        then u.cargo_id is not null and u.cargo_id = q.cargo_id
+             when 'departamento' then u.departamento_id is not null and u.departamento_id = q.departamento_id
+             else u.departamento_id is not null and u.departamento_id = q.time_id
+           end
+      from public.tarefa_quadros q
+      join public.acesso_usuario u on u.colaborador_id = public.tarefas_meu_colaborador_id()
+     where q.id = p_quadro_id), false)
+$$;
+revoke all on function public.tarefas_pode_ver_quadro(uuid) from public, anon;
+grant execute on function public.tarefas_pode_ver_quadro(uuid) to authenticated, service_role;
+
+-- Configuração (quadros, colunas, regras): quadro e coluna, quem vê o quadro (acima);
+-- regra, qualquer colaborador ativo. Mudar é do coordenador do time pela ação
+-- "Robôs/Configurar" do promo-acessos (por enquanto, TI via service_role).
 grant select on public.tarefa_quadros, public.tarefa_colunas, public.regras_tarefa to authenticated;
 drop policy if exists tarefa_quadros_ler on public.tarefa_quadros;
 create policy tarefa_quadros_ler on public.tarefa_quadros
-  for select to authenticated using (public.tarefas_meu_colaborador_id() is not null);
+  for select to authenticated using (public.tarefas_pode_ver_quadro(id));
 drop policy if exists tarefa_colunas_ler on public.tarefa_colunas;
 create policy tarefa_colunas_ler on public.tarefa_colunas
-  for select to authenticated using (public.tarefas_meu_colaborador_id() is not null);
+  for select to authenticated using (public.tarefas_pode_ver_quadro(quadro_id));
 drop policy if exists regras_tarefa_ler on public.regras_tarefa;
 create policy regras_tarefa_ler on public.regras_tarefa
   for select to authenticated using (public.tarefas_meu_colaborador_id() is not null);
