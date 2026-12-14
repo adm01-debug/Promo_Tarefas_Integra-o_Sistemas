@@ -57,6 +57,14 @@ motor_docker() {
       psql -h 127.0.0.1 -p "$porta" -U postgres -d postgres -Atqc "select 1 from pg_roles where rolname='service_role'" 2>/dev/null | grep -q 1 && break
       sleep 1
     done
+    # A imagem supabase/postgres traz o schema `storage` VAZIO e de dono
+    # supabase_admin, então `postgres` não consegue criar ali: o stub roda como
+    # supabase_admin e devolve o dono das tabelas para postgres (o papel dos
+    # testes). Sem isso os testes de anexo (A-06) morriam em
+    # `storage.objects does not exist` no motor docker e passavam no local.
+    # O stub é idempotente.
+    psql -h 127.0.0.1 -p "$porta" -U supabase_admin -d postgres -v ON_ERROR_STOP=1 -q -o /dev/null \
+      -f scripts/db/storage-stub.sql
     aplicar_modelos "psql -h 127.0.0.1 -p $porta -U postgres" postgres
   done
   rodar_testes "postgres://postgres:postgres@127.0.0.1:${P_ORIGEM}/postgres" \
@@ -86,6 +94,7 @@ motor_local() {
   for banco in teste_origem teste_destino; do
     $base -d postgres -v ON_ERROR_STOP=1 -q -c "create database ${banco}" >/dev/null
     $base -d "$banco" -v ON_ERROR_STOP=1 -q -o /dev/null -f scripts/db/auth-stub.sql
+    $base -d "$banco" -v ON_ERROR_STOP=1 -q -o /dev/null -f scripts/db/storage-stub.sql
     aplicar_modelos "$base" "$banco"
   done
   rodar_testes "postgres://postgres:postgres@127.0.0.1:${PORTA}/teste_origem" \

@@ -69,6 +69,10 @@ async function recusa(sql: string, params: unknown[] = []): Promise<string | nul
   } catch (e) {
     await db.query('rollback to savepoint s');
     const err = e as { hint?: string; code?: string };
+    // A imagem supabase/postgres troca o hint de privilégio negado por uma
+    // sugestão de GRANT; esses casos são verificados pelo SQLSTATE (42501), e o
+    // hint sugerido mascararia o código. Os gatilhos mandam o seu próprio hint.
+    if (err.hint?.startsWith('Grant the required privileges')) return err.code ?? 'erro';
     return err.hint ?? err.code ?? 'erro';
   }
 }
