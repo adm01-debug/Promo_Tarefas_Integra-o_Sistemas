@@ -1,0 +1,79 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "promo-tarefas/contratos/eventos/orcamento.enviado/v1",
+  "title": "Orcamento enviado ao cliente por WhatsApp, e-mail ou os dois",
+  "description": "Dono: Promo_Champions_V2.1. Decisao do dono em 14/12/2026 (canal do orcamento e da venda fechada).",
+  "type": "object",
+  "required": [
+    "ids",
+    "dados"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "ids": {
+      "type": "object",
+      "required": [
+        "champions_orcamento_id",
+        "singu_empresa_id"
+      ],
+      "properties": {
+        "champions_orcamento_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "singu_empresa_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "singu_contato_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "dp_colaborador_id": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "additionalProperties": false
+    },
+    "dados": {
+      "type": "object",
+      "required": [
+        "numero",
+        "canais",
+        "enviado_em"
+      ],
+      "properties": {
+        "numero": {
+          "type": "string",
+          "minLength": 1,
+          "description": "ORC-..."
+        },
+        "canais": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "string",
+            "enum": [
+              "whatsapp",
+              "email"
+            ]
+          },
+          "description": "regra do dono (14/12/2026): orcamento sai por WhatsApp, e-mail ou os dois"
+        },
+        "enviado_em": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "validade": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "valor_total": {
+          "type": "number"
+        }
+      },
+      "additionalProperties": true
+    }
+  }
+}

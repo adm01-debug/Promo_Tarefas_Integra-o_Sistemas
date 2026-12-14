@@ -337,6 +337,41 @@
     ],
     "enums": {}
   },
+  "compra.emitida@2": {
+    "obrigatorios": [
+      "compra.emitida.dados",
+      "compra.emitida.dados.itens",
+      "compra.emitida.dados.itens[].champions_item_id",
+      "compra.emitida.dados.itens[].champions_pedido_id",
+      "compra.emitida.dados.itens[].quantidade",
+      "compra.emitida.dados.numero",
+      "compra.emitida.dados.previsao_chegada",
+      "compra.emitida.dados.valor_total",
+      "compra.emitida.ids",
+      "compra.emitida.ids.singu_fornecedor_id",
+      "compra.emitida.ids.supply_pedido_compra_id"
+    ],
+    "propriedades": [
+      "compra.emitida.dados",
+      "compra.emitida.dados.itens",
+      "compra.emitida.dados.itens[].champions_item_id",
+      "compra.emitida.dados.itens[].champions_pedido_id",
+      "compra.emitida.dados.itens[].quantidade",
+      "compra.emitida.dados.itens[].sku",
+      "compra.emitida.dados.itens[].supply_pedido_item_id",
+      "compra.emitida.dados.itens[].valor_unitario",
+      "compra.emitida.dados.moeda",
+      "compra.emitida.dados.numero",
+      "compra.emitida.dados.previsao_chegada",
+      "compra.emitida.dados.valor_total",
+      "compra.emitida.ids",
+      "compra.emitida.ids.champions_pedido_id",
+      "compra.emitida.ids.finance_centro_custo_id",
+      "compra.emitida.ids.singu_fornecedor_id",
+      "compra.emitida.ids.supply_pedido_compra_id"
+    ],
+    "enums": {}
+  },
   "conta_pagar.criada@1": {
     "obrigatorios": [
       "conta_pagar.criada.dados",
@@ -1100,64 +1135,6 @@
     ],
     "enums": {}
   },
-  "tarefa.atrasada@1": {
-    "obrigatorios": [
-      "tarefa.atrasada.dados",
-      "tarefa.atrasada.dados.atraso_horas_uteis",
-      "tarefa.atrasada.dados.dia",
-      "tarefa.atrasada.dados.dias_uteis_atraso",
-      "tarefa.atrasada.dados.prazo",
-      "tarefa.atrasada.dados.sistema_dono",
-      "tarefa.atrasada.dados.tipo",
-      "tarefa.atrasada.dados.titulo",
-      "tarefa.atrasada.dados.versao_dono",
-      "tarefa.atrasada.ids",
-      "tarefa.atrasada.ids.tarefa_dono_id"
-    ],
-    "propriedades": [
-      "tarefa.atrasada.dados",
-      "tarefa.atrasada.dados.atraso_horas_uteis",
-      "tarefa.atrasada.dados.dia",
-      "tarefa.atrasada.dados.dias_uteis_atraso",
-      "tarefa.atrasada.dados.prazo",
-      "tarefa.atrasada.dados.responsavel_colaborador_id",
-      "tarefa.atrasada.dados.sistema_dono",
-      "tarefa.atrasada.dados.tipo",
-      "tarefa.atrasada.dados.titulo",
-      "tarefa.atrasada.dados.versao_dono",
-      "tarefa.atrasada.ids",
-      "tarefa.atrasada.ids.dp_colaborador_id",
-      "tarefa.atrasada.ids.tarefa_dono_id"
-    ],
-    "enums": {}
-  },
-  "tarefa.atualizada@1": {
-    "obrigatorios": [
-      "tarefa.atualizada.dados",
-      "tarefa.atualizada.dados.sistema_dono",
-      "tarefa.atualizada.dados.titulo",
-      "tarefa.atualizada.dados.versao_dono",
-      "tarefa.atualizada.ids",
-      "tarefa.atualizada.ids.tarefa_dono_id"
-    ],
-    "propriedades": [
-      "tarefa.atualizada.dados",
-      "tarefa.atualizada.dados.prazo",
-      "tarefa.atualizada.dados.responsavel_colaborador_id",
-      "tarefa.atualizada.dados.sistema_dono",
-      "tarefa.atualizada.dados.situacao",
-      "tarefa.atualizada.dados.titulo",
-      "tarefa.atualizada.dados.versao_dono",
-      "tarefa.atualizada.ids",
-      "tarefa.atualizada.ids.champions_item_id",
-      "tarefa.atualizada.ids.champions_pedido_id",
-      "tarefa.atualizada.ids.design_os_id",
-      "tarefa.atualizada.ids.dp_colaborador_id",
-      "tarefa.atualizada.ids.supply_pedido_compra_id",
-      "tarefa.atualizada.ids.tarefa_dono_id"
-    ],
-    "enums": {}
-  },
   "tarefa.aviso@1": {
     "obrigatorios": [
       "tarefa.aviso.dados",
@@ -1192,6 +1169,108 @@
         "whatsapp"
       ]
     }
+  },
+  "tarefa.solicitada@1": {
+    "obrigatorios": [
+      "tarefa.solicitada.dados",
+      "tarefa.solicitada.dados.sistema_destino",
+      "tarefa.solicitada.dados.sistema_dono",
+      "tarefa.solicitada.dados.solicitacao_id",
+      "tarefa.solicitada.dados.titulo",
+      "tarefa.solicitada.ids",
+      "tarefa.solicitada.ids.tarefa_mae_id"
+    ],
+    "propriedades": [
+      "tarefa.solicitada.dados",
+      "tarefa.solicitada.dados.descricao",
+      "tarefa.solicitada.dados.prazo_horas_uteis",
+      "tarefa.solicitada.dados.prioridade",
+      "tarefa.solicitada.dados.responsavel",
+      "tarefa.solicitada.dados.robo_id",
+      "tarefa.solicitada.dados.sistema_destino",
+      "tarefa.solicitada.dados.sistema_dono",
+      "tarefa.solicitada.dados.solicitacao_id",
+      "tarefa.solicitada.dados.time_id",
+      "tarefa.solicitada.dados.tipo",
+      "tarefa.solicitada.dados.titulo",
+      "tarefa.solicitada.ids",
+      "tarefa.solicitada.ids.pedido_id",
+      "tarefa.solicitada.ids.tarefa_mae_id"
+    ],
+    "enums": {
+      "tarefa.solicitada.dados.prioridade": [
+        "high",
+        "low",
+        "medium",
+        "null",
+        "urgent"
+      ]
+    }
+  },
+  "tarefa.atrasada@1": {
+    "obrigatorios": [
+      "tarefa.atrasada.dados",
+      "tarefa.atrasada.dados.atraso_horas_uteis",
+      "tarefa.atrasada.dados.dia",
+      "tarefa.atrasada.dados.dias_uteis_atraso",
+      "tarefa.atrasada.dados.prazo",
+      "tarefa.atrasada.dados.sistema_dono",
+      "tarefa.atrasada.dados.tipo",
+      "tarefa.atrasada.dados.titulo",
+      "tarefa.atrasada.dados.versao_dono",
+      "tarefa.atrasada.ids",
+      "tarefa.atrasada.ids.tarefa_dono_id"
+    ],
+    "propriedades": [
+      "tarefa.atrasada.dados",
+      "tarefa.atrasada.dados.atraso_horas_uteis",
+      "tarefa.atrasada.dados.dia",
+      "tarefa.atrasada.dados.dias_uteis_atraso",
+      "tarefa.atrasada.dados.origem",
+      "tarefa.atrasada.dados.prazo",
+      "tarefa.atrasada.dados.responsavel_colaborador_id",
+      "tarefa.atrasada.dados.sistema_dono",
+      "tarefa.atrasada.dados.tipo",
+      "tarefa.atrasada.dados.titulo",
+      "tarefa.atrasada.dados.versao_dono",
+      "tarefa.atrasada.ids",
+      "tarefa.atrasada.ids.dp_colaborador_id",
+      "tarefa.atrasada.ids.tarefa_dono_id"
+    ],
+    "enums": {
+      "tarefa.atrasada.dados.origem": [
+        "atribuida",
+        "propria",
+        "regra"
+      ]
+    }
+  },
+  "tarefa.atualizada@1": {
+    "obrigatorios": [
+      "tarefa.atualizada.dados",
+      "tarefa.atualizada.dados.sistema_dono",
+      "tarefa.atualizada.dados.titulo",
+      "tarefa.atualizada.dados.versao_dono",
+      "tarefa.atualizada.ids",
+      "tarefa.atualizada.ids.tarefa_dono_id"
+    ],
+    "propriedades": [
+      "tarefa.atualizada.dados",
+      "tarefa.atualizada.dados.prazo",
+      "tarefa.atualizada.dados.responsavel_colaborador_id",
+      "tarefa.atualizada.dados.sistema_dono",
+      "tarefa.atualizada.dados.situacao",
+      "tarefa.atualizada.dados.titulo",
+      "tarefa.atualizada.dados.versao_dono",
+      "tarefa.atualizada.ids",
+      "tarefa.atualizada.ids.champions_item_id",
+      "tarefa.atualizada.ids.champions_pedido_id",
+      "tarefa.atualizada.ids.design_os_id",
+      "tarefa.atualizada.ids.dp_colaborador_id",
+      "tarefa.atualizada.ids.supply_pedido_compra_id",
+      "tarefa.atualizada.ids.tarefa_dono_id"
+    ],
+    "enums": {}
   },
   "tarefa.cancelada@1": {
     "obrigatorios": [
@@ -1236,6 +1315,7 @@
       "tarefa.cancelada.dados.atraso_horas_uteis",
       "tarefa.cancelada.dados.concluida_em",
       "tarefa.cancelada.dados.motivo_cancelamento",
+      "tarefa.cancelada.dados.origem",
       "tarefa.cancelada.dados.prazo",
       "tarefa.cancelada.dados.regra_id",
       "tarefa.cancelada.dados.responsavel_colaborador_id",
@@ -1247,7 +1327,13 @@
       "tarefa.cancelada.ids.dp_colaborador_id",
       "tarefa.cancelada.ids.tarefa_dono_id"
     ],
-    "enums": {}
+    "enums": {
+      "tarefa.cancelada.dados.origem": [
+        "atribuida",
+        "propria",
+        "regra"
+      ]
+    }
   },
   "tarefa.concluida@1": {
     "obrigatorios": [
@@ -1291,6 +1377,7 @@
       "tarefa.concluida.dados",
       "tarefa.concluida.dados.atraso_horas_uteis",
       "tarefa.concluida.dados.concluida_em",
+      "tarefa.concluida.dados.origem",
       "tarefa.concluida.dados.prazo",
       "tarefa.concluida.dados.regra_id",
       "tarefa.concluida.dados.responsavel_colaborador_id",
@@ -1302,7 +1389,13 @@
       "tarefa.concluida.ids.dp_colaborador_id",
       "tarefa.concluida.ids.tarefa_dono_id"
     ],
-    "enums": {}
+    "enums": {
+      "tarefa.concluida.dados.origem": [
+        "atribuida",
+        "propria",
+        "regra"
+      ]
+    }
   },
   "tarefa.criada@1": {
     "obrigatorios": [
@@ -1345,6 +1438,7 @@
     ],
     "propriedades": [
       "tarefa.reaberta.dados",
+      "tarefa.reaberta.dados.origem",
       "tarefa.reaberta.dados.prazo",
       "tarefa.reaberta.dados.reaberta_em",
       "tarefa.reaberta.dados.responsavel_colaborador_id",
@@ -1358,46 +1452,14 @@
       "tarefa.reaberta.ids.tarefa_dono_id"
     ],
     "enums": {
+      "tarefa.reaberta.dados.origem": [
+        "atribuida",
+        "propria",
+        "regra"
+      ],
       "tarefa.reaberta.dados.status_anterior": [
         "cancelled",
         "done"
-      ]
-    }
-  },
-  "tarefa.solicitada@1": {
-    "obrigatorios": [
-      "tarefa.solicitada.dados",
-      "tarefa.solicitada.dados.sistema_destino",
-      "tarefa.solicitada.dados.sistema_dono",
-      "tarefa.solicitada.dados.solicitacao_id",
-      "tarefa.solicitada.dados.titulo",
-      "tarefa.solicitada.ids",
-      "tarefa.solicitada.ids.tarefa_mae_id"
-    ],
-    "propriedades": [
-      "tarefa.solicitada.dados",
-      "tarefa.solicitada.dados.descricao",
-      "tarefa.solicitada.dados.prazo_horas_uteis",
-      "tarefa.solicitada.dados.prioridade",
-      "tarefa.solicitada.dados.responsavel",
-      "tarefa.solicitada.dados.robo_id",
-      "tarefa.solicitada.dados.sistema_destino",
-      "tarefa.solicitada.dados.sistema_dono",
-      "tarefa.solicitada.dados.solicitacao_id",
-      "tarefa.solicitada.dados.time_id",
-      "tarefa.solicitada.dados.tipo",
-      "tarefa.solicitada.dados.titulo",
-      "tarefa.solicitada.ids",
-      "tarefa.solicitada.ids.pedido_id",
-      "tarefa.solicitada.ids.tarefa_mae_id"
-    ],
-    "enums": {
-      "tarefa.solicitada.dados.prioridade": [
-        "high",
-        "low",
-        "medium",
-        "null",
-        "urgent"
       ]
     }
   },
@@ -1424,5 +1486,67 @@
       "triagem.ok.ids.supply_pedido_compra_id"
     ],
     "enums": {}
+  },
+  "orcamento.enviado@1": {
+    "obrigatorios": [
+      "orcamento.enviado.dados",
+      "orcamento.enviado.dados.canais",
+      "orcamento.enviado.dados.enviado_em",
+      "orcamento.enviado.dados.numero",
+      "orcamento.enviado.ids",
+      "orcamento.enviado.ids.champions_orcamento_id",
+      "orcamento.enviado.ids.singu_empresa_id"
+    ],
+    "propriedades": [
+      "orcamento.enviado.dados",
+      "orcamento.enviado.dados.canais",
+      "orcamento.enviado.dados.enviado_em",
+      "orcamento.enviado.dados.numero",
+      "orcamento.enviado.dados.validade",
+      "orcamento.enviado.dados.valor_total",
+      "orcamento.enviado.ids",
+      "orcamento.enviado.ids.champions_orcamento_id",
+      "orcamento.enviado.ids.dp_colaborador_id",
+      "orcamento.enviado.ids.singu_contato_id",
+      "orcamento.enviado.ids.singu_empresa_id"
+    ],
+    "enums": {
+      "orcamento.enviado.dados.canais[]": [
+        "email",
+        "whatsapp"
+      ]
+    }
+  },
+  "pedido.formalizado@1": {
+    "obrigatorios": [
+      "pedido.formalizado.dados",
+      "pedido.formalizado.dados.formalizado_em",
+      "pedido.formalizado.dados.meio",
+      "pedido.formalizado.dados.numero",
+      "pedido.formalizado.ids",
+      "pedido.formalizado.ids.champions_pedido_id",
+      "pedido.formalizado.ids.singu_contato_id",
+      "pedido.formalizado.ids.singu_empresa_id"
+    ],
+    "propriedades": [
+      "pedido.formalizado.dados",
+      "pedido.formalizado.dados.email_corporativo",
+      "pedido.formalizado.dados.formalizado_em",
+      "pedido.formalizado.dados.meio",
+      "pedido.formalizado.dados.numero",
+      "pedido.formalizado.dados.valor_total",
+      "pedido.formalizado.ids",
+      "pedido.formalizado.ids.champions_pedido_id",
+      "pedido.formalizado.ids.dp_colaborador_id",
+      "pedido.formalizado.ids.singu_contato_id",
+      "pedido.formalizado.ids.singu_empresa_id"
+    ],
+    "enums": {
+      "pedido.formalizado.dados.meio": [
+        "email_anexado",
+        "email_link",
+        "email_resposta"
+      ]
+    }
   }
 }
