@@ -16,6 +16,14 @@ export interface ResultadoDoEvento {
   concluidas: string[];
   /** A-05: tarefas criadas FORA da coluna pedida pela regra, porque ela estava cheia. */
   retidas?: Array<{ tarefa_id: string; coluna_id: string; motivo: 'coluna_cheia' }>;
+  /** A-08..A-10: o que o evento colaborador.*, acesso.* ou singu.carteira.transferida gravou. */
+  aplicado?: Record<string, unknown>;
+  /** A-08: tarefas que ficaram na fila porque o papel pedido está vago, e a tarefa "definir responsável". */
+  papeis_vagos?: Array<{ tarefa_id: string; papel: string; vaga_tarefa_id: string }>;
+  /** A-08: tarefas de papel vago que fecharam porque o papel ganhou ocupante. */
+  vagas_fechadas?: string[];
+  /** A-22: robôs de "mover por evento" que o evento acionou (ou nada_a_mover, sem tarefa aberta). */
+  robos?: Array<{ robo_id: string; tarefa_id?: string; execucao_id?: string; status?: string | null; repetido?: boolean; nada_a_mover?: boolean; motivo?: string }>;
 }
 
 export interface ResultadoAtualizacao {
@@ -23,7 +31,8 @@ export interface ResultadoAtualizacao {
   erro?:
     | 'nao_encontrada' | 'versao_desatualizada' | 'campo_nao_permitido' | 'campo_travado'
     | 'conclusao_por_evento' | 'checklist_obrigatorio'
-    | 'coluna_cheia' | 'limite_por_pessoa' | 'coluna_incoerente';
+    | 'coluna_cheia' | 'limite_por_pessoa' | 'coluna_incoerente'
+    | 'motivo_cancelamento_obrigatorio' | 'motivo_cancelamento_invalido' | 'resultado_obrigatorio';
   versao?: number;
   campo?: string;
 }
@@ -48,5 +57,10 @@ export function travaDoErro(erro: unknown): ResultadoAtualizacao['erro'] | null 
   if (texto.includes('coluna_cheia')) return 'coluna_cheia';
   if (texto.includes('limite_por_pessoa')) return 'limite_por_pessoa';
   if (texto.includes('coluna_incoerente')) return 'coluna_incoerente';
+  // A-04 / A-06 (tarefas_conferir_fechamento): cancelar sem motivo da lista e
+  // concluir sem o resultado que o quadro exige também são recusa (422).
+  if (texto.includes('motivo_cancelamento_obrigatorio')) return 'motivo_cancelamento_obrigatorio';
+  if (texto.includes('motivo_cancelamento_invalido')) return 'motivo_cancelamento_invalido';
+  if (texto.includes('resultado_obrigatorio')) return 'resultado_obrigatorio';
   return null;
 }

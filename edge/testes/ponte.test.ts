@@ -171,7 +171,7 @@ Deno.test('concluir antes do prazo da atraso 0; tarefa sem prazo nem responsavel
 Deno.test('cancelar publica cancelada v2; reabrir publica reaberta; concluir de novo e evento novo', async () => {
   await preparar();
   const id = await novaTarefa();
-  await q(`update public.tarefas set status = 'cancelled', motivo_cancelamento = 'fornecedor desistiu' where id = $1`, [id]);
+  await q(`update public.tarefas set status = 'cancelled', motivo_cancelamento = 'desistiu' where id = $1`, [id]);
   const vCancel = await versaoDe(id);
   await q(`update public.tarefas set status = 'todo' where id = $1`, [id]);
   const vReab = await versaoDe(id);
@@ -192,7 +192,7 @@ Deno.test('cancelar publica cancelada v2; reabrir publica reaberta; concluir de 
     `tarefa.concluida@2:tarefa:${id}:v${vConc2}`,
   ]);
   const cancel = linhas.find((l) => l.tipo === 'tarefa.cancelada')!;
-  assertEquals(cancel.dados.motivo_cancelamento, 'fornecedor desistiu');
+  assertEquals(cancel.dados.motivo_cancelamento, 'Desistiu');
   assert(typeof cancel.dados.concluida_em === 'string', 'cancelada leva a data do cancelamento em concluida_em');
   const reabertas = linhas.filter((l) => l.tipo === 'tarefa.reaberta');
   assertEquals(reabertas.map((l) => l.dados.status_anterior).sort(), ['cancelled', 'done']);
@@ -204,10 +204,10 @@ Deno.test('troca direta entre done e cancelled: reaberta + novo final, com a dat
   await preparar();
   const id = await novaTarefa({ prazo: '2026-12-01 10:00-03' });
   // Cancelada "antes do prazo" (data informada), depois concluida direto, ja atrasada.
-  await q(`update public.tarefas set status = 'cancelled', concluida_em = '2026-11-30 10:00-03' where id = $1`, [id]);
+  await q(`update public.tarefas set status = 'cancelled', motivo_cancelamento = 'Prazo', concluida_em = '2026-11-30 10:00-03' where id = $1`, [id]);
   await q(`update public.tarefas set status = 'done' where id = $1`, [id]);
   const vConc = await versaoDe(id);
-  await q(`update public.tarefas set status = 'cancelled' where id = $1`, [id]);
+  await q(`update public.tarefas set status = 'cancelled', motivo_cancelamento = 'Prazo' where id = $1`, [id]);
   const vCanc = await versaoDe(id);
 
   const linhas = await outbox();
@@ -455,7 +455,7 @@ Deno.test('origem no evento: regra, propria (criou para si) e atribuida (criou p
   const atribuida = await tarefaDe(BIA.col);
   await q(`update public.tarefas set status = 'done' where id = any($1)`, [[deRegra, propria, atribuida]]);
   // cancelar e reabrir tambem levam a origem
-  await q(`update public.tarefas set status = 'cancelled' where id = $1`, [atribuida]);
+  await q(`update public.tarefas set status = 'cancelled', motivo_cancelamento = 'Valor' where id = $1`, [atribuida]);
 
   const linhas = await outbox();
   const origemDe = (tipo: string, id: string) =>

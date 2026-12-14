@@ -187,8 +187,9 @@ function toItemPatch(patch: UpdatePatch): Partial<WorkItem> {
   return out;
 }
 
-/** Converte a linha (com contato embutido) no WorkItem do front (etapa 13). */
-function toWorkItem(row: TaskRowWithContact): WorkItem {
+/** Converte a linha (com contato embutido) no WorkItem do front (etapa 13). A-04: a
+ *  coluna "Perdido / Cancelado" usa a mesma conversão. */
+export function toWorkItem(row: TaskRowWithContact): WorkItem {
   const { contact, ...rest } = row;
   return {
     ...rest,
@@ -434,6 +435,9 @@ export function useMyWorkItems(opts: UseMyWorkItemsOpts = {}) {
         toast.error('A coluna está cheia. Conclua ou mova um item antes.');
       else if ((err as { hint?: string }).hint === 'limite_por_pessoa')
         toast.error('O responsável já está no limite de tarefas em andamento deste quadro.');
+      // A-06: tarefa de regra (ou quadro que exige) só conclui com o resultado escrito.
+      else if ((err as { hint?: string }).hint === 'resultado_obrigatorio')
+        toast.error('Escreva o resultado no painel da tarefa antes de concluir.');
       else
         toast.error('Erro ao mover tarefa');
     },
@@ -490,27 +494,36 @@ export function useMyWorkItems(opts: UseMyWorkItemsOpts = {}) {
     invalidate();
   };
 
-  /** Cancelamento (D8): soft, com undo. `deleteItem` e alias disto. */
+  /** Cancelamento (D8): soft, com undo. `deleteItem` e alias disto.
+   *  A-04: com `motivo` (lista fechada do quadro), o banco confere e grava; sem
+   *  motivo (fonte do Zapp) o patch sai como antes, sem a chave nova. */
   const cancelMutation = useMutation({
-    mutationFn: async (item: WorkItem) => {
-      await fonte.atualizar(item.id, { status: 'cancelled', completed_at: new Date().toISOString() });
+    mutationFn: async ({ item, motivo }: { item: WorkItem; motivo?: string }) => {
+      await fonte.atualizar(item.id, {
+        status: 'cancelled',
+        completed_at: new Date().toISOString(),
+        ...(motivo ? { motivo_cancelamento: motivo } : {}),
+      });
     },
-    onMutate: async (item) => {
+    onMutate: async ({ item }) => {
       const snapshot = await beginOptimistic();
       patchCache((list) => list.map((i) => (i.id === item.id ? applyTransition(i, 'cancelled') : i)));
       return { snapshot };
     },
-    onError: (_err, _vars, ctx) => {
+    onError: (err, _vars, ctx) => {
       if (ctx) rollback(ctx.snapshot);
-      toast.error('Erro ao remover tarefa');
+      const hint = (err as { hint?: string }).hint;
+      if (hint === 'motivo_cancelamento_obrigatorio' || hint === 'motivo_cancelamento_invalido')
+        toast.error('Escolha um motivo da lista do quadro para cancelar.');
+      else toast.error('Erro ao remover tarefa');
     },
     onSettled: () => invalidate(),
   });
 
-  const cancel = async (item: WorkItem) => {
-    await cancelMutation.mutateAsync(item);
+  const cancel = async (item: WorkItem, motivo?: string) => {
+    await cancelMutation.mutateAsync({ item, motivo });
     undoToast({
-      message: 'Tarefa removida',
+      message: motivo ? `Tarefa cancelada: ${motivo}` : 'Tarefa removida',
       onUndo: () => restoreSnapshot(item),
     });
   };

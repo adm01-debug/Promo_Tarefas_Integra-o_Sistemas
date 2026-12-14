@@ -59,6 +59,10 @@ export interface LinhaTarefa {
   campos_travados?: string[];
   /** A-05: coluna que a regra pediu e estava cheia (`tarefas.coluna_retida_id`). */
   coluna_retida_id?: string | null;
+  /** A-04: motivo da perda, da lista fechada do quadro (`tarefas.motivo_cancelamento`). */
+  motivo_cancelamento?: string | null;
+  /** A-06: o que foi feito, ao concluir (`tarefas.resultado`). */
+  resultado?: string | null;
 }
 
 /** Colunas que o badge do menu lê. */
@@ -100,6 +104,8 @@ export type PatchTarefa = Partial<
     | 'completed_at'
     | 'started_at'
     | 'coluna_id'
+    | 'motivo_cancelamento'
+    | 'resultado'
   >
 >;
 
@@ -144,6 +150,55 @@ export interface FonteDeTarefas {
    * colunas padrão e o limite pessoal de 3, como no Zapp (`conversation_tasks`).
    */
   listarQuadros?(): Promise<ConfigQuadros>;
+  /**
+   * A-04 (opcional): a lista FECHADA de motivos de perda do quadro (a própria ou,
+   * sem ela, a padrão: Valor, Prazo, Atendimento, Desistiu). Com este método,
+   * "Cancelar" abre a escolha do motivo, que o banco confere; sem ele (Zapp),
+   * cancelar segue como antes.
+   */
+  motivosCancelamento?(quadroId: string | null): Promise<string[]>;
+  /** A-04 (opcional): tarefas canceladas desde `desde` (ISO), para a coluna "Perdido / Cancelado". */
+  listarCanceladas?(desde: string): Promise<LinhaTarefa[]>;
+  /** A-06 (opcional): checklist, comentários, anexos, histórico, resultado e tempo no painel. */
+  painel?: FonteDoPainel;
+}
+
+// ---------------------------------------------------------------------------
+// A-06: o painel da tarefa (só a fonte da tabela `tarefas`)
+// ---------------------------------------------------------------------------
+
+export interface ItemChecklistPainel { id: string; item: string; obrigatorio: boolean; feito: boolean; posicao: number }
+export interface ComentarioPainel { id: string; autor_id: string; texto: string; mencoes: string[]; criado_em: string }
+export interface AnexoPainel {
+  id: string; nome: string | null; tipo: string | null; tamanho_bytes: number | null;
+  hash_sha256: string | null; enviado_por_id: string; criado_em: string;
+}
+/** Linha do histórico (`tarefa_eventos`): `dados` traz status, coluna, motivo, resultado e cronômetro. */
+export interface EventoPainel { seq: number; tipo: string; autor_id: string | null; dados: Record<string, unknown>; criado_em: string }
+
+export interface DadosDoPainel {
+  checklist: ItemChecklistPainel[];
+  comentarios: ComentarioPainel[];
+  anexos: AnexoPainel[];
+  historico: EventoPainel[];
+  resultado: string | null;
+  estimativa_minutos: number | null;
+  tempo_gasto_minutos: number;
+  cronometro_iniciado_em: string | null;
+}
+
+export interface FonteDoPainel {
+  carregar(tarefaId: string): Promise<DadosDoPainel>;
+  adicionarItem(tarefaId: string, item: string, obrigatorio: boolean): Promise<void>;
+  marcarItem(itemId: string, feito: boolean, autorId: string): Promise<void>;
+  comentar(tarefaId: string, autorId: string, texto: string, mencoes: string[]): Promise<void>;
+  /** Sobe para o Storage (`<tarefa>/<sha256>-<nome>`, até 25 MB) e registra o anexo. */
+  anexar(tarefaId: string, autorId: string, arquivo: File): Promise<void>;
+  salvarResultado(tarefaId: string, resultado: string | null): Promise<void>;
+  salvarEstimativa(tarefaId: string, minutos: number | null): Promise<void>;
+  cronometro(tarefaId: string, acao: 'iniciar' | 'pausar' | 'lancar', minutos?: number): Promise<void>;
+  /** Colegas citáveis com `@nome` (quem sabe os nomes é o hospedeiro, pelo DP). */
+  listarColegas?(): Promise<Array<{ id: string; nome: string }>>;
 }
 
 // ---------------------------------------------------------------------------
@@ -222,4 +277,9 @@ export function obterAdaptadorTarefas(): AdaptadorTarefas {
     );
   }
   return atual;
+}
+
+/** A-06: painel da fonte registrada, sem lançar quando não há registro (o Sheet monta sozinho em testes e no exemplo). */
+export function painelDaFonte(): FonteDoPainel | undefined {
+  return atual?.fonte.painel;
 }

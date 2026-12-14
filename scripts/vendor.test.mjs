@@ -6,7 +6,7 @@ import path from 'node:path';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { sincronizar } from './vendor-sync.mjs';
+import { sincronizar, PASTAS } from './vendor-sync.mjs';
 import { conferir, NOME_DO_LOCK } from './check-promo-tarefas.mjs';
 import { verificar } from './check-isolamento.mjs';
 
@@ -89,7 +89,9 @@ test('sem lock a checagem reprova', () => {
 });
 
 test('vendor-sync recusa árvore suja sem --permitir-sujo', () => {
-  const sujo = execFileSync('git', ['status', '--porcelain', '--', 'src', 'edge', 'sql', 'VERSION'], { cwd: RAIZ, encoding: 'utf8' }).trim();
+  // Mesmas pastas que `sincronizar` vigia: a checagem tem de olhar o que o
+  // código olha, senão uma árvore suja só em `edge/testes` reprova este teste.
+  const sujo = execFileSync('git', ['status', '--porcelain', '--', ...Object.keys(PASTAS), 'VERSION'], { cwd: RAIZ, encoding: 'utf8' }).trim();
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'promo-tarefas-host-'));
   if (sujo) assert.throws(() => sincronizar({ raizDestino: dir }), /não commitadas/);
   else assert.doesNotThrow(() => sincronizar({ raizDestino: dir }));

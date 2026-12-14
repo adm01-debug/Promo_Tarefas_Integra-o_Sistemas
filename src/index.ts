@@ -24,6 +24,14 @@ export {
   type NavegacaoDoHospedeiro,
   type NotificacoesDoHospedeiro,
   type CabecalhoProps,
+  // A-06: painel da tarefa
+  painelDaFonte,
+  type FonteDoPainel,
+  type DadosDoPainel,
+  type ItemChecklistPainel,
+  type ComentarioPainel,
+  type AnexoPainel,
+  type EventoPainel,
 } from './adapter';
 export {
   criarFonteConversationTasks,
@@ -34,6 +42,11 @@ export {
 export { criarFonteTarefas, type OpcoesFonteTarefas } from './adapters/supabaseTarefas';
 export { useQuadros, quadrosKey, type QuadrosDoUsuario } from './hooks/tasks/useQuadros';
 export { QuadroSelector, CHAVE_SEM_QUADRO } from './components/tasks/board/QuadroSelector';
+// A-04: perda com motivo; A-06: painel (checklist, comentários, anexos, histórico, resultado, tempo)
+export { criarPainelTarefas, BUCKET_ANEXOS } from './adapters/supabaseTarefasPainel';
+export { usePedeMotivo, useMotivosCancelamento, usePerdidos, perdidosKey, motivosKey, JANELA_PERDIDOS_DIAS } from './hooks/tasks/usePerda';
+export { CancelarTarefaDialog } from './components/tasks/shared/CancelarTarefaDialog';
+export { PainelColaboracao, painelKey } from './components/tasks/shared/sheet/PainelColaboracao';
 
 // Tela e peças
 export { TasksModule } from './components/tasks/TasksModule';
