@@ -194,7 +194,7 @@ test('propriedade opcional nova na mesma versão é compatível', () => {
 test('o script sai 0 no repo e 1 com o tipo no stderr quando falta o schema', () => {
   const ok = spawnSync(process.execPath, ['scripts/check-contratos.mjs'], { cwd: RAIZ, encoding: 'utf8' });
   assert.equal(ok.status, 0, ok.stderr);
-  assert.match(ok.stdout, /43 contrato\(s\) conferido\(s\)/);
+  assert.match(ok.stdout, /45 contrato\(s\) conferido\(s\)/);
 
   const dir = copia();
   fs.cpSync(path.join(RAIZ, 'scripts'), path.join(dir, 'scripts'), { recursive: true });
