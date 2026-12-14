@@ -144,6 +144,18 @@ create table if not exists public.evento_publicacao_falha (
 );
 create index if not exists evento_publicacao_falha_vez_idx
   on public.evento_publicacao_falha (criado_em desc);
+-- 0.19.1: a tentativa guardava só tipo e chave; o FATO (dados e ids) ia embora, e
+-- quem publicou antes de o destino existir não tinha como reenviar. Agora o
+-- conteúdo fica junto e eventos_republicar_sem_destino() o devolve para a fila
+-- quando o destino passa a existir. Linhas anteriores a esta versão ficam com
+-- `dados` nulo: continuam contadas, mas não há o que republicar.
+alter table public.evento_publicacao_falha
+  add column if not exists versao         int,
+  add column if not exists dados          jsonb,
+  add column if not exists ids            jsonb,
+  add column if not exists republicado_em timestamptz;
+create index if not exists evento_publicacao_falha_aberta_idx
+  on public.evento_publicacao_falha (tipo, id) where republicado_em is null;
 
 -- -----------------------------------------------------------------------------
 -- 4. Funções
@@ -191,8 +203,9 @@ begin
     select 1 from public.evento_destinos d
      where d.ativo and (p_tipo = any (d.tipos) or '*' = any (d.tipos))
   ) then
-    insert into public.evento_publicacao_falha (tipo, chave_negocio, origem, motivo)
-    values (p_tipo, v_chave, p_origem, 'sem_destino');
+    insert into public.evento_publicacao_falha (tipo, chave_negocio, origem, motivo, versao, dados, ids)
+    values (p_tipo, v_chave, p_origem, 'sem_destino', p_versao,
+            coalesce(p_dados, '{}'::jsonb), coalesce(p_ids, '{}'::jsonb));
     raise warning 'sem_destino_ativo: %', p_tipo;
     return null;
   end if;
@@ -417,9 +430,60 @@ $$;
 revoke all on function public.eventos_reenviar_janela(text, timestamptz, timestamptz) from public, anon, authenticated;
 grant execute on function public.eventos_reenviar_janela(text, timestamptz, timestamptz) to service_role;
 
+-- Publicação que ficou sem destino (seção 3.1) volta para a fila quando o destino
+-- passa a existir: sistema novo entrando, destino reativado, tipo acrescentado à
+-- assinatura. Republica pelo mesmo eventos_publicar, então a chave de negócio
+-- continua valendo: a mesma tentativa registrada duas vezes vira UM evento. Só
+-- pega o que já tem destino ativo; o resto fica esperando. Devolve quantos
+-- registros foram resolvidos. p_tipo nulo = todos os tipos.
+create or replace function public.eventos_republicar_sem_destino(
+  p_tipo text default null,
+  p_limite int default 500
+)
+returns int
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  r record;
+  v_id uuid;
+  v_n int := 0;
+begin
+  if p_limite is null or p_limite < 1 then
+    raise exception 'limite_invalido' using errcode = '22023';
+  end if;
+  for r in
+    select f.id, f.tipo, f.origem, f.dados, f.ids, f.chave_negocio, f.versao
+      from public.evento_publicacao_falha f
+     where f.motivo = 'sem_destino'
+       and f.republicado_em is null
+       and f.dados is not null
+       and (p_tipo is null or f.tipo = p_tipo)
+       and exists (select 1 from public.evento_destinos d
+                    where d.ativo and (f.tipo = any (d.tipos) or '*' = any (d.tipos)))
+     order by f.id
+     limit p_limite
+       for update of f skip locked
+  loop
+    v_id := public.eventos_publicar(r.tipo, r.origem, r.dados, r.ids, r.chave_negocio, coalesce(r.versao, 1));
+    if v_id is not null then
+      update public.evento_publicacao_falha
+         set republicado_em = now(), evento_id = v_id
+       where id = r.id;
+      v_n := v_n + 1;
+    end if;
+  end loop;
+  return v_n;
+end;
+$$;
+revoke all on function public.eventos_republicar_sem_destino(text, int) from public, anon, authenticated;
+grant execute on function public.eventos_republicar_sem_destino(text, int) to service_role;
+
 -- -----------------------------------------------------------------------------
 -- 4.2 Saúde da fila (E016): uma linha por destino. `sem_destino` é o total de
---     publicações que não tinham destino ativo — essas não têm destino por
+--     publicações que não tinham destino ativo e ainda não foram republicadas
+--     (eventos_republicar_sem_destino) — essas não têm destino por
 --     definição, então o número repete em todas as linhas de propósito.
 --     `idade_minutos` é a idade da mensagem mais velha ainda por entregar.
 -- -----------------------------------------------------------------------------
@@ -429,7 +493,7 @@ select d.nome                                                           as desti
        count(*) filter (where e.status = 'pendente')                    as pendentes,
        count(*) filter (where e.status in ('erro', 'enviando') and e.ultimo_erro is not null) as com_erro,
        count(*) filter (where e.status = 'morto')                       as mortos,
-       (select count(*) from public.evento_publicacao_falha f where f.motivo = 'sem_destino') as sem_destino,
+       (select count(*) from public.evento_publicacao_falha f where f.motivo = 'sem_destino' and f.republicado_em is null) as sem_destino,
        coalesce(round(extract(epoch from (now() - min(o.ocorrido_em)
          filter (where e.status in ('pendente', 'erro', 'enviando')))) / 60.0, 2), 0) as idade_minutos
   from public.evento_destinos d
