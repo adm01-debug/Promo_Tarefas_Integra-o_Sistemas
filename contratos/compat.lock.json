@@ -1079,6 +1079,27 @@
     ],
     "enums": {}
   },
+  "singu.carteira.transferida@1": {
+    "obrigatorios": [
+      "singu.carteira.transferida.dados",
+      "singu.carteira.transferida.dados.transferencia_id",
+      "singu.carteira.transferida.dados.transferida_em",
+      "singu.carteira.transferida.ids",
+      "singu.carteira.transferida.ids.singu_empresa_id"
+    ],
+    "propriedades": [
+      "singu.carteira.transferida.dados",
+      "singu.carteira.transferida.dados.motivo",
+      "singu.carteira.transferida.dados.transferencia_id",
+      "singu.carteira.transferida.dados.transferida_em",
+      "singu.carteira.transferida.dados.vendedor_anterior_colaborador_id",
+      "singu.carteira.transferida.dados.vendedor_colaborador_id",
+      "singu.carteira.transferida.ids",
+      "singu.carteira.transferida.ids.dp_colaborador_id",
+      "singu.carteira.transferida.ids.singu_empresa_id"
+    ],
+    "enums": {}
+  },
   "tarefa.atrasada@1": {
     "obrigatorios": [
       "tarefa.atrasada.dados",
@@ -1136,6 +1157,41 @@
       "tarefa.atualizada.ids.tarefa_dono_id"
     ],
     "enums": {}
+  },
+  "tarefa.aviso@1": {
+    "obrigatorios": [
+      "tarefa.aviso.dados",
+      "tarefa.aviso.dados.canal",
+      "tarefa.aviso.dados.modelo_id",
+      "tarefa.aviso.dados.robo_id",
+      "tarefa.aviso.dados.sistema_dono",
+      "tarefa.aviso.dados.texto",
+      "tarefa.aviso.dados.titulo",
+      "tarefa.aviso.ids",
+      "tarefa.aviso.ids.dp_colaborador_id",
+      "tarefa.aviso.ids.tarefa_dono_id"
+    ],
+    "propriedades": [
+      "tarefa.aviso.dados",
+      "tarefa.aviso.dados.canal",
+      "tarefa.aviso.dados.modelo_id",
+      "tarefa.aviso.dados.modelo_nome",
+      "tarefa.aviso.dados.robo_id",
+      "tarefa.aviso.dados.robo_nome",
+      "tarefa.aviso.dados.sistema_dono",
+      "tarefa.aviso.dados.texto",
+      "tarefa.aviso.dados.titulo",
+      "tarefa.aviso.ids",
+      "tarefa.aviso.ids.dp_colaborador_id",
+      "tarefa.aviso.ids.tarefa_dono_id"
+    ],
+    "enums": {
+      "tarefa.aviso.dados.canal": [
+        "email",
+        "interno",
+        "whatsapp"
+      ]
+    }
   },
   "tarefa.cancelada@1": {
     "obrigatorios": [
@@ -1305,6 +1361,43 @@
       "tarefa.reaberta.dados.status_anterior": [
         "cancelled",
         "done"
+      ]
+    }
+  },
+  "tarefa.solicitada@1": {
+    "obrigatorios": [
+      "tarefa.solicitada.dados",
+      "tarefa.solicitada.dados.sistema_destino",
+      "tarefa.solicitada.dados.sistema_dono",
+      "tarefa.solicitada.dados.solicitacao_id",
+      "tarefa.solicitada.dados.titulo",
+      "tarefa.solicitada.ids",
+      "tarefa.solicitada.ids.tarefa_mae_id"
+    ],
+    "propriedades": [
+      "tarefa.solicitada.dados",
+      "tarefa.solicitada.dados.descricao",
+      "tarefa.solicitada.dados.prazo_horas_uteis",
+      "tarefa.solicitada.dados.prioridade",
+      "tarefa.solicitada.dados.responsavel",
+      "tarefa.solicitada.dados.robo_id",
+      "tarefa.solicitada.dados.sistema_destino",
+      "tarefa.solicitada.dados.sistema_dono",
+      "tarefa.solicitada.dados.solicitacao_id",
+      "tarefa.solicitada.dados.time_id",
+      "tarefa.solicitada.dados.tipo",
+      "tarefa.solicitada.dados.titulo",
+      "tarefa.solicitada.ids",
+      "tarefa.solicitada.ids.pedido_id",
+      "tarefa.solicitada.ids.tarefa_mae_id"
+    ],
+    "enums": {
+      "tarefa.solicitada.dados.prioridade": [
+        "high",
+        "low",
+        "medium",
+        "null",
+        "urgent"
       ]
     }
   },
