@@ -199,6 +199,51 @@ Deno.test('destino inativo conta como sem destino', async () => {
   assertEquals(await n(`select count(*) as n from public.evento_publicacao_falha where motivo = 'sem_destino'`), 1);
 });
 
+Deno.test('sem destino guarda dados e ids; quando o destino passa a existir, republica uma vez só', async () => {
+  await preparar(['pedido.criado']);
+  const chave = 'compra:9:parcela:1:pagamento:p9';
+  const pub = () => q<{ id: string | null }>(
+    `select public.eventos_publicar('pagamento.efetuado', 'finance', $1::jsonb, $2::jsonb, $3, 1) as id`,
+    [JSON.stringify({ valor: 150.5, parcela_numero: 1 }), JSON.stringify({ supply_pedido_compra_id: 'c9' }), chave]);
+  assertEquals((await pub())[0].id, null);
+  assertEquals((await pub())[0].id, null, 'a mesma tentativa de novo: segue sem destino');
+  const falhas = await q<{ dados: Record<string, unknown>; ids: Record<string, unknown>; versao: number }>(
+    `select dados, ids, versao from public.evento_publicacao_falha order by id`);
+  assertEquals(falhas.length, 2);
+  assertEquals(falhas[0].dados, { valor: 150.5, parcela_numero: 1 });
+  assertEquals(falhas[0].ids, { supply_pedido_compra_id: 'c9' });
+  assertEquals(falhas[0].versao, 1);
+
+  // Ainda sem destino para o tipo: nada a republicar, nada some.
+  assertEquals(await n(`select public.eventos_republicar_sem_destino() as n`), 0);
+  assertEquals(await n(`select count(*) as n from public.outbox`), 0);
+
+  await q(`update public.evento_destinos set tipos = array['pedido.criado', 'pagamento.efetuado']`);
+  assertEquals(await n(`select public.eventos_republicar_sem_destino('pagamento.efetuado') as n`), 2,
+    'os dois registros da mesma tentativa ficam resolvidos');
+  const eventos = await q<{ dados: Record<string, unknown>; ids: Record<string, unknown>; origem: string; chave_unica: string }>(
+    `select dados, ids, origem, chave_unica from public.outbox`);
+  assertEquals(eventos.length, 1, 'a chave de negócio segura: um evento só');
+  assertEquals(eventos[0], { dados: { valor: 150.5, parcela_numero: 1 }, ids: { supply_pedido_compra_id: 'c9' }, origem: 'finance', chave_unica: chave });
+  assertEquals(await n(`select count(*) as n from public.outbox_entregas where status = 'pendente'`), 1);
+  assertEquals(await n(`select count(*) as n from public.evento_publicacao_falha where republicado_em is null`), 0);
+  assertEquals(await n(`select count(*) as n from public.evento_publicacao_falha f join public.outbox o on o.evento_id = f.evento_id`), 2);
+  assertEquals(await n(`select sem_destino as n from public.evento_fila_saude`), 0, 'republicado sai da conta de sem_destino');
+
+  assertEquals(await n(`select public.eventos_republicar_sem_destino() as n`), 0, 'segunda passada não republica nada');
+  assertEquals(await n(`select count(*) as n from public.outbox_entregas`), 1);
+});
+
+Deno.test('republicar sem destino: registro antigo sem dados fica contado e não é republicado', async () => {
+  await preparar(['pagamento.efetuado']);
+  await q(`insert into public.evento_publicacao_falha (tipo, chave_negocio, origem, motivo)
+           values ('pagamento.efetuado', 'compra:8:parcela:1:pagamento:p8', 'finance', 'sem_destino')`);
+  assertEquals(await n(`select public.eventos_republicar_sem_destino() as n`), 0);
+  assertEquals(await n(`select count(*) as n from public.outbox`), 0);
+  assertEquals(await n(`select sem_destino as n from public.evento_fila_saude`), 1);
+  await assertRejects(() => q(`select public.eventos_republicar_sem_destino(null, 0)`), Error, 'limite_invalido');
+});
+
 // =============================================================================
 // 4. A view que o operador olha
 // =============================================================================
