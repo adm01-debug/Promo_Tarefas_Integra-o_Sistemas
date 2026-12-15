@@ -180,7 +180,7 @@ Deno.test('calendario.feriado.criado espelha o dia e calendario.feriado.removido
     { nome: 'Tiradentes', origem: 'nacional' });
   assertEquals((await q<{ u: boolean }>(`select public.tarefas_eh_dia_util('2027-04-21') as u`))[0].u, false);
 
-  // Correção do nome pelo mesmo dia: atualiza, não duplica (data é a chave).
+  // Correção do nome pelo mesmo dia: atualiza, não duplica (sem id do DP, a chave é data + lugar).
   await processar('30000000-0000-4000-8000-00000000000b', 'calendario.feriado.criado',
     { data: '2027-04-21', nome: 'Tiradentes (corrigido)' });
   const linhas = await q<{ nome: string }>(`select nome from public.tarefa_feriados where data = '2027-04-21'`);
@@ -195,7 +195,10 @@ Deno.test('calendario.feriado.criado espelha o dia e calendario.feriado.removido
     `select nome from public.tarefa_feriados where data = '2027-04-21'`))[0].nome, 'Tiradentes (corrigido)');
 
   await processar('30000000-0000-4000-8000-00000000000c', 'calendario.feriado.removido', { data: '2027-04-21' });
-  assertEquals((await q(`select 1 from public.tarefa_feriados where data = '2027-04-21'`)).length, 0);
+  // Remoção não apaga: a linha fica com `removido_em` e o dia volta a ser útil.
+  assertEquals((await q<{ ativo: boolean }>(
+    `select removido_em is null as ativo from public.tarefa_feriados where data = '2027-04-21'`)), [{ ativo: false }]);
+  assertEquals((await q<{ u: boolean }>(`select public.tarefas_eh_dia_util('2027-04-21') as u`))[0].u, true);
 });
 
 Deno.test('evento de calendário sem data é recusado', async () => {

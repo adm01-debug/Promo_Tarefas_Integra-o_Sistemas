@@ -17,10 +17,19 @@ O dono do calendário é o **Departamento Pessoal V3**. Nenhum feriado fica no c
 | Onde roda | Fonte |
 |---|---|
 | Banco do sistema | espelho `public.tarefa_feriados`, alimentado pelos eventos `calendario.feriado.criado` e `calendario.feriado.removido` que chegam pelo `tarefas-inbox` (com `uf` e `cidade`). Leia com `tarefas_feriados_do_espelho(uf, cidade)`. |
-| Edge (Deno) | o mesmo espelho: `select data, origem, uf, cidade from tarefa_feriados` e passe a lista às funções. |
+| Edge (Deno) | o mesmo espelho: `select data, origem, uf, cidade from tarefa_feriados where removido_em is null` e passe a lista às funções. |
 | Tela | a lista que a leitura assinada `calendario-api` do DP (ação `feriados`) devolve, ou a do espelho. |
 
 Sem local, a lista inteira conta (é o calendário da empresa). Com local, ficam os nacionais e os do estado/cidade: `feriadosDoLocal(lista, { uf, cidade })` no TypeScript, `tarefas_feriados_do_espelho('GO', 'Goiânia')` no SQL. O nome da cidade é comparado como o DP escreve (maiúscula não importa; acento conta).
+
+### Uma linha por feriado do DP (0.19.6)
+
+- A chave do espelho é o **id do feriado no DP** (`dp_feriado_id`, o `ids.dp_feriado_id` do contrato; `dados.feriado_id` também é aceito). Dois feriados locais no mesmo dia — cidades ou estados diferentes — são duas linhas, cada uma com o seu `uf`/`cidade`.
+- `calendario.feriado.removido` **não apaga**: marca `removido_em` só na linha daquele id. Linha com `removido_em` não conta em nenhuma função de dia útil nem aparece para `authenticated`; leitura direta com `service_role` precisa de `where removido_em is null`.
+- Evento repetido do mesmo id não duplica; `criado` depois de `removido` do mesmo id reativa a mesma linha.
+- Linha gravada antes da 0.19.6 (sem id) **continua valendo** como está. Quando o DP reenvia o `criado` daquele feriado (mesmo dia, `uf` e `cidade`), a linha ganha o id; uma remoção com id que o espelho não conhece vale para a linha sem id do mesmo dia e lugar — nunca para a de outra cidade.
+- Evento sem id (formato antigo) usa a chave data + `uf` + `cidade`.
+- A mesma data pode aparecer em mais de uma linha: `tarefas_feriados_do_espelho` já devolve cada dia uma vez.
 
 ## As três formas (mesmo resultado, mesmos testes)
 
@@ -92,5 +101,4 @@ select public.tarefas_ajustar_para_janela(now(), public.tarefas_feriados_do_espe
 
 ## Limites conhecidos
 
-- O espelho `tarefa_feriados` tem **uma linha por data**: dois feriados locais de cidades diferentes no mesmo dia ficam com o local do último evento, e remover um tira o dia. Não afeta o calendário da empresa (sem local, toda data conta).
 - Entrada fora da faixa (n negativo, mais de 3.700 dias, mais de 20.000 horas, janela invertida) é recusada: `RangeError` no TypeScript, `22023` no SQL.
