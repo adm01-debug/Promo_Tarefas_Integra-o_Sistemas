@@ -110,6 +110,34 @@
             },
             "valor_unitario": {
               "type": "number"
+            },
+            "gifts_item_id": {
+              "type": "string",
+              "minLength": 1,
+              "description": "id do item vendido no Gifts (linha do orcamento); com gifts_variante_id (cor/variante) diz o que foi vendido sem texto livre"
+            },
+            "personalizacoes": {
+              "type": "array",
+              "description": "pares tecnica x local x quantidade do item, um objeto por gravacao (em vez de texto livre 'A + B'); cada objeto traz os tres campos (nao estao em `required` porque a trava de compatibilidade nao aceita obrigatorio novo na v1); ausente = item sem personalizacao ou produtor antigo, que segue mandando gifts_tecnica_id",
+              "items": {
+                "type": "object",
+                "additionalProperties": true,
+                "properties": {
+                  "gifts_tecnica_id": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "local": {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": "local da gravacao no produto"
+                  },
+                  "quantidade": {
+                    "type": "number",
+                    "description": "pecas que recebem esta tecnica neste local"
+                  }
+                }
+              }
             }
           }
         }
