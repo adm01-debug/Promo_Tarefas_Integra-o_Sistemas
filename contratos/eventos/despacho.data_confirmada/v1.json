@@ -38,7 +38,8 @@
         "despacho_limite": {
           "type": "string",
           "minLength": 10,
-          "description": "ultimo dia de despacho confirmado pela logistica, em AAAA-MM-DD (o validador do kit so confere uuid e date-time)"
+          "format": "date",
+          "description": "ultimo dia de despacho confirmado pela logistica, em AAAA-MM-DD"
         },
         "ajustada": {
           "type": "boolean",

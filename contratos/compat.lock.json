@@ -1751,5 +1751,27 @@
         "prazo"
       ]
     }
+  },
+  "cliente.respondeu@1": {
+    "obrigatorios": [
+      "cliente.respondeu.dados",
+      "cliente.respondeu.dados.recebido_em",
+      "cliente.respondeu.ids",
+      "cliente.respondeu.ids.zapp_conversa_id",
+      "cliente.respondeu.ids.zapp_mensagem_id"
+    ],
+    "propriedades": [
+      "cliente.respondeu.dados",
+      "cliente.respondeu.dados.canal",
+      "cliente.respondeu.dados.recebido_em",
+      "cliente.respondeu.ids",
+      "cliente.respondeu.ids.gifts_orcamento_id",
+      "cliente.respondeu.ids.singu_contato_id",
+      "cliente.respondeu.ids.singu_empresa_id",
+      "cliente.respondeu.ids.zapp_conexao_id",
+      "cliente.respondeu.ids.zapp_conversa_id",
+      "cliente.respondeu.ids.zapp_mensagem_id"
+    ],
+    "enums": {}
   }
 }

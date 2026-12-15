@@ -585,6 +585,18 @@
       ],
       "chave_negocio": "excecao:{gifts_excecao_id}:decidida",
       "schema": "contratos/eventos/excecao_comercial.decidida/v1.json"
+    },
+    {
+      "tipo": "cliente.respondeu",
+      "versao": 1,
+      "evento_matriz": 0,
+      "dono": "Zapp_Web_V2",
+      "destinos": [
+        "Promo_Champions_V2.1",
+        "Promo_Gifts_V4"
+      ],
+      "chave_negocio": "resposta:{zapp_mensagem_id}",
+      "schema": "contratos/eventos/cliente.respondeu/v1.json"
     }
   ]
 }
