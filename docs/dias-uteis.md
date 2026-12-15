@@ -16,7 +16,7 @@ O dono do calendário é o **Departamento Pessoal V3**. Nenhum feriado fica no c
 
 | Onde roda | Fonte |
 |---|---|
-| Banco do sistema | espelho `public.tarefa_feriados`, alimentado pelos eventos `calendario.feriado.criado` e `calendario.feriado.removido` que chegam pelo `tarefas-inbox` (com `uf` e `cidade`). Leia com `tarefas_feriados_do_espelho(uf, cidade)`. |
+| Banco do sistema | espelho `public.tarefa_feriados`, alimentado pelos eventos `calendario.feriado.criado`, `calendario.feriado.alterado` e `calendario.feriado.removido` que chegam pelo `tarefas-inbox` (com `uf` e `cidade`). Leia com `tarefas_feriados_do_espelho(uf, cidade)`. |
 | Edge (Deno) | o mesmo espelho: `select data, origem, uf, cidade from tarefa_feriados where removido_em is null` e passe a lista às funções. |
 | Tela | a lista que a leitura assinada `calendario-api` do DP (ação `feriados`) devolve, ou a do espelho. |
 
@@ -30,6 +30,14 @@ Sem local, a lista inteira conta (é o calendário da empresa). Com local, ficam
 - Linha gravada antes da 0.19.6 (sem id) **continua valendo** como está. Quando o DP reenvia o `criado` daquele feriado (mesmo dia, `uf` e `cidade`), a linha ganha o id; uma remoção com id que o espelho não conhece vale para a linha sem id do mesmo dia e lugar — nunca para a de outra cidade.
 - Evento sem id (formato antigo) usa a chave data + `uf` + `cidade`.
 - A mesma data pode aparecer em mais de uma linha: `tarefas_feriados_do_espelho` já devolve cada dia uma vez.
+
+### Feriado alterado no DP (0.19.8)
+
+- `calendario.feriado.alterado` **regrava a linha daquele id** (`dp_feriado_id`; `dados.feriado_id` também é aceito) com a data, o nome, a origem, a `uf` e a `cidade` do evento — nunca cria segunda linha. Mudou a data: o dia antigo volta a ser útil e o novo deixa de ser. `uf`/`cidade` ausentes limpam o lugar (o feriado vira nacional).
+- **Não reativa**: se a linha estava com `removido_em`, os dados mudam e ela segue fora da conta. Só o `criado` reativa (e já encontra a data nova).
+- Id que o espelho ainda não conhece (evento fora de ordem): entra como linha nova e ativa; o `criado` atrasado cai na mesma linha. Se no dia e lugar de destino há linha antiga (sem id), é ela que ganha o id, no estado em que está.
+- Feriado com id que muda para um dia e lugar onde já havia **linha antiga sem id**: vale a linha com id e a antiga recebe `removido_em` (nunca é apagada). Só quando a linha com id está ativa — feriado removido não derruba a linha antiga.
+- Evento repetido não duplica. `alterado` sem id é recusado (`calendario_feriado_alterado_sem_id`): sem id não há como saber qual linha mudou.
 
 ## As três formas (mesmo resultado, mesmos testes)
 
