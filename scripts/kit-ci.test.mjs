@@ -145,6 +145,84 @@ test('copia atrasada em relacao ao kit sai 1 com kit_atrasado e os arquivos', ()
   assert.match(r.saida, /ERRO kit_atrasado 0\.1\.0 < 0\.2\.0: src\/a\.ts/);
 });
 
+/** Kit que publica `src` e `sql`; o consumidor de mentira só recebeu `src`. */
+function kitComDuasPastas(versaoAtual, manifestos) {
+  const base = fs.mkdtempSync(path.join(os.tmpdir(), 'kit-man-'));
+  fs.mkdirSync(path.join(base, 'manifesto'));
+  fs.writeFileSync(path.join(base, 'VERSION'), `${versaoAtual}\n`);
+  for (const [versao, { src, sql }] of Object.entries(manifestos)) {
+    fs.writeFileSync(path.join(base, 'manifesto', `${versao}.json`), JSON.stringify({
+      versao,
+      pastas: {
+        src: { destino: 'vendor/src', hash: 'x', arquivos: { 'a.ts': sha(src) } },
+        sql: { destino: 'vendor/sql', hash: 'x', arquivos: { 'modelo.sql': sha(sql) } },
+      },
+    }, null, 2));
+  }
+  return base;
+}
+
+test('pasta do kit que o sistema nunca recebeu (fora do lock) nao e acusada', () => {
+  const sistema = consumidorFalso('0.1.0', 'export const a = 1;\n');
+  const kit = kitComDuasPastas('0.1.0', { '0.1.0': { src: 'export const a = 1;\n', sql: 'select 1;\n' } });
+  const r = rodar(COPIA, [sistema, '--kit', kit]);
+  assert.equal(r.codigo, 0, r.saida);
+});
+
+test('arquivo do escopo do lock editado ou apagado continua acusado, e so ele', () => {
+  const kit = kitComDuasPastas('0.1.0', { '0.1.0': { src: 'export const a = 1;\n', sql: 'select 1;\n' } });
+  const editado = rodar(COPIA, [consumidorFalso('0.1.0', 'export const a = 1; // editado\n'), '--kit', kit]);
+  assert.equal(editado.codigo, 1);
+  assert.match(editado.saida, /ERRO hash_divergente src\/a\.ts/);
+  assert.doesNotMatch(editado.saida, /sql\//);
+
+  const sistema = consumidorFalso('0.1.0', 'export const a = 1;\n');
+  fs.rmSync(path.join(sistema, 'vendor', 'src', 'a.ts'));
+  const apagado = rodar(COPIA, [sistema, '--kit', kit]);
+  assert.equal(apagado.codigo, 1);
+  assert.match(apagado.saida, /ERRO hash_divergente src\/a\.ts \(apagado na cópia\)/);
+  assert.doesNotMatch(apagado.saida, /sql\//);
+});
+
+test('lock sem pastas (formato antigo) confere o manifesto inteiro, como antes', () => {
+  const sistema = consumidorFalso('0.1.0', 'export const a = 1;\n');
+  fs.writeFileSync(path.join(sistema, '.promo-tarefas.lock'), JSON.stringify({ versao: '0.1.0', commit: 'abc' }));
+  const kit = kitComDuasPastas('0.1.0', { '0.1.0': { src: 'export const a = 1;\n', sql: 'select 1;\n' } });
+  const r = rodar(COPIA, [sistema, '--kit', kit]);
+  assert.equal(r.codigo, 1);
+  assert.match(r.saida, /ERRO hash_divergente sql\/modelo\.sql \(apagado na cópia\)/);
+  assert.doesNotMatch(r.saida, /src\/a\.ts/);
+});
+
+test('pasta que o lock declara e o manifesto nao publica reprova', () => {
+  const sistema = consumidorFalso('0.1.0', 'export const a = 1;\n');
+  const kit = kitComManifestos('0.1.0', { '0.1.0': 'export const a = 1;\n' });
+  const lock = JSON.parse(fs.readFileSync(path.join(sistema, '.promo-tarefas.lock'), 'utf8'));
+  lock.pastas.inventada = { destino: 'vendor/inventada', hash: 'x', arquivos: {} };
+  fs.writeFileSync(path.join(sistema, '.promo-tarefas.lock'), JSON.stringify(lock));
+  const r = rodar(COPIA, [sistema, '--kit', kit]);
+  assert.equal(r.codigo, 1);
+  assert.match(r.saida, /ERRO pasta_ausente_no_manifesto inventada/);
+});
+
+test('kit_atrasado lista so o que mudou no escopo e diz como atualizar a copia', () => {
+  const sistema = consumidorFalso('0.1.0', 'export const a = 1;\n');
+  const kit = kitComDuasPastas('0.2.0', {
+    '0.1.0': { src: 'export const a = 1;\n', sql: 'select 1;\n' },
+    '0.2.0': { src: 'export const a = 2;\n', sql: 'select 2;\n' },
+  });
+  const r = rodar(COPIA, [sistema, '--kit', kit]);
+  assert.equal(r.codigo, 1);
+  assert.match(r.saida, /ERRO kit_atrasado 0\.1\.0 < 0\.2\.0: src\/a\.ts\n/);
+  assert.match(r.saida, /node scripts\/vendor-sync\.mjs .+ --pastas=src\n/);
+});
+
+test('--kit sem caminho sai 2 e mostra o uso', () => {
+  const r = rodar(COPIA, [consumidorFalso('0.1.0', 'export const a = 1;\n'), '--kit']);
+  assert.equal(r.codigo, 2);
+  assert.match(r.saida, /uso: node scripts\/check-promo-tarefas\.mjs \[raiz-do-sistema\] --kit </);
+});
+
 test('o kit real gera uma copia que passa pela conferencia de manifesto', () => {
   const destino = fs.mkdtempSync(path.join(os.tmpdir(), 'vendor-'));
   assert.equal(rodar(path.join(AQUI, 'vendor-sync.mjs'), [destino]).codigo, 0);
