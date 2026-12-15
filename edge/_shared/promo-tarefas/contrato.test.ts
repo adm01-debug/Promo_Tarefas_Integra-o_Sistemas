@@ -744,7 +744,7 @@ Deno.test('pedido.criado: item com gifts_item_id e personalizacoes passa; sem el
   assertEquals(validarContrato('pedido.criado', 1, PEDIDO_CRIADO).ok, true);
   const item = {
     ...PEDIDO_CRIADO.dados.item, gifts_item_id: UUID_A, gifts_variante_id: UUID_B,
-    personalizacoes: [{ gifts_tecnica_id: UUID_A, local: 'frente', quantidade: 100 }],
+    personalizacoes: [{ gifts_tecnica_id: UUID_A, gifts_area_id: UUID_A, quantidade: 100 }],
   };
   const r = validarContrato('pedido.criado', 1, { ...PEDIDO_CRIADO, dados: { ...PEDIDO_CRIADO.dados, item } });
   assertEquals(r.ok, true, erro(r));

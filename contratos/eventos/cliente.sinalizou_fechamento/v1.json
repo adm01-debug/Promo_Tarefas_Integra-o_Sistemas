@@ -30,7 +30,11 @@
           "type": "string",
           "minLength": 1
         },
-        "singu_cliente_id": {
+        "singu_empresa_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "singu_contato_id": {
           "type": "string",
           "minLength": 1
         },

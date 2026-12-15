@@ -528,6 +528,7 @@
       "destinos": [
         "Promo_Champions_V2.1"
       ],
+      "chave_negocio": "sinal:{zapp_mensagem_id}",
       "schema": "contratos/eventos/cliente.sinalizou_fechamento/v1.json"
     }
   ]
