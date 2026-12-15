@@ -76,6 +76,53 @@
         },
         "valor_total": {
           "type": "number"
+        },
+        "frete": {
+          "type": "object",
+          "description": "frete do orcamento conforme a politica de frete ao cliente (15/12/2026), em reais; opcional",
+          "properties": {
+            "estimado": {
+              "type": "number",
+              "minimum": 0,
+              "description": "custo de frete estimado no orcamento"
+            },
+            "cobrado": {
+              "type": "number",
+              "minimum": 0,
+              "description": "parte do frete cobrada do cliente"
+            },
+            "assumido": {
+              "type": "number",
+              "minimum": 0,
+              "description": "parte do frete que a Promo absorve"
+            },
+            "champions_frete_avaliacao_id": {
+              "type": "string",
+              "minLength": 1,
+              "description": "registro da politica de frete aplicada, no Champions"
+            }
+          },
+          "additionalProperties": false
+        },
+        "prazo": {
+          "type": "object",
+          "description": "prazo de entrega prometido no orcamento conforme a politica de prazo (15/12/2026), em dias uteis; opcional",
+          "properties": {
+            "dias_uteis_min": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "dias_uteis_max": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "champions_prazo_avaliacao_id": {
+              "type": "string",
+              "minLength": 1,
+              "description": "registro da politica de prazo aplicada, no Champions"
+            }
+          },
+          "additionalProperties": false
         }
       },
       "additionalProperties": true

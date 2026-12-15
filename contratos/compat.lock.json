@@ -1506,7 +1506,16 @@
       "orcamento.enviado.dados",
       "orcamento.enviado.dados.canais",
       "orcamento.enviado.dados.enviado_em",
+      "orcamento.enviado.dados.frete",
+      "orcamento.enviado.dados.frete.assumido",
+      "orcamento.enviado.dados.frete.champions_frete_avaliacao_id",
+      "orcamento.enviado.dados.frete.cobrado",
+      "orcamento.enviado.dados.frete.estimado",
       "orcamento.enviado.dados.numero",
+      "orcamento.enviado.dados.prazo",
+      "orcamento.enviado.dados.prazo.champions_prazo_avaliacao_id",
+      "orcamento.enviado.dados.prazo.dias_uteis_max",
+      "orcamento.enviado.dados.prazo.dias_uteis_min",
       "orcamento.enviado.dados.validade",
       "orcamento.enviado.dados.valor_total",
       "orcamento.enviado.ids",
@@ -1629,5 +1638,118 @@
       "frete_final.apurado.ids.singu_endereco_id"
     ],
     "enums": {}
+  },
+  "pedido.prazo_iniciado@1": {
+    "obrigatorios": [
+      "pedido.prazo_iniciado.dados",
+      "pedido.prazo_iniciado.dados.contagem_iniciada_em",
+      "pedido.prazo_iniciado.dados.despacho_limite_sugerido",
+      "pedido.prazo_iniciado.dados.entrega_prometida_ate",
+      "pedido.prazo_iniciado.dados.prioridade",
+      "pedido.prazo_iniciado.ids",
+      "pedido.prazo_iniciado.ids.champions_pedido_id"
+    ],
+    "propriedades": [
+      "pedido.prazo_iniciado.dados",
+      "pedido.prazo_iniciado.dados.contagem_iniciada_em",
+      "pedido.prazo_iniciado.dados.despacho_limite_sugerido",
+      "pedido.prazo_iniciado.dados.dias_uteis_prometidos",
+      "pedido.prazo_iniciado.dados.entrega_prometida_ate",
+      "pedido.prazo_iniciado.dados.prioridade",
+      "pedido.prazo_iniciado.ids",
+      "pedido.prazo_iniciado.ids.champions_pedido_id",
+      "pedido.prazo_iniciado.ids.champions_prazo_avaliacao_id",
+      "pedido.prazo_iniciado.ids.gifts_orcamento_id"
+    ],
+    "enums": {
+      "pedido.prazo_iniciado.dados.prioridade": [
+        "normal",
+        "prioridade",
+        "urgente"
+      ]
+    }
+  },
+  "despacho.data_confirmada@1": {
+    "obrigatorios": [
+      "despacho.data_confirmada.dados",
+      "despacho.data_confirmada.dados.ajustada",
+      "despacho.data_confirmada.dados.confirmado_em",
+      "despacho.data_confirmada.dados.despacho_limite",
+      "despacho.data_confirmada.ids",
+      "despacho.data_confirmada.ids.champions_pedido_id"
+    ],
+    "propriedades": [
+      "despacho.data_confirmada.dados",
+      "despacho.data_confirmada.dados.ajustada",
+      "despacho.data_confirmada.dados.confirmado_em",
+      "despacho.data_confirmada.dados.despacho_limite",
+      "despacho.data_confirmada.dados.motivo_codigo",
+      "despacho.data_confirmada.ids",
+      "despacho.data_confirmada.ids.champions_pedido_id",
+      "despacho.data_confirmada.ids.loggi_entrega_id"
+    ],
+    "enums": {}
+  },
+  "excecao_comercial.solicitada@1": {
+    "obrigatorios": [
+      "excecao_comercial.solicitada.dados",
+      "excecao_comercial.solicitada.dados.solicitado_em",
+      "excecao_comercial.solicitada.dados.tipo",
+      "excecao_comercial.solicitada.ids",
+      "excecao_comercial.solicitada.ids.dp_colaborador_id",
+      "excecao_comercial.solicitada.ids.gifts_excecao_id",
+      "excecao_comercial.solicitada.ids.gifts_orcamento_id"
+    ],
+    "propriedades": [
+      "excecao_comercial.solicitada.dados",
+      "excecao_comercial.solicitada.dados.motivo_codigo",
+      "excecao_comercial.solicitada.dados.solicitado_em",
+      "excecao_comercial.solicitada.dados.tipo",
+      "excecao_comercial.solicitada.dados.valor_solicitado",
+      "excecao_comercial.solicitada.ids",
+      "excecao_comercial.solicitada.ids.dp_colaborador_id",
+      "excecao_comercial.solicitada.ids.gifts_excecao_id",
+      "excecao_comercial.solicitada.ids.gifts_orcamento_id"
+    ],
+    "enums": {
+      "excecao_comercial.solicitada.dados.tipo": [
+        "frete",
+        "prazo"
+      ]
+    }
+  },
+  "excecao_comercial.decidida@1": {
+    "obrigatorios": [
+      "excecao_comercial.decidida.dados",
+      "excecao_comercial.decidida.dados.decidido_em",
+      "excecao_comercial.decidida.dados.decisao",
+      "excecao_comercial.decidida.dados.tipo",
+      "excecao_comercial.decidida.ids",
+      "excecao_comercial.decidida.ids.dp_colaborador_id",
+      "excecao_comercial.decidida.ids.gifts_excecao_id",
+      "excecao_comercial.decidida.ids.gifts_orcamento_id"
+    ],
+    "propriedades": [
+      "excecao_comercial.decidida.dados",
+      "excecao_comercial.decidida.dados.decidido_em",
+      "excecao_comercial.decidida.dados.decisao",
+      "excecao_comercial.decidida.dados.motivo_codigo",
+      "excecao_comercial.decidida.dados.tipo",
+      "excecao_comercial.decidida.dados.valor_aprovado",
+      "excecao_comercial.decidida.ids",
+      "excecao_comercial.decidida.ids.dp_colaborador_id",
+      "excecao_comercial.decidida.ids.gifts_excecao_id",
+      "excecao_comercial.decidida.ids.gifts_orcamento_id"
+    ],
+    "enums": {
+      "excecao_comercial.decidida.dados.decisao": [
+        "aprovada",
+        "recusada"
+      ],
+      "excecao_comercial.decidida.dados.tipo": [
+        "frete",
+        "prazo"
+      ]
+    }
   }
 }
