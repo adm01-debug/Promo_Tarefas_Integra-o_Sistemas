@@ -803,6 +803,33 @@ Deno.test('frete_final.apurado: Loggi avisa o Champions do estimado x real por p
   assertEquals(idSolto.ok, false);
 });
 
+// --- 0.19.17: frete final leva a transportadora e o frete que a empresa assumiu ---
+Deno.test('frete_final.apurado: transportadora e frete assumido sao opcionais, em numero nao negativo', () => {
+  const frete = {
+    ids: { champions_pedido_id: UUID_A, singu_transportadora_id: UUID_B },
+    dados: {
+      frete_estimado: 180, frete_real: 212.4, diferenca: 32.4, apurado_em: AGORA,
+      frete_cobrado: 150, frete_assumido_previsto: 30, frete_assumido_final: 62.4,
+    },
+  };
+  const r = validarContrato('frete_final.apurado', 1, frete);
+  assertEquals(r.ok, true, erro(r));
+  const zerado = validarContrato('frete_final.apurado', 1, { ...frete, dados: { ...frete.dados, frete_assumido_final: 0 } });
+  assertEquals(zerado.ok, true, erro(zerado));
+  const corridaUrbana = validarContrato('frete_final.apurado', 1, { ...frete, ids: { champions_pedido_id: UUID_A } });
+  assertEquals(corridaUrbana.ok, true, erro(corridaUrbana));
+  for (const campo of ['frete_cobrado', 'frete_assumido_previsto', 'frete_assumido_final']) {
+    const negativo = validarContrato('frete_final.apurado', 1, { ...frete, dados: { ...frete.dados, [campo]: -0.01 } });
+    assertEquals(negativo.ok, false, campo);
+    const texto = validarContrato('frete_final.apurado', 1, { ...frete, dados: { ...frete.dados, [campo]: 'R$ 30,00' } });
+    assertEquals(texto.ok, false, campo);
+  }
+  for (const id of ['', 42]) {
+    const idRuim = validarContrato('frete_final.apurado', 1, { ...frete, ids: { ...frete.ids, singu_transportadora_id: id } });
+    assertEquals(idRuim.ok, false, String(id));
+  }
+});
+
 // --- 0.19.11: frete e prazo no orcamento, inicio do prazo, data de despacho e excecao comercial ---
 Deno.test('orcamento.enviado: frete e prazo sao opcionais, em numero, e nao aceitam campo solto', () => {
   const orcamento = {

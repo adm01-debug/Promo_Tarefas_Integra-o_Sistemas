@@ -33,6 +33,11 @@
           "type": "string",
           "minLength": 1,
           "description": "orcamento de onde veio o frete estimado"
+        },
+        "singu_transportadora_id": {
+          "type": "string",
+          "minLength": 1,
+          "description": "transportadora do frete real, no cadastro do Singu; corrida urbana sem transportadora cadastrada fica sem o campo"
         }
       },
       "additionalProperties": false
@@ -63,6 +68,21 @@
         "apurado_em": {
           "type": "string",
           "format": "date-time"
+        },
+        "frete_cobrado": {
+          "type": "number",
+          "minimum": 0,
+          "description": "parte do frete cobrada do cliente no orcamento, em reais (espelha orcamento.enviado.dados.frete.cobrado)"
+        },
+        "frete_assumido_previsto": {
+          "type": "number",
+          "minimum": 0,
+          "description": "parte do frete que a Promo ja tinha assumido no orcamento, em reais (espelha orcamento.enviado.dados.frete.assumido)"
+        },
+        "frete_assumido_final": {
+          "type": "number",
+          "minimum": 0,
+          "description": "parte do frete que a Promo assume de fato, em reais: frete_real - frete_cobrado, com piso zero"
         }
       },
       "additionalProperties": true
