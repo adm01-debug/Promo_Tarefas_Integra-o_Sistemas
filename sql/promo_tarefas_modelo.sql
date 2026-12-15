@@ -159,6 +159,12 @@ create table if not exists public.tarefa_feriados (
   atualizado_em timestamptz not null default now()
 );
 
+-- Local do feriado (o evento do DP já traz `uf` e `cidade`): quem calcula prazo
+-- para outro lugar filtra por eles em `tarefas_feriados_do_espelho`. Nacional
+-- fica com os dois nulos.
+alter table public.tarefa_feriados add column if not exists uf text;
+alter table public.tarefa_feriados add column if not exists cidade text;
+
 alter table public.tarefa_feriados enable row level security;
 revoke all on public.tarefa_feriados from anon, authenticated;
 grant select on public.tarefa_feriados to authenticated;
@@ -299,6 +305,307 @@ revoke all on function public.tarefas_horas_uteis_entre(timestamptz, timestamptz
 grant execute on function public.tarefas_eh_dia_util(date) to authenticated, service_role;
 grant execute on function public.tarefas_prazo_horas_uteis(timestamptz, numeric) to authenticated, service_role;
 grant execute on function public.tarefas_horas_uteis_entre(timestamptz, timestamptz) to authenticated, service_role;
+
+-- -----------------------------------------------------------------------------
+-- 0.2 Dias úteis e horas úteis: o cálculo único, com os feriados por parâmetro
+-- -----------------------------------------------------------------------------
+-- Decisão do dono (14/12/2026): cadência de orçamento, prazo de entrega e prazo
+-- de tarefa contam pela MESMA régua. Estas funções são o espelho em SQL de
+-- `horasUteis.ts` (tela e edge) e são PURAS: a lista de feriados, a janela de
+-- expediente e o fuso entram por parâmetro; nenhuma lê tabela nem relógio. Por
+-- isso não precisam de SECURITY DEFINER. Lista vazia = só o fim de semana não é
+-- útil (aqui NÃO existe a degradação "espelho vazio = horas corridas" de
+-- `tarefas_prazo_horas_uteis`, que continua valendo só para o prazo da tarefa).
+--
+-- Os feriados do sistema vêm de `tarefas_feriados_do_espelho(uf, cidade)`:
+--   select public.tarefas_somar_dias_uteis(current_date, 2, public.tarefas_feriados_do_espelho());
+-- Dia fora da faixa, janela invertida ou conta que passa de ~10 anos levanta
+-- 22023, como as funções de cima. Como consumir: docs/dias-uteis.md (no kit).
+
+-- Feriados do espelho que valem num local: os nacionais (ou sem uf/cidade) e os
+-- do estado/cidade informados. Sem `p_uf` devolve o espelho inteiro — o
+-- calendário da empresa, a mesma régua de `tarefas_eh_dia_util(date)`.
+create or replace function public.tarefas_feriados_do_espelho(
+  p_uf text default null,
+  p_cidade text default null
+)
+returns date[]
+language sql
+stable
+set search_path = ''
+as $$
+  select coalesce(array_agg(f.data order by f.data), '{}'::date[])
+    from public.tarefa_feriados f
+   where nullif(btrim(p_uf), '') is null
+      or f.origem = 'nacional'
+      or (nullif(btrim(f.uf), '') is null and nullif(btrim(f.cidade), '') is null)
+      or ((nullif(btrim(f.uf), '') is null or lower(btrim(f.uf)) = lower(btrim(p_uf)))
+          and (nullif(btrim(f.cidade), '') is null
+               or lower(btrim(f.cidade)) = lower(btrim(coalesce(p_cidade, '')))));
+$$;
+
+-- Dia útil = segunda a sexta fora da lista.
+create or replace function public.tarefas_dia_util(p_data date, p_feriados date[])
+returns boolean
+language sql
+immutable
+set search_path = ''
+as $$
+  select extract(isodow from p_data) between 1 and 5
+     and not (p_data = any (coalesce(p_feriados, '{}'::date[])));
+$$;
+
+-- Próximo dia útil a partir de p_data (inclusive).
+create or replace function public.tarefas_proximo_dia_util(p_data date, p_feriados date[])
+returns date
+language plpgsql
+immutable
+set search_path = ''
+as $$
+declare
+  v_dia date := p_data;
+begin
+  if p_data is null then
+    return null;
+  end if;
+  for i in 1..3700 loop
+    if public.tarefas_dia_util(v_dia, p_feriados) then
+      return v_dia;
+    end if;
+    v_dia := v_dia + 1;
+  end loop;
+  raise exception 'sem_dia_util_em_10_anos: %', p_data using errcode = '22023';
+end;
+$$;
+
+-- Último dia útil menor ou igual a p_data ("último dia útil dentro da validade").
+create or replace function public.tarefas_ultimo_dia_util_ate(p_data date, p_feriados date[])
+returns date
+language plpgsql
+immutable
+set search_path = ''
+as $$
+declare
+  v_dia date := p_data;
+begin
+  if p_data is null then
+    return null;
+  end if;
+  for i in 1..3700 loop
+    if public.tarefas_dia_util(v_dia, p_feriados) then
+      return v_dia;
+    end if;
+    v_dia := v_dia - 1;
+  end loop;
+  raise exception 'sem_dia_util_em_10_anos: %', p_data using errcode = '22023';
+end;
+$$;
+
+-- Anda p_n dias úteis a partir de p_dia, para a frente (p_sentido = 1) ou para
+-- trás (-1). Peça interna de somar/subtrair; p_n = 0 devolve o próprio dia.
+create or replace function public.tarefas_andar_dias_uteis(
+  p_dia date,
+  p_n integer,
+  p_sentido integer,
+  p_feriados date[]
+)
+returns date
+language plpgsql
+immutable
+set search_path = ''
+as $$
+declare
+  v_dia    date := p_dia;
+  v_falta  integer := p_n;
+  v_voltas integer := 0;
+begin
+  if p_dia is null or p_n is null then
+    return null;
+  end if;
+  if p_n < 0 or p_n > 3700 or p_sentido not in (1, -1) then
+    raise exception 'dias_uteis_fora_da_faixa: % (sentido %)', p_n, p_sentido using errcode = '22023';
+  end if;
+  while v_falta > 0 loop
+    v_voltas := v_voltas + 1;
+    if v_voltas > 11100 then
+      raise exception 'sem_dia_util_em_30_anos: %', p_dia using errcode = '22023';
+    end if;
+    v_dia := v_dia + p_sentido;
+    if public.tarefas_dia_util(v_dia, p_feriados) then
+      v_falta := v_falta - 1;
+    end if;
+  end loop;
+  return v_dia;
+end;
+$$;
+
+-- p_inicio + p_n dias úteis: o n-ésimo dia útil DEPOIS de p_inicio (sexta + 1 =
+-- segunda). p_n = 0 devolve p_inicio sem ajustar.
+create or replace function public.tarefas_somar_dias_uteis(p_inicio date, p_n integer, p_feriados date[])
+returns date
+language sql
+immutable
+set search_path = ''
+as $$
+  select public.tarefas_andar_dias_uteis(p_inicio, p_n, 1, p_feriados);
+$$;
+
+-- p_fim - p_n dias úteis: o n-ésimo dia útil ANTES de p_fim (segunda - 1 = sexta).
+create or replace function public.tarefas_subtrair_dias_uteis(p_fim date, p_n integer, p_feriados date[])
+returns date
+language sql
+immutable
+set search_path = ''
+as $$
+  select public.tarefas_andar_dias_uteis(p_fim, p_n, -1, p_feriados);
+$$;
+
+-- Dias úteis depois de p_a até p_b, inclusive (negativo quando p_b < p_a). É o
+-- inverso da soma: dias_uteis_entre(d, somar_dias_uteis(d, n)) = n.
+create or replace function public.tarefas_dias_uteis_entre(p_a date, p_b date, p_feriados date[])
+returns integer
+language plpgsql
+immutable
+set search_path = ''
+as $$
+begin
+  if p_a is null or p_b is null then
+    return null;
+  end if;
+  if p_b < p_a then
+    return -public.tarefas_dias_uteis_entre(p_b, p_a, p_feriados);
+  end if;
+  if p_b - p_a > 3700 then
+    raise exception 'dias_uteis_entre_longe_demais: % a %', p_a, p_b using errcode = '22023';
+  end if;
+  return (select count(*)::integer
+            from generate_series(1, p_b - p_a) as i
+           where public.tarefas_dia_util(p_a + i, p_feriados));
+end;
+$$;
+
+-- p_inicio + p_horas úteis, na janela [p_abre, p_fecha) do fuso p_fuso. Começar
+-- fora da janela conta da próxima abertura; prazo que termina no fim do
+-- expediente fica no fim do expediente; 0 h devolve o próprio p_inicio. A conta
+-- é feita no relógio de parede do fuso (horário de verão não muda o resultado
+-- local). Sexta 16:30 + 4 h = segunda 10:30.
+create or replace function public.tarefas_somar_horas_uteis(
+  p_inicio timestamptz,
+  p_horas numeric,
+  p_feriados date[] default '{}'::date[],
+  p_abre time default '08:00',
+  p_fecha time default '18:00',
+  p_fuso text default 'America/Sao_Paulo'
+)
+returns timestamptz
+language plpgsql
+immutable
+set search_path = ''
+as $$
+declare
+  v_local  timestamp;
+  v_dia    date;
+  v_hora   time;
+  v_resta  interval;
+  v_livre  interval;
+begin
+  if p_inicio is null or p_horas is null then
+    return null;
+  end if;
+  if p_horas < 0 or p_horas > 20000 then
+    raise exception 'horas_uteis_fora_da_faixa: %', p_horas using errcode = '22023';
+  end if;
+  if p_abre is null or p_fecha is null or p_abre >= p_fecha or p_fuso is null then
+    raise exception 'janela_invalida: % a % (%)', p_abre, p_fecha, p_fuso using errcode = '22023';
+  end if;
+  if p_horas = 0 then
+    return p_inicio;
+  end if;
+
+  v_local := p_inicio at time zone p_fuso;
+  v_dia := v_local::date;
+  v_hora := v_local::time;
+  v_resta := p_horas * interval '1 hour';
+
+  for i in 1..3700 loop
+    if v_hora < p_fecha and public.tarefas_dia_util(v_dia, p_feriados) then
+      if v_hora < p_abre then
+        v_hora := p_abre;
+      end if;
+      v_livre := p_fecha - v_hora;
+      if v_resta <= v_livre then
+        return (v_dia + v_hora + v_resta) at time zone p_fuso;
+      end if;
+      v_resta := v_resta - v_livre;
+    end if;
+    v_dia := v_dia + 1;
+    v_hora := p_abre;
+  end loop;
+  raise exception 'horas_uteis_longe_demais: % horas', p_horas using errcode = '22023';
+end;
+$$;
+
+-- Próximo instante dentro do expediente: o próprio p_instante se já está na
+-- janela de um dia útil; a abertura do dia se é dia útil antes da abertura; a
+-- abertura do próximo dia útil no resto (noite, fim de semana, feriado).
+create or replace function public.tarefas_ajustar_para_janela(
+  p_instante timestamptz,
+  p_feriados date[] default '{}'::date[],
+  p_abre time default '08:00',
+  p_fecha time default '18:00',
+  p_fuso text default 'America/Sao_Paulo'
+)
+returns timestamptz
+language plpgsql
+immutable
+set search_path = ''
+as $$
+declare
+  v_local timestamp;
+  v_dia   date;
+  v_hora  time;
+begin
+  if p_instante is null then
+    return null;
+  end if;
+  if p_abre is null or p_fecha is null or p_abre >= p_fecha or p_fuso is null then
+    raise exception 'janela_invalida: % a % (%)', p_abre, p_fecha, p_fuso using errcode = '22023';
+  end if;
+  v_local := p_instante at time zone p_fuso;
+  v_dia := v_local::date;
+  v_hora := v_local::time;
+  if public.tarefas_dia_util(v_dia, p_feriados) then
+    if v_hora >= p_abre and v_hora < p_fecha then
+      return p_instante;
+    end if;
+    if v_hora < p_abre then
+      return (v_dia + p_abre) at time zone p_fuso;
+    end if;
+  end if;
+  return (public.tarefas_proximo_dia_util(v_dia + 1, p_feriados) + p_abre) at time zone p_fuso;
+end;
+$$;
+
+revoke all on function public.tarefas_feriados_do_espelho(text, text) from public, anon;
+revoke all on function public.tarefas_dia_util(date, date[]) from public, anon;
+revoke all on function public.tarefas_proximo_dia_util(date, date[]) from public, anon;
+revoke all on function public.tarefas_ultimo_dia_util_ate(date, date[]) from public, anon;
+revoke all on function public.tarefas_andar_dias_uteis(date, integer, integer, date[]) from public, anon;
+revoke all on function public.tarefas_somar_dias_uteis(date, integer, date[]) from public, anon;
+revoke all on function public.tarefas_subtrair_dias_uteis(date, integer, date[]) from public, anon;
+revoke all on function public.tarefas_dias_uteis_entre(date, date, date[]) from public, anon;
+revoke all on function public.tarefas_somar_horas_uteis(timestamptz, numeric, date[], time, time, text) from public, anon;
+revoke all on function public.tarefas_ajustar_para_janela(timestamptz, date[], time, time, text) from public, anon;
+grant execute on function public.tarefas_feriados_do_espelho(text, text) to authenticated, service_role;
+grant execute on function public.tarefas_dia_util(date, date[]) to authenticated, service_role;
+grant execute on function public.tarefas_proximo_dia_util(date, date[]) to authenticated, service_role;
+grant execute on function public.tarefas_ultimo_dia_util_ate(date, date[]) to authenticated, service_role;
+grant execute on function public.tarefas_andar_dias_uteis(date, integer, integer, date[]) to authenticated, service_role;
+grant execute on function public.tarefas_somar_dias_uteis(date, integer, date[]) to authenticated, service_role;
+grant execute on function public.tarefas_subtrair_dias_uteis(date, integer, date[]) to authenticated, service_role;
+grant execute on function public.tarefas_dias_uteis_entre(date, date, date[]) to authenticated, service_role;
+grant execute on function public.tarefas_somar_horas_uteis(timestamptz, numeric, date[], time, time, text) to authenticated, service_role;
+grant execute on function public.tarefas_ajustar_para_janela(timestamptz, date[], time, time, text) to authenticated, service_role;
 
 -- -----------------------------------------------------------------------------
 -- 1. Quadros e colunas (cada coluna aponta para um dos 6 status padrão)
@@ -1975,10 +2282,12 @@ begin
       raise exception 'calendario_feriado_sem_data' using errcode = '22023';
     end if;
     if p_tipo = 'calendario.feriado.criado' then
-      insert into public.tarefa_feriados (data, nome, origem)
-      values ((p_dados->>'data')::date, nullif(p_dados->>'nome', ''), nullif(p_dados->>'origem', ''))
+      insert into public.tarefa_feriados (data, nome, origem, uf, cidade)
+      values ((p_dados->>'data')::date, nullif(p_dados->>'nome', ''), nullif(p_dados->>'origem', ''),
+              nullif(btrim(p_dados->>'uf'), ''), nullif(btrim(p_dados->>'cidade'), ''))
       on conflict (data) do update
-        set nome = excluded.nome, origem = excluded.origem, atualizado_em = now();
+        set nome = excluded.nome, origem = excluded.origem,
+            uf = excluded.uf, cidade = excluded.cidade, atualizado_em = now();
     else
       delete from public.tarefa_feriados where data = (p_dados->>'data')::date;
     end if;
