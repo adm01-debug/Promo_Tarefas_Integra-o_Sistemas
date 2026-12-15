@@ -9,7 +9,7 @@
  * (Natal) é sexta; 31/12/2025 é quarta, 01/01/2026 quinta e 02/01/2026 sexta.
  */
 import pg from 'npm:pg@8.13.1';
-import { assertEquals, assertRejects } from 'jsr:@std/assert@1';
+import { assert, assertEquals, assertRejects } from 'jsr:@std/assert@1';
 
 const URL_DB = Deno.env.get('PROMO_TAREFAS_TESTE_DB');
 if (!URL_DB || !/127\.0\.0\.1|localhost/.test(URL_DB)) {
@@ -220,6 +220,151 @@ Deno.test('o evento do DP grava uf e cidade no espelho', async () => {
     );
     const r = (await db.query(`select data::text, origem, uf, cidade from public.tarefa_feriados`)).rows;
     assertEquals(r, [{ data: '2026-10-24', origem: 'municipal', uf: 'GO', cidade: 'Goiânia' }]);
+  } finally {
+    await db.query('rollback');
+  }
+});
+
+// --- espelho por id do feriado no DP (0.19.6) --------------------------------
+
+/** Como o `tarefas-inbox` entrega: os `ids` do envelope juntos de `dados`. */
+async function feriado(tipo: 'criado' | 'removido', dados: Record<string, unknown>) {
+  await db.query(
+    `select public.tarefas_processar_evento($1::uuid, $2, 'departamento_pessoal', $3::jsonb)`,
+    [crypto.randomUUID(), `calendario.feriado.${tipo}`, JSON.stringify(dados)],
+  );
+}
+type LinhaDoEspelho = { dp_feriado_id: string | null; data: string; cidade: string | null; ativo: boolean };
+const espelho = async () => (await db.query(
+  `select dp_feriado_id, data::text, cidade, removido_em is null as ativo
+     from public.tarefa_feriados order by dp_feriado_id nulls last, data, cidade`)).rows as LinhaDoEspelho[];
+const utilEm = (diaIso: string, local: string) =>
+  um<boolean>(`public.tarefas_dia_util('${diaIso}', public.tarefas_feriados_do_espelho(${local}))`);
+
+Deno.test('dois feriados locais no mesmo dia coexistem; remover um mantém o outro', async () => {
+  await db.query('begin');
+  try {
+    await db.query('truncate public.tarefa_feriados');
+    // 11/06/2026 é quinta: feriado em Goiânia e em Campinas, cada um com o seu id no DP.
+    const goiania = { dp_feriado_id: 'f-goiania', data: '2026-06-11', nome: 'Padroeira', origem: 'municipal', uf: 'GO', cidade: 'Goiânia' };
+    const campinas = { dp_feriado_id: 'f-campinas', data: '2026-06-11', nome: 'Fundação', origem: 'municipal', uf: 'SP', cidade: 'Campinas' };
+    await feriado('criado', goiania);
+    await feriado('criado', campinas);
+    assertEquals(await espelho(), [
+      { dp_feriado_id: 'f-campinas', data: '2026-06-11', cidade: 'Campinas', ativo: true },
+      { dp_feriado_id: 'f-goiania', data: '2026-06-11', cidade: 'Goiânia', ativo: true },
+    ]);
+    // Sem local, a data entra uma vez só na lista.
+    assertEquals(await um(`public.tarefas_feriados_do_espelho()::text`), '{2026-06-11}');
+    assertEquals(await utilEm('2026-06-11', `'GO', 'Goiânia'`), false);
+    assertEquals(await utilEm('2026-06-11', `'SP', 'Campinas'`), false);
+    assertEquals(await utilEm('2026-06-11', `'SP', 'São Paulo'`), true);
+    assertEquals(await um(`public.tarefas_eh_dia_util('2026-06-11')`), false);
+
+    // Evento repetido do mesmo id (outro evento_id) não duplica.
+    await feriado('criado', { ...campinas, nome: 'Fundação de Campinas' });
+    assertEquals((await espelho()).length, 2);
+    assertEquals(await um(`(select nome from public.tarefa_feriados where dp_feriado_id = 'f-campinas')`), 'Fundação de Campinas');
+
+    // Remover o de Goiânia: a linha fica (inativa) e o de Campinas continua valendo.
+    await feriado('removido', { dp_feriado_id: 'f-goiania', data: '2026-06-11', uf: 'GO', cidade: 'Goiânia' });
+    await feriado('removido', { dp_feriado_id: 'f-goiania', data: '2026-06-11', uf: 'GO', cidade: 'Goiânia' });
+    assertEquals(await espelho(), [
+      { dp_feriado_id: 'f-campinas', data: '2026-06-11', cidade: 'Campinas', ativo: true },
+      { dp_feriado_id: 'f-goiania', data: '2026-06-11', cidade: 'Goiânia', ativo: false },
+    ]);
+    assertEquals(await utilEm('2026-06-11', `'GO', 'Goiânia'`), true);
+    assertEquals(await utilEm('2026-06-11', `'SP', 'Campinas'`), false);
+    assertEquals(await um(`public.tarefas_eh_dia_util('2026-06-11')`), false);
+    // Quem lê a tabela pela tela (authenticated) não enxerga o removido.
+    await db.query('savepoint papel');
+    await db.query('set local role authenticated');
+    assertEquals(await um(`(select string_agg(cidade, ',') from public.tarefa_feriados)`), 'Campinas');
+    await db.query('rollback to savepoint papel');
+
+    // `criado` depois de `removido` do mesmo id reativa a mesma linha.
+    await feriado('criado', goiania);
+    assertEquals((await espelho()).map((l) => l.ativo), [true, true]);
+    assertEquals(await utilEm('2026-06-11', `'GO', 'Goiânia'`), false);
+
+    // Removidos os dois, o dia volta a ser útil e nenhuma linha some.
+    // O segundo vem como o gatilho do DP manda hoje: o id em `dados.feriado_id`.
+    await feriado('removido', { dp_feriado_id: 'f-goiania', data: '2026-06-11' });
+    await feriado('removido', { feriado_id: 'f-campinas', data: '2026-06-11' });
+    assertEquals((await espelho()).map((l) => l.ativo), [false, false]);
+    assertEquals(await um(`public.tarefas_eh_dia_util('2026-06-11')`), true);
+    assertEquals(await um(`public.tarefas_feriados_do_espelho()::text`), '{}');
+  } finally {
+    await db.query('rollback');
+  }
+});
+
+Deno.test('linha antiga sem id continua contando e só sai pelo próprio feriado', async () => {
+  await db.query('begin');
+  try {
+    await db.query('truncate public.tarefa_feriados');
+    await db.query(`insert into public.tarefa_feriados (data, nome, origem, uf, cidade) values
+      ('2026-06-11', 'Padroeira', 'municipal', 'GO', 'Goiânia'),
+      ('2026-06-12', 'Ponte', null, null, null)`);
+    assertEquals(await utilEm('2026-06-11', `'GO', 'Goiânia'`), false);
+    assertEquals(await um(`public.tarefas_eh_dia_util('2026-06-12')`), false);
+
+    // Feriado de outra cidade no mesmo dia: entra ao lado; removê-lo não toca a linha antiga.
+    await feriado('criado', { dp_feriado_id: 'f-campinas', data: '2026-06-11', origem: 'municipal', uf: 'SP', cidade: 'Campinas' });
+    await feriado('removido', { dp_feriado_id: 'f-campinas', data: '2026-06-11', uf: 'SP', cidade: 'Campinas' });
+    assertEquals(await utilEm('2026-06-11', `'GO', 'Goiânia'`), false);
+    assertEquals(await utilEm('2026-06-11', `'SP', 'Campinas'`), true);
+
+    // O DP reenvia o `criado` do feriado antigo: a linha ganha o id, não duplica.
+    await feriado('criado', { dp_feriado_id: 'f-goiania', data: '2026-06-11', nome: 'Padroeira', origem: 'municipal', uf: 'GO', cidade: 'Goiânia' });
+    assertEquals(await espelho(), [
+      { dp_feriado_id: 'f-campinas', data: '2026-06-11', cidade: 'Campinas', ativo: false },
+      { dp_feriado_id: 'f-goiania', data: '2026-06-11', cidade: 'Goiânia', ativo: true },
+      { dp_feriado_id: null, data: '2026-06-12', cidade: null, ativo: true },
+    ]);
+
+    // Remoção com id que o espelho não conhece: vale a linha antiga do mesmo dia e lugar.
+    await feriado('removido', { dp_feriado_id: 'f-ponte', data: '2026-06-12' });
+    assertEquals(await um(`public.tarefas_eh_dia_util('2026-06-12')`), true);
+    assertEquals((await espelho()).length, 3);
+  } finally {
+    await db.query('rollback');
+  }
+});
+
+Deno.test('espelho no formato antigo (uma linha por data) migra sem perder linha, e reaplicar não duplica', async () => {
+  const modelo = await Deno.readTextFile(new URL('../../sql/promo_tarefas_modelo.sql', import.meta.url));
+  const trecho = modelo.slice(
+    modelo.indexOf('create table if not exists public.tarefa_feriados'),
+    modelo.indexOf('alter table public.tarefa_feriados enable row level security'),
+  );
+  assert(trecho.includes('tarefa_feriados_dp_feriado_id_uk'), 'trecho do espelho não encontrado no modelo');
+  await db.query('begin');
+  try {
+    // Volta a tabela ao formato de antes da 0.19.6: data como chave, sem id nem removido_em.
+    await db.query('truncate public.tarefa_feriados');
+    await db.query(`drop policy tarefa_feriados_ler on public.tarefa_feriados`);   // depende de removido_em
+    await db.query(`alter table public.tarefa_feriados drop column id, drop column dp_feriado_id, drop column removido_em`);
+    await db.query(`alter table public.tarefa_feriados add primary key (data)`);
+    await db.query(`insert into public.tarefa_feriados (data, nome, origem, uf, cidade) values
+      ('2026-12-25', 'Natal', 'nacional', null, null),
+      ('2026-06-11', 'Padroeira', 'municipal', 'GO', 'Goiânia')`);
+    const linhas = async () => (await db.query(
+      `select data::text, nome, origem, uf, cidade from public.tarefa_feriados order by data`)).rows;
+    const antes = await linhas();
+
+    await db.query(trecho);
+    const ids = (await db.query(`select id from public.tarefa_feriados order by data`)).rows;
+    await db.query(trecho);                            // reaplicar: mesmas linhas, mesmos ids
+    assertEquals(await linhas(), antes);
+    assertEquals((await db.query(`select id from public.tarefa_feriados order by data`)).rows, ids);
+    assertEquals(await um(`(select count(*)::int from public.tarefa_feriados where dp_feriado_id is null and removido_em is null)`), 2);
+    assertEquals(await um(`public.tarefas_eh_dia_util('2026-12-25')`), false);
+    assertEquals(await utilEm('2026-06-11', `'GO', 'Goiânia'`), false);
+
+    // Agora cabe o segundo feriado local do mesmo dia.
+    await feriado('criado', { dp_feriado_id: 'f-campinas', data: '2026-06-11', origem: 'municipal', uf: 'SP', cidade: 'Campinas' });
+    assertEquals(await um(`(select count(*)::int from public.tarefa_feriados where data = '2026-06-11')`), 2);
   } finally {
     await db.query('rollback');
   }

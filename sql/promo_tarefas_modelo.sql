@@ -165,13 +165,45 @@ create table if not exists public.tarefa_feriados (
 alter table public.tarefa_feriados add column if not exists uf text;
 alter table public.tarefa_feriados add column if not exists cidade text;
 
+-- Chave do espelho = `feriados.id` do DP (`ids.dp_feriado_id` do contrato): dois
+-- feriados locais no mesmo dia (cidades/estados diferentes) são duas linhas, e
+-- remover um não mexe no outro. Remoção não apaga: marca `removido_em`, e quem
+-- lê o espelho ignora a linha. Linha antiga (sem id) continua valendo como está.
+alter table public.tarefa_feriados add column if not exists dp_feriado_id text;
+alter table public.tarefa_feriados add column if not exists removido_em timestamptz;
+alter table public.tarefa_feriados add column if not exists id uuid not null default gen_random_uuid();
+do $$
+declare
+  v_pk text;
+begin
+  -- A chave primária antiga era a data (uma linha por dia): troca por `id`.
+  select c.conname into v_pk
+    from pg_catalog.pg_constraint c
+   where c.conrelid = 'public.tarefa_feriados'::regclass and c.contype = 'p'
+     and (select array_agg(a.attname::text)
+            from pg_catalog.pg_attribute a
+           where a.attrelid = c.conrelid and a.attnum = any (c.conkey)) = array['data'];
+  if v_pk is not null then
+    execute format('alter table public.tarefa_feriados drop constraint %I', v_pk);
+    alter table public.tarefa_feriados add primary key (id);
+  end if;
+end $$;
+create unique index if not exists tarefa_feriados_dp_feriado_id_uk
+  on public.tarefa_feriados (dp_feriado_id) where dp_feriado_id is not null;
+-- Sem id do DP (linha antiga ou evento antigo): uma linha por data e abrangência.
+create unique index if not exists tarefa_feriados_sem_id_uk
+  on public.tarefa_feriados (data, coalesce(lower(btrim(uf)), ''), coalesce(lower(btrim(cidade)), ''))
+  where dp_feriado_id is null;
+create index if not exists tarefa_feriados_data_ativos_idx
+  on public.tarefa_feriados (data) where removido_em is null;
+
 alter table public.tarefa_feriados enable row level security;
 revoke all on public.tarefa_feriados from anon, authenticated;
 grant select on public.tarefa_feriados to authenticated;
 grant all on public.tarefa_feriados to service_role;
 drop policy if exists tarefa_feriados_ler on public.tarefa_feriados;
 create policy tarefa_feriados_ler on public.tarefa_feriados
-  for select to authenticated using (true);           -- feriado não é dado de ninguém
+  for select to authenticated using (removido_em is null);  -- feriado não é dado de ninguém; removido não conta
 
 -- Dia útil = seg–sex fora do espelho de feriados (mesma régua do
 -- `eh_dia_util_br()` do DP V3, que também é ISODOW 1–5 menos feriado).
@@ -183,7 +215,7 @@ security definer
 set search_path = ''
 as $$
   select extract(isodow from p_data) between 1 and 5
-     and not exists (select 1 from public.tarefa_feriados f where f.data = p_data);
+     and not exists (select 1 from public.tarefa_feriados f where f.data = p_data and f.removido_em is null);
 $$;
 
 -- Prazo em horas úteis (RN-16, régua da Parte 5.11): fuso America/Sao_Paulo,
@@ -221,7 +253,7 @@ begin
   if p_horas <= 0 then
     return p_inicio;
   end if;
-  if not exists (select 1 from public.tarefa_feriados) then
+  if not exists (select 1 from public.tarefa_feriados f where f.removido_em is null) then
     return p_inicio + (p_horas * interval '1 hour');
   end if;
 
@@ -287,7 +319,7 @@ begin
   if v_fim::date - v_ini::date > 4000 then
     raise exception 'horas_uteis_entre_longe_demais: % a %', p_inicio, p_fim using errcode = '22023';
   end if;
-  if not exists (select 1 from public.tarefa_feriados) then
+  if not exists (select 1 from public.tarefa_feriados f where f.removido_em is null) then
     return extract(epoch from (p_fim - p_inicio)) / 3600;
   end if;
 
@@ -335,13 +367,15 @@ stable
 set search_path = ''
 as $$
   select coalesce(array_agg(f.data order by f.data), '{}'::date[])
-    from public.tarefa_feriados f
-   where nullif(btrim(p_uf), '') is null
-      or f.origem = 'nacional'
-      or (nullif(btrim(f.uf), '') is null and nullif(btrim(f.cidade), '') is null)
-      or ((nullif(btrim(f.uf), '') is null or lower(btrim(f.uf)) = lower(btrim(p_uf)))
-          and (nullif(btrim(f.cidade), '') is null
-               or lower(btrim(f.cidade)) = lower(btrim(coalesce(p_cidade, '')))));
+    from (select distinct a.data
+            from public.tarefa_feriados a
+           where a.removido_em is null
+             and (nullif(btrim(p_uf), '') is null
+               or a.origem = 'nacional'
+               or (nullif(btrim(a.uf), '') is null and nullif(btrim(a.cidade), '') is null)
+               or ((nullif(btrim(a.uf), '') is null or lower(btrim(a.uf)) = lower(btrim(p_uf)))
+                   and (nullif(btrim(a.cidade), '') is null
+                        or lower(btrim(a.cidade)) = lower(btrim(coalesce(p_cidade, ''))))))) f;
 $$;
 
 -- Dia útil = segunda a sexta fora da lista.
@@ -2262,6 +2296,10 @@ declare
   v_robos jsonb := '[]'::jsonb;
   v_exec uuid;
   v_achou boolean;
+  v_fer_id text;                                       -- feriados.id no DP V3
+  v_fer_data date;
+  v_fer_uf text;
+  v_fer_cidade text;
 begin
   if p_evento_id is null or coalesce(btrim(p_tipo), '') = '' then
     raise exception 'evento sem evento_id ou tipo' using errcode = '22023';
@@ -2281,15 +2319,59 @@ begin
     if nullif(p_dados->>'data', '') is null then
       raise exception 'calendario_feriado_sem_data' using errcode = '22023';
     end if;
+    -- Chave = id do feriado no DP: `ids.dp_feriado_id` do contrato (o inbox junta
+    -- `ids` em `dados`); `feriado_id` é como o gatilho do DP manda hoje em `dados`.
+    -- Sem id (evento antigo), a chave é a data + abrangência (uf, cidade).
+    v_fer_id := coalesce(nullif(btrim(p_dados->>'dp_feriado_id'), ''), nullif(btrim(p_dados->>'feriado_id'), ''));
+    v_fer_data := (p_dados->>'data')::date;
+    v_fer_uf := nullif(btrim(p_dados->>'uf'), '');
+    v_fer_cidade := nullif(btrim(p_dados->>'cidade'), '');
     if p_tipo = 'calendario.feriado.criado' then
-      insert into public.tarefa_feriados (data, nome, origem, uf, cidade)
-      values ((p_dados->>'data')::date, nullif(p_dados->>'nome', ''), nullif(p_dados->>'origem', ''),
-              nullif(btrim(p_dados->>'uf'), ''), nullif(btrim(p_dados->>'cidade'), ''))
-      on conflict (data) do update
-        set nome = excluded.nome, origem = excluded.origem,
-            uf = excluded.uf, cidade = excluded.cidade, atualizado_em = now();
+      -- `criado` depois de `removido` do mesmo id reativa (removido_em volta a nulo).
+      if v_fer_id is not null then
+        update public.tarefa_feriados
+           set data = v_fer_data, nome = nullif(p_dados->>'nome', ''), origem = nullif(p_dados->>'origem', ''),
+               uf = v_fer_uf, cidade = v_fer_cidade, removido_em = null, atualizado_em = now()
+         where dp_feriado_id = v_fer_id;
+        if not found then
+          -- Linha antiga (sem id) do mesmo dia e lugar: é este feriado, ganha o id.
+          update public.tarefa_feriados
+             set dp_feriado_id = v_fer_id, nome = nullif(p_dados->>'nome', ''), origem = nullif(p_dados->>'origem', ''),
+                 removido_em = null, atualizado_em = now()
+           where dp_feriado_id is null and data = v_fer_data
+             and coalesce(lower(btrim(uf)), '') = coalesce(lower(v_fer_uf), '')
+             and coalesce(lower(btrim(cidade)), '') = coalesce(lower(v_fer_cidade), '');
+        end if;
+        if not found then
+          insert into public.tarefa_feriados (dp_feriado_id, data, nome, origem, uf, cidade)
+          values (v_fer_id, v_fer_data, nullif(p_dados->>'nome', ''), nullif(p_dados->>'origem', ''), v_fer_uf, v_fer_cidade)
+          on conflict (dp_feriado_id) where dp_feriado_id is not null do update
+            set data = excluded.data, nome = excluded.nome, origem = excluded.origem,
+                uf = excluded.uf, cidade = excluded.cidade, removido_em = null, atualizado_em = now();
+        end if;
+      else
+        insert into public.tarefa_feriados (data, nome, origem, uf, cidade)
+        values (v_fer_data, nullif(p_dados->>'nome', ''), nullif(p_dados->>'origem', ''), v_fer_uf, v_fer_cidade)
+        on conflict (data, coalesce(lower(btrim(uf)), ''), coalesce(lower(btrim(cidade)), '')) where dp_feriado_id is null
+        do update set nome = excluded.nome, origem = excluded.origem, removido_em = null, atualizado_em = now();
+      end if;
     else
-      delete from public.tarefa_feriados where data = (p_dados->>'data')::date;
+      -- Remoção nunca apaga: marca `removido_em` só no feriado daquele id.
+      if v_fer_id is not null then
+        update public.tarefa_feriados set removido_em = now(), atualizado_em = now()
+         where dp_feriado_id = v_fer_id and removido_em is null;
+      end if;
+      if v_fer_id is null
+         or not exists (select 1 from public.tarefa_feriados f where f.dp_feriado_id = v_fer_id) then
+        -- Id que o espelho não conhece (linha antiga, gravada sem id) ou evento
+        -- antigo sem id: vale a linha sem id do mesmo dia e lugar. Evento sem id
+        -- e sem lugar tira as linhas sem id do dia, como sempre foi.
+        update public.tarefa_feriados set removido_em = now(), atualizado_em = now()
+         where dp_feriado_id is null and removido_em is null and data = v_fer_data
+           and ((v_fer_id is null and v_fer_uf is null and v_fer_cidade is null)
+             or (coalesce(lower(btrim(uf)), '') = coalesce(lower(v_fer_uf), '')
+                 and coalesce(lower(btrim(cidade)), '') = coalesce(lower(v_fer_cidade), '')));
+      end if;
     end if;
   end if;
 
