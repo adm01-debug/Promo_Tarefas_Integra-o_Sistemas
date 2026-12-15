@@ -1605,5 +1605,29 @@
       "cliente.sinalizou_fechamento.ids.zapp_mensagem_id"
     ],
     "enums": {}
+  },
+  "frete_final.apurado@1": {
+    "obrigatorios": [
+      "frete_final.apurado.dados",
+      "frete_final.apurado.dados.apurado_em",
+      "frete_final.apurado.dados.diferenca",
+      "frete_final.apurado.dados.frete_estimado",
+      "frete_final.apurado.dados.frete_real",
+      "frete_final.apurado.ids",
+      "frete_final.apurado.ids.champions_pedido_id"
+    ],
+    "propriedades": [
+      "frete_final.apurado.dados",
+      "frete_final.apurado.dados.apurado_em",
+      "frete_final.apurado.dados.diferenca",
+      "frete_final.apurado.dados.frete_estimado",
+      "frete_final.apurado.dados.frete_real",
+      "frete_final.apurado.ids",
+      "frete_final.apurado.ids.champions_pedido_id",
+      "frete_final.apurado.ids.gifts_orcamento_id",
+      "frete_final.apurado.ids.loggi_entrega_id",
+      "frete_final.apurado.ids.singu_endereco_id"
+    ],
+    "enums": {}
   }
 }

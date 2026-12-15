@@ -530,6 +530,16 @@
       ],
       "chave_negocio": "sinal:{zapp_mensagem_id}",
       "schema": "contratos/eventos/cliente.sinalizou_fechamento/v1.json"
+    },
+    {
+      "tipo": "frete_final.apurado",
+      "versao": 1,
+      "evento_matriz": 0,
+      "dono": "Loggi_Flow_V2",
+      "destinos": [
+        "Promo_Champions_V2.1"
+      ],
+      "schema": "contratos/eventos/frete_final.apurado/v1.json"
     }
   ]
 }
