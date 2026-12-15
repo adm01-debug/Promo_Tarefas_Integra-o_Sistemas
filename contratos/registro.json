@@ -1,6 +1,6 @@
 {
   "versao_registro": 1,
-  "atualizado_em": "2026-12-13",
+  "atualizado_em": "2026-12-14",
   "eventos": [
     {
       "tipo": "acesso.provisionar",
@@ -482,6 +482,31 @@
         "Promo_Champions_V2.1"
       ],
       "schema": "contratos/eventos/triagem.ok/v1.json"
+    },
+    {
+      "tipo": "orcamento.enviado",
+      "versao": 1,
+      "evento_matriz": 7,
+      "dono": "Promo_Gifts_V4",
+      "destinos": [
+        "Promo_Champions_V2.1",
+        "Singu_V2"
+      ],
+      "schema": "contratos/eventos/orcamento.enviado/v1.json"
+    },
+    {
+      "tipo": "pedido.formalizado",
+      "versao": 1,
+      "evento_matriz": 9,
+      "dono": "Promo_Champions_V2.1",
+      "destinos": [
+        "Promo_Finance_V2",
+        "Loggi_Flow_V2",
+        "Promo_Design_V2",
+        "Promo_Supply_V2",
+        "Singu_V2"
+      ],
+      "schema": "contratos/eventos/pedido.formalizado/v1.json"
     }
   ]
 }
