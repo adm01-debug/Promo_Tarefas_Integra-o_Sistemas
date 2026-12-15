@@ -49,12 +49,14 @@
         "entrega_prometida_ate": {
           "type": "string",
           "minLength": 10,
-          "description": "ultimo dia da entrega prometida ao cliente, em AAAA-MM-DD (o validador do kit so confere uuid e date-time)"
+          "format": "date",
+          "description": "ultimo dia da entrega prometida ao cliente, em AAAA-MM-DD"
         },
         "despacho_limite_sugerido": {
           "type": "string",
           "minLength": 10,
-          "description": "ultimo dia de despacho sugerido pelo Champions; a logistica confirma ou ajusta em despacho.data_confirmada, em AAAA-MM-DD (o validador do kit so confere uuid e date-time)"
+          "format": "date",
+          "description": "ultimo dia de despacho sugerido pelo Champions; a logistica confirma ou ajusta em despacho.data_confirmada, em AAAA-MM-DD"
         },
         "prioridade": {
           "type": "string",

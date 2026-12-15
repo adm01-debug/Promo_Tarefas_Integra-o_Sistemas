@@ -32,7 +32,7 @@ const KEYWORDS_SUPORTADAS = new Set([
   'type', 'required', 'properties', 'additionalProperties',
   'items', 'minItems', 'enum', 'minLength', 'minimum', 'format',
 ]);
-const FORMATOS_SUPORTADOS = new Set(['uuid', 'date-time']);
+const FORMATOS_SUPORTADOS = new Set(['uuid', 'date-time', 'date']);
 const TIPOS_JSON = new Set(['object', 'array', 'string', 'number', 'integer', 'boolean', 'null']);
 const NOME_TIPO = /^[a-z0-9_]+(\.[a-z0-9_]+)+$/;
 const NOME_ID = /^[a-z][a-z0-9]*(_[a-z0-9]+)*_id$/;
