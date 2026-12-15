@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "promo-tarefas/contratos/eventos/frete_final.apurado/v1",
   "title": "Frete final do pedido apurado com o peso real: estimado no orcamento x real",
-  "description": "Fora da matriz (acrescimo da politica de frete ao cliente, 14/12/2026). Dono: Loggi_Flow_V2. O Loggi recota com o peso real do romaneio e avisa o Champions; a diferenca fica registrada por pedido.",
+  "description": "Fora da matriz (acrescimo da politica de frete ao cliente, 14/12/2026). Dono: Loggi_Flow_V2. O Loggi recota com o peso real do romaneio e avisa o Champions e o Financeiro (Promo_Finance_V2, decisao do dono em 15/12/2026: o Financeiro recebe o frete que a empresa assumiu em cada pedido); a diferenca fica registrada por pedido.",
   "type": "object",
   "required": [
     "ids",

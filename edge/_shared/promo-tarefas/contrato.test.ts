@@ -784,7 +784,7 @@ Deno.test('cliente.sinalizou_fechamento: so ids e gatilho; texto, telefone ou no
 // --- 0.19.9: frete final (politica de frete ao cliente) ---
 Deno.test('frete_final.apurado: Loggi avisa o Champions do estimado x real por pedido, em numero', () => {
   assertEquals(registroDo('frete_final.apurado', 1)!.dono, 'Loggi_Flow_V2');
-  assertEquals(registroDo('frete_final.apurado', 1)!.destinos, ['Promo_Champions_V2.1']);
+  assertEquals(registroDo('frete_final.apurado', 1)!.destinos, ['Promo_Champions_V2.1', 'Promo_Finance_V2']);
   const frete = {
     ids: { champions_pedido_id: UUID_A },
     dados: { frete_estimado: 180, frete_real: 152.4, diferenca: -27.6, apurado_em: AGORA },
