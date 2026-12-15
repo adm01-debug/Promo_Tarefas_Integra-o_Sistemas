@@ -540,6 +540,51 @@
         "Promo_Champions_V2.1"
       ],
       "schema": "contratos/eventos/frete_final.apurado/v1.json"
+    },
+    {
+      "tipo": "pedido.prazo_iniciado",
+      "versao": 1,
+      "evento_matriz": 0,
+      "dono": "Promo_Champions_V2.1",
+      "destinos": [
+        "Loggi_Flow_V2",
+        "Promo_Supply_V2",
+        "Promo_Gifts_V4"
+      ],
+      "chave_negocio": "pedido:{champions_pedido_id}:prazo_iniciado",
+      "schema": "contratos/eventos/pedido.prazo_iniciado/v1.json"
+    },
+    {
+      "tipo": "despacho.data_confirmada",
+      "versao": 1,
+      "evento_matriz": 0,
+      "dono": "Loggi_Flow_V2",
+      "destinos": [
+        "Promo_Champions_V2.1"
+      ],
+      "schema": "contratos/eventos/despacho.data_confirmada/v1.json"
+    },
+    {
+      "tipo": "excecao_comercial.solicitada",
+      "versao": 1,
+      "evento_matriz": 0,
+      "dono": "Promo_Gifts_V4",
+      "destinos": [
+        "Promo_Champions_V2.1"
+      ],
+      "chave_negocio": "excecao:{gifts_excecao_id}:solicitada",
+      "schema": "contratos/eventos/excecao_comercial.solicitada/v1.json"
+    },
+    {
+      "tipo": "excecao_comercial.decidida",
+      "versao": 1,
+      "evento_matriz": 0,
+      "dono": "Promo_Champions_V2.1",
+      "destinos": [
+        "Promo_Gifts_V4"
+      ],
+      "chave_negocio": "excecao:{gifts_excecao_id}:decidida",
+      "schema": "contratos/eventos/excecao_comercial.decidida/v1.json"
     }
   ]
 }
