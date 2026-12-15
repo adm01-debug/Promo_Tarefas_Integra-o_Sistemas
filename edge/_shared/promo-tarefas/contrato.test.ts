@@ -15,9 +15,9 @@ function erro(r: { erros: string[] }): string {
   return r.erros.join(' | ');
 }
 
-Deno.test('o registro tem os 53 contratos da espinha e dos acrescimos', () => {
+Deno.test('o registro tem os 55 contratos da espinha e dos acrescimos', () => {
   const tipos = tiposRegistrados();
-  assertEquals(tipos.length, 53);   // 35 v1 + concluida v2, cancelada v2, reaberta v1, atrasada v1, compra.emitida v2, singu.carteira.transferida v1, tarefa.aviso v1, tarefa.solicitada v1
+  assertEquals(tipos.length, 55);   // 35 v1 + concluida v2, cancelada v2, reaberta v1, atrasada v1, compra.emitida v2, singu.carteira.transferida v1, tarefa.aviso v1, tarefa.solicitada v1
   for (
     const t of [
       'orcamento.criado', 'pedido.criado', 'os.aberta', 'os.fechada', 'compra.emitida',
@@ -961,4 +961,73 @@ Deno.test('cliente.respondeu: Zapp avisa Champions e Gifts para parar a cadencia
   assertEquals(semHora.ok, false);
   const idSolto = validarContrato('cliente.respondeu', 1, { ...resposta, ids: { ...resposta.ids, telefone: 'x' } });
   assertEquals(idSolto.ok, false);
+});
+
+// --- 0.19.13: coleta autorizada e recebimento conferido ---
+Deno.test('compra.coleta_autorizada: Supply avisa Loggi e Finance que a compra esta liberada para coleta', () => {
+  const reg = registroDo('compra.coleta_autorizada', 1)!;
+  assertEquals(reg.dono, 'Promo_Supply_V2');
+  assertEquals(reg.destinos, ['Loggi_Flow_V2', 'Promo_Finance_V2']);
+  assertEquals(reg.chave_negocio, 'compra:{supply_pedido_compra_id}:coleta_autorizada');
+  assertEquals(reg.evento_matriz, 18);
+  const coleta = {
+    ids: { supply_pedido_compra_id: UUID_A },
+    dados: { autorizada_em: AGORA },
+  };
+  const minimo = validarContrato('compra.coleta_autorizada', 1, coleta);
+  assertEquals(minimo.ok, true, erro(minimo));
+  const completo = validarContrato('compra.coleta_autorizada', 1, {
+    ids: { ...coleta.ids, champions_pedido_id: UUID_B, singu_fornecedor_id: UUID_A },
+    dados: { autorizada_em: AGORA, volumes: 3, peso_kg: 12.5, tipo_coleta: 'externa', disponivel_a_partir_de: '2026-12-16' },
+  });
+  assertEquals(completo.ok, true, erro(completo));
+  const semCompra = validarContrato('compra.coleta_autorizada', 1, { ...coleta, ids: { champions_pedido_id: UUID_B } });
+  assertEquals(semCompra.ok, false);
+  const semHora = validarContrato('compra.coleta_autorizada', 1, { ...coleta, dados: { volumes: 1 } });
+  assertEquals(semHora.ok, false);
+  for (
+    const ruim of [
+      { volumes: 0 }, { volumes: 1.5 }, { peso_kg: -1 }, { tipo_coleta: 'motoboy' }, { disponivel_a_partir_de: '2026-02-30' },
+      { observacao: 'ligar antes' }, { valor_total: 100 }, { contato_nome: 'x' },
+    ]
+  ) {
+    const r = validarContrato('compra.coleta_autorizada', 1, { ...coleta, dados: { ...coleta.dados, ...ruim } });
+    assertEquals(r.ok, false, JSON.stringify(ruim));
+  }
+  const idSolto = validarContrato('compra.coleta_autorizada', 1, { ...coleta, ids: { ...coleta.ids, loggi_coleta_id: UUID_B } });
+  assertEquals(idSolto.ok, false);
+});
+
+Deno.test('recebimento.conferido: Estoki avisa Finance e Supply que o recebimento da compra foi conferido', () => {
+  const reg = registroDo('recebimento.conferido', 1)!;
+  assertEquals(reg.dono, 'Estoki_V2');
+  assertEquals(reg.destinos, ['Promo_Finance_V2', 'Promo_Supply_V2']);
+  assertEquals(reg.chave_negocio, 'recebimento:{estoki_recebimento_id}:conferido');
+  assertEquals(reg.evento_matriz, 21);
+  const recebimento = {
+    ids: { supply_pedido_compra_id: UUID_A, estoki_recebimento_id: UUID_B },
+    dados: { conferido_em: AGORA, com_divergencia: false },
+  };
+  const minimo = validarContrato('recebimento.conferido', 1, recebimento);
+  assertEquals(minimo.ok, true, erro(minimo));
+  const completo = validarContrato('recebimento.conferido', 1, {
+    ids: { ...recebimento.ids, champions_pedido_id: UUID_A },
+    dados: { conferido_em: AGORA, com_divergencia: true, volumes_recebidos: 0, quantidade_recebida: 499.5 },
+  });
+  assertEquals(completo.ok, true, erro(completo));
+  const semRecebimento = validarContrato('recebimento.conferido', 1, { ...recebimento, ids: { supply_pedido_compra_id: UUID_A } });
+  assertEquals(semRecebimento.ok, false);
+  const semCompra = validarContrato('recebimento.conferido', 1, { ...recebimento, ids: { estoki_recebimento_id: UUID_B } });
+  assertEquals(semCompra.ok, false);
+  const semDivergencia = validarContrato('recebimento.conferido', 1, { ...recebimento, dados: { conferido_em: AGORA } });
+  assertEquals(semDivergencia.ok, false);
+  for (
+    const ruim of [
+      { com_divergencia: 'nao' }, { volumes_recebidos: -1 }, { volumes_recebidos: 2.5 }, { quantidade_recebida: -1 },
+      { observacao: 'caixa amassada' }, { valor_total: 100 }, { conferente_nome: 'x' },
+    ]
+  ) {
+    const r = validarContrato('recebimento.conferido', 1, { ...recebimento, dados: { ...recebimento.dados, ...ruim } });
+    assertEquals(r.ok, false, JSON.stringify(ruim));
+  }
 });

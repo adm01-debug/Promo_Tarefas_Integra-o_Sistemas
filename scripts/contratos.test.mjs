@@ -27,10 +27,10 @@ function caminhoSchema(dir, tipo) {
   return path.join(dir, `contratos/eventos/${tipo}/v1.json`);
 }
 
-test('o repo está coerente: nenhum problema e 53 contratos (35 v1 de antes + 4 da ponte de tarefas + compra.emitida v2 + singu.carteira.transferida + tarefa.aviso e tarefa.solicitada dos robôs + orcamento.enviado e pedido.formalizado + calendario.feriado.alterado e cliente.sinalizou_fechamento + frete_final.apurado + pedido.prazo_iniciado, despacho.data_confirmada e excecao_comercial.solicitada/decidida + cliente.respondeu)', () => {
+test('o repo está coerente: nenhum problema e 55 contratos (35 v1 de antes + 4 da ponte de tarefas + compra.emitida v2 + singu.carteira.transferida + tarefa.aviso e tarefa.solicitada dos robôs + orcamento.enviado e pedido.formalizado + calendario.feriado.alterado e cliente.sinalizou_fechamento + frete_final.apurado + pedido.prazo_iniciado, despacho.data_confirmada e excecao_comercial.solicitada/decidida + cliente.respondeu + compra.coleta_autorizada e recebimento.conferido)', () => {
   const r = verificar(RAIZ);
   assert.deepEqual(r.problemas, []);
-  assert.equal(r.tipos, 53);
+  assert.equal(r.tipos, 55);
 });
 
 test('ponte de tarefas: 4 contratos novos para o Task Gifts e o Zapp, com chave; v1 intocada', () => {
@@ -206,7 +206,7 @@ test('propriedade opcional nova na mesma versão é compatível', () => {
 test('o script sai 0 no repo e 1 com o tipo no stderr quando falta o schema', () => {
   const ok = spawnSync(process.execPath, ['scripts/check-contratos.mjs'], { cwd: RAIZ, encoding: 'utf8' });
   assert.equal(ok.status, 0, ok.stderr);
-  assert.match(ok.stdout, /53 contrato\(s\) conferido\(s\)/);
+  assert.match(ok.stdout, /55 contrato\(s\) conferido\(s\)/);
 
   const dir = copia();
   fs.cpSync(path.join(RAIZ, 'scripts'), path.join(dir, 'scripts'), { recursive: true });
