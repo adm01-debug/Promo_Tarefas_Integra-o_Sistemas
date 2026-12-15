@@ -228,7 +228,7 @@ Deno.test('o evento do DP grava uf e cidade no espelho', async () => {
 // --- espelho por id do feriado no DP (0.19.6) --------------------------------
 
 /** Como o `tarefas-inbox` entrega: os `ids` do envelope juntos de `dados`. */
-async function feriado(tipo: 'criado' | 'removido', dados: Record<string, unknown>) {
+async function feriado(tipo: 'criado' | 'alterado' | 'removido', dados: Record<string, unknown>) {
   await db.query(
     `select public.tarefas_processar_evento($1::uuid, $2, 'departamento_pessoal', $3::jsonb)`,
     [crypto.randomUUID(), `calendario.feriado.${tipo}`, JSON.stringify(dados)],
@@ -365,6 +365,165 @@ Deno.test('espelho no formato antigo (uma linha por data) migra sem perder linha
     // Agora cabe o segundo feriado local do mesmo dia.
     await feriado('criado', { dp_feriado_id: 'f-campinas', data: '2026-06-11', origem: 'municipal', uf: 'SP', cidade: 'Campinas' });
     assertEquals(await um(`(select count(*)::int from public.tarefa_feriados where data = '2026-06-11')`), 2);
+  } finally {
+    await db.query('rollback');
+  }
+});
+
+// --- calendario.feriado.alterado (0.19.8) ------------------------------------
+
+/** Espelho sem feriado ativo, sem apagar linha: o que já existia fica removido (a transação é desfeita no fim). */
+const esvaziarEspelho = () =>
+  db.query(`update public.tarefa_feriados set removido_em = now() where removido_em is null`);
+/** Só as linhas destes testes: ids `alt-…` e as antigas (sem id) de nome `legado-alt`. */
+const linhasAlt = async () => (await db.query(
+  `select dp_feriado_id, data::text, cidade, removido_em is null as ativo
+     from public.tarefa_feriados
+    where dp_feriado_id like 'alt-%' or (dp_feriado_id is null and nome = 'legado-alt')
+    order by dp_feriado_id nulls last, data, cidade`)).rows as LinhaDoEspelho[];
+
+Deno.test('alterado: mudar a data move o feriado; mudar a cidade troca o lugar; repetido não duplica', async () => {
+  await db.query('begin');
+  try {
+    await esvaziarEspelho();
+    // 11/06/2026 é quinta e 12/06/2026 é sexta.
+    const goiania = { dp_feriado_id: 'alt-goiania', data: '2026-06-11', nome: 'Padroeira', origem: 'municipal', uf: 'GO', cidade: 'Goiânia' };
+    await feriado('criado', goiania);
+    assertEquals(await utilEm('2026-06-11', `'GO', 'Goiânia'`), false);
+    assertEquals(await utilEm('2026-06-12', `'GO', 'Goiânia'`), true);
+
+    // Data nova: o dia antigo volta a ser útil, o novo deixa de ser. Uma linha só.
+    const movido = { ...goiania, data: '2026-06-12', nome: 'Padroeira (transferida)' };
+    await feriado('alterado', movido);
+    await feriado('alterado', movido);                 // repetido, outro evento_id: nada muda
+    assertEquals(await linhasAlt(), [{ dp_feriado_id: 'alt-goiania', data: '2026-06-12', cidade: 'Goiânia', ativo: true }]);
+    assertEquals(await utilEm('2026-06-11', `'GO', 'Goiânia'`), true);
+    assertEquals(await utilEm('2026-06-12', `'GO', 'Goiânia'`), false);
+    assertEquals(await um(`public.tarefas_eh_dia_util('2026-06-11')`), true);
+    assertEquals(await um(`public.tarefas_eh_dia_util('2026-06-12')`), false);
+    assertEquals(
+      await um(`(select nome || '|' || origem || '|' || uf from public.tarefa_feriados where dp_feriado_id = 'alt-goiania')`),
+      'Padroeira (transferida)|municipal|GO',
+    );
+
+    // Cidade nova (id em `dados.feriado_id`, como o gatilho do DP manda): sai de Goiânia, vale em Anápolis.
+    await feriado('alterado', { feriado_id: 'alt-goiania', data: '2026-06-12', nome: 'Padroeira', origem: 'municipal', uf: 'GO', cidade: 'Anápolis' });
+    assertEquals(await linhasAlt(), [{ dp_feriado_id: 'alt-goiania', data: '2026-06-12', cidade: 'Anápolis', ativo: true }]);
+    assertEquals(await utilEm('2026-06-12', `'GO', 'Goiânia'`), true);
+    assertEquals(await utilEm('2026-06-12', `'GO', 'Anápolis'`), false);
+
+    // Vira nacional: `uf` e `cidade` ausentes limpam o lugar.
+    await feriado('alterado', { dp_feriado_id: 'alt-goiania', data: '2026-06-12', nome: 'Ponte', origem: 'nacional' });
+    assertEquals(await utilEm('2026-06-12', `'SP', 'Campinas'`), false);
+    assertEquals(await um(`(select uf is null and cidade is null from public.tarefa_feriados where dp_feriado_id = 'alt-goiania')`), true);
+
+    // Sem id não há linha a alterar; sem data, como nos outros dois.
+    await db.query('savepoint sem_id');
+    await assertRejects(() => feriado('alterado', { data: '2026-06-12' }), Error, 'calendario_feriado_alterado_sem_id');
+    await db.query('rollback to savepoint sem_id');
+    await assertRejects(() => feriado('alterado', { dp_feriado_id: 'alt-goiania' }), Error, 'calendario_feriado_sem_data');
+    await db.query('rollback to savepoint sem_id');
+  } finally {
+    await db.query('rollback');
+  }
+});
+
+Deno.test('alterado: id desconhecido insere; removido + alterado segue removido e só o criado reativa', async () => {
+  await db.query('begin');
+  try {
+    await esvaziarEspelho();
+    // Evento fora de ordem: o `alterado` chega antes do `criado`.
+    const campinas = { dp_feriado_id: 'alt-campinas', data: '2026-06-11', nome: 'Fundação', origem: 'municipal', uf: 'SP', cidade: 'Campinas' };
+    await feriado('alterado', campinas);
+    assertEquals(await linhasAlt(), [{ dp_feriado_id: 'alt-campinas', data: '2026-06-11', cidade: 'Campinas', ativo: true }]);
+    assertEquals(await utilEm('2026-06-11', `'SP', 'Campinas'`), false);
+    await feriado('criado', campinas);                 // o `criado` atrasado cai na mesma linha
+    assertEquals((await linhasAlt()).length, 1);
+
+    // Removido e depois alterado: os dados mudam, a linha continua fora da conta.
+    await feriado('removido', { dp_feriado_id: 'alt-campinas', data: '2026-06-11' });
+    await feriado('alterado', { ...campinas, data: '2026-06-12' });
+    assertEquals(await linhasAlt(), [{ dp_feriado_id: 'alt-campinas', data: '2026-06-12', cidade: 'Campinas', ativo: false }]);
+    assertEquals(await utilEm('2026-06-11', `'SP', 'Campinas'`), true);
+    assertEquals(await utilEm('2026-06-12', `'SP', 'Campinas'`), true);
+
+    // Só o `criado` reativa — já com a data que o `alterado` deixou.
+    await feriado('criado', { ...campinas, data: '2026-06-12' });
+    assertEquals(await linhasAlt(), [{ dp_feriado_id: 'alt-campinas', data: '2026-06-12', cidade: 'Campinas', ativo: true }]);
+    assertEquals(await utilEm('2026-06-12', `'SP', 'Campinas'`), false);
+  } finally {
+    await db.query('rollback');
+  }
+});
+
+Deno.test('alterado sobre linha antiga sem id: a linha com id prevalece e a antiga fica removida, nunca apagada', async () => {
+  await db.query('begin');
+  try {
+    await esvaziarEspelho();
+    // 18/06/2026 é quinta. Linhas de antes da 0.19.6 (sem id) em Goiânia, dias 12 e 18.
+    await db.query(`insert into public.tarefa_feriados (data, nome, origem, uf, cidade) values
+      ('2026-06-12', 'legado-alt', 'municipal', 'GO', 'Goiânia'),
+      ('2026-06-18', 'legado-alt', 'municipal', 'GO', 'Goiânia')`);
+    const goiania = { dp_feriado_id: 'alt-goiania', data: '2026-06-11', nome: 'Padroeira', origem: 'municipal', uf: 'GO', cidade: 'Goiânia' };
+    await feriado('criado', goiania);
+
+    // O feriado com id muda para o dia 12, onde já há linha antiga do mesmo lugar.
+    await feriado('alterado', { ...goiania, data: '2026-06-12' });
+    await feriado('alterado', { ...goiania, data: '2026-06-12' });
+    assertEquals(await linhasAlt(), [
+      { dp_feriado_id: 'alt-goiania', data: '2026-06-12', cidade: 'Goiânia', ativo: true },
+      { dp_feriado_id: null, data: '2026-06-12', cidade: 'Goiânia', ativo: false },
+      { dp_feriado_id: null, data: '2026-06-18', cidade: 'Goiânia', ativo: true },
+    ]);
+    assertEquals(await utilEm('2026-06-11', `'GO', 'Goiânia'`), true);
+    assertEquals(await utilEm('2026-06-12', `'GO', 'Goiânia'`), false);
+    // Removido o feriado com id, o dia 12 volta a ser útil: a antiga não conta mais.
+    await feriado('removido', { dp_feriado_id: 'alt-goiania', data: '2026-06-12' });
+    assertEquals(await utilEm('2026-06-12', `'GO', 'Goiânia'`), true);
+
+    // Id desconhecido no dia e lugar de uma linha antiga: ela ganha o id, sem segunda linha.
+    await feriado('alterado', { dp_feriado_id: 'alt-corpus', data: '2026-06-18', nome: 'Corpus Christi', origem: 'municipal', uf: 'GO', cidade: 'Goiânia' });
+    assertEquals(await linhasAlt(), [
+      { dp_feriado_id: 'alt-corpus', data: '2026-06-18', cidade: 'Goiânia', ativo: true },
+      { dp_feriado_id: 'alt-goiania', data: '2026-06-12', cidade: 'Goiânia', ativo: false },
+      { dp_feriado_id: null, data: '2026-06-12', cidade: 'Goiânia', ativo: false },
+    ]);
+    assertEquals(await utilEm('2026-06-18', `'GO', 'Goiânia'`), false);
+
+    // Feriado removido que muda para cima de uma linha antiga ativa não a derruba.
+    await db.query(`insert into public.tarefa_feriados (data, nome, origem, uf, cidade) values
+      ('2026-06-11', 'legado-alt', 'municipal', 'GO', 'Goiânia')`);
+    await feriado('alterado', { ...goiania, data: '2026-06-11' });
+    assertEquals(await utilEm('2026-06-11', `'GO', 'Goiânia'`), false);
+    assertEquals((await linhasAlt()).length, 4);
+  } finally {
+    await db.query('rollback');
+  }
+});
+
+Deno.test('reaplicar o modelo 2× depois de alterado não perde nem duplica linha do espelho', async () => {
+  const modelo = await Deno.readTextFile(new URL('../../sql/promo_tarefas_modelo.sql', import.meta.url));
+  await db.query('begin');
+  try {
+    await db.query(`insert into public.tarefa_feriados (data, nome, origem, uf, cidade) values
+      ('2026-06-12', 'legado-alt', 'municipal', 'GO', 'Goiânia')`);
+    const goiania = { dp_feriado_id: 'alt-goiania', data: '2026-06-11', nome: 'Padroeira', origem: 'municipal', uf: 'GO', cidade: 'Goiânia' };
+    await feriado('criado', goiania);
+    await feriado('alterado', { ...goiania, data: '2026-06-12' });           // derruba a antiga do dia 12
+    await feriado('alterado', { dp_feriado_id: 'alt-campinas', data: '2026-06-11', origem: 'municipal', uf: 'SP', cidade: 'Campinas' });
+    await feriado('removido', { dp_feriado_id: 'alt-campinas', data: '2026-06-11' });
+    const tudo = async () => (await db.query(
+      `select id, dp_feriado_id, data::text, nome, origem, uf, cidade, removido_em from public.tarefa_feriados order by id`)).rows;
+    const antes = await tudo();
+    assertEquals((await linhasAlt()).length, 3);
+
+    await db.query(modelo);
+    await db.query(modelo);
+    assertEquals(await tudo(), antes);
+    // A função reaplicada segue tratando o `alterado`.
+    await feriado('alterado', { ...goiania, data: '2026-06-18' });
+    assertEquals(await um(`(select data::text from public.tarefa_feriados where dp_feriado_id = 'alt-goiania')`), '2026-06-18');
+    assertEquals((await tudo()).length, antes.length);
   } finally {
     await db.query('rollback');
   }
