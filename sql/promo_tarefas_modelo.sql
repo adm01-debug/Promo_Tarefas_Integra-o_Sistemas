@@ -1478,13 +1478,13 @@ grant execute on function public.tarefas_varrer_atrasos(timestamptz) to service_
 -- expediente (feriado a propria funcao pula). So se o pg_cron existir; sem ele,
 -- nada e agendado e quem quiser chama tarefas_varrer_atrasos() por outro cron.
 -- cron.schedule com nome substitui o job de mesmo nome (reaplicavel).
+-- Com pg_cron presente, erro ao agendar DERRUBA a migration (E093): antes virava
+-- aviso e o motor ficava parado calado. Consulta: promo_tarefas_agenda_saude().
 do $$
 begin
   if exists (select 1 from pg_extension where extname = 'pg_cron') then
     perform cron.schedule('promo-tarefas-varrer-atrasos', '15 11 * * 1-5', 'select public.tarefas_varrer_atrasos()');
   end if;
-exception when others then
-  raise warning 'promo-tarefas: varredura de atrasos nao agendada no pg_cron: %', sqlerrm;
 end $$;
 
 -- -----------------------------------------------------------------------------
@@ -3613,10 +3613,51 @@ values ('robo_parado_sla_horas_uteis', '4'::jsonb,
         'Prazo (horas úteis) da tarefa "Tratar robô parado" que o coordenador recebe na 5ª falha (decisão do dono).')
 on conflict (chave) do nothing;
 
+-- Sem `exception`: com pg_cron presente, erro ao agendar derruba a migration (E093).
 do $$ begin
   if exists (select 1 from pg_extension where extname = 'pg_cron') then
     perform cron.schedule('promo-tarefas-robos', '* * * * *', 'select public.tarefas_robos_rodar()');
   end if;
-exception when others then
-  raise warning 'promo-tarefas: executor de robôs não agendado no pg_cron: %', sqlerrm;
 end $$;
+
+-- Saúde da agenda (E093): uma linha por job que o kit espera no pg_cron.
+-- `agendado` = o job existe neste banco; `ativo` = existe e está ligado. Sem
+-- pg_cron, devolve os jobs com agendado = false (é o sinal de que o hospedeiro
+-- precisa chamar as funções por outro agendador). `ultima_execucao` e
+-- `ultimo_status` vêm de cron.job_run_details, quando a tabela existe.
+-- SECURITY DEFINER porque service_role não lê o schema `cron`; SQL dinâmico
+-- porque o schema pode não existir. Só leitura, sem parâmetro e sem dado pessoal.
+create or replace function public.promo_tarefas_agenda_saude()
+returns table (nome text, agendado boolean, ativo boolean, ultima_execucao timestamptz, ultimo_status text)
+language plpgsql
+stable
+security definer
+set search_path = ''
+as $$
+declare
+  v_jobs constant text[] := array['promo-tarefas-varrer-atrasos', 'promo-tarefas-robos'];
+  v_historico text := 'null::timestamptz, null::text';
+  v_juncao text := '';
+begin
+  if not exists (select 1 from pg_catalog.pg_extension e where e.extname = 'pg_cron')
+     or pg_catalog.to_regclass('cron.job') is null then
+    return query select u, false, false, null::timestamptz, null::text
+                   from pg_catalog.unnest(v_jobs) as u;
+    return;
+  end if;
+  if pg_catalog.to_regclass('cron.job_run_details') is not null then
+    v_historico := 'r.start_time, r.status::text';
+    v_juncao := 'left join lateral (select d.start_time, d.status from cron.job_run_details d
+                                     where d.jobid = j.jobid order by d.runid desc limit 1) r on true';
+  end if;
+  return query execute
+    'select u, j.jobid is not null, coalesce(j.active, false), ' || v_historico || '
+       from pg_catalog.unnest($1) as u
+       left join lateral (select c.jobid, c.active from cron.job c
+                           where c.jobname = u and c.database = pg_catalog.current_database()
+                           order by c.active desc, c.jobid desc limit 1) j on true ' || v_juncao
+    using v_jobs;
+end;
+$$;
+revoke all on function public.promo_tarefas_agenda_saude() from public, anon, authenticated;
+grant execute on function public.promo_tarefas_agenda_saude() to service_role;
