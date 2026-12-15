@@ -1629,13 +1629,17 @@
       "frete_final.apurado.dados",
       "frete_final.apurado.dados.apurado_em",
       "frete_final.apurado.dados.diferenca",
+      "frete_final.apurado.dados.frete_assumido_final",
+      "frete_final.apurado.dados.frete_assumido_previsto",
+      "frete_final.apurado.dados.frete_cobrado",
       "frete_final.apurado.dados.frete_estimado",
       "frete_final.apurado.dados.frete_real",
       "frete_final.apurado.ids",
       "frete_final.apurado.ids.champions_pedido_id",
       "frete_final.apurado.ids.gifts_orcamento_id",
       "frete_final.apurado.ids.loggi_entrega_id",
-      "frete_final.apurado.ids.singu_endereco_id"
+      "frete_final.apurado.ids.singu_endereco_id",
+      "frete_final.apurado.ids.singu_transportadora_id"
     ],
     "enums": {}
   },
@@ -1821,5 +1825,36 @@
       "recebimento.conferido.ids.supply_pedido_compra_id"
     ],
     "enums": {}
+  },
+  "ocorrencia.resolvida@1": {
+    "obrigatorios": [
+      "ocorrencia.resolvida.dados",
+      "ocorrencia.resolvida.dados.desfecho",
+      "ocorrencia.resolvida.dados.ocorrencia_id",
+      "ocorrencia.resolvida.dados.resolvida_em",
+      "ocorrencia.resolvida.ids",
+      "ocorrencia.resolvida.ids.supply_pedido_compra_id"
+    ],
+    "propriedades": [
+      "ocorrencia.resolvida.dados",
+      "ocorrencia.resolvida.dados.desfecho",
+      "ocorrencia.resolvida.dados.ocorrencia_id",
+      "ocorrencia.resolvida.dados.resolvida_em",
+      "ocorrencia.resolvida.dados.valor_abatimento",
+      "ocorrencia.resolvida.ids",
+      "ocorrencia.resolvida.ids.champions_item_id",
+      "ocorrencia.resolvida.ids.champions_pedido_id",
+      "ocorrencia.resolvida.ids.singu_fornecedor_id",
+      "ocorrencia.resolvida.ids.supply_pedido_compra_id"
+    ],
+    "enums": {
+      "ocorrencia.resolvida.dados.desfecho": [
+        "abatimento",
+        "aceito_sem_ajuste",
+        "conserto_cobrado",
+        "devolucao",
+        "reposicao"
+      ]
+    }
   }
 }

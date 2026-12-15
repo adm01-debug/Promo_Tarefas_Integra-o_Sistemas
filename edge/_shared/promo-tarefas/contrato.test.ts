@@ -15,9 +15,9 @@ function erro(r: { erros: string[] }): string {
   return r.erros.join(' | ');
 }
 
-Deno.test('o registro tem os 55 contratos da espinha e dos acrescimos', () => {
+Deno.test('o registro tem os 56 contratos da espinha e dos acrescimos', () => {
   const tipos = tiposRegistrados();
-  assertEquals(tipos.length, 55);   // 35 v1 + concluida v2, cancelada v2, reaberta v1, atrasada v1, compra.emitida v2, singu.carteira.transferida v1, tarefa.aviso v1, tarefa.solicitada v1
+  assertEquals(tipos.length, 56);   // 35 v1 + concluida v2, cancelada v2, reaberta v1, atrasada v1, compra.emitida v2, singu.carteira.transferida v1, tarefa.aviso v1, tarefa.solicitada v1
   for (
     const t of [
       'orcamento.criado', 'pedido.criado', 'os.aberta', 'os.fechada', 'compra.emitida',
@@ -1055,6 +1055,35 @@ Deno.test('recebimento.conferido: Estoki avisa Finance e Supply que o recebiment
     ]
   ) {
     const r = validarContrato('recebimento.conferido', 1, { ...recebimento, dados: { ...recebimento.dados, ...ruim } });
+    assertEquals(r.ok, false, JSON.stringify(ruim));
+  }
+});
+
+// --- 0.19.18: ocorrencia de fornecedor encerrada ---
+Deno.test('ocorrencia.resolvida: Supply avisa Finance e Estoki para tirar a retencao do saldo', () => {
+  const reg = registroDo('ocorrencia.resolvida', 1)!;
+  assertEquals(reg.dono, 'Promo_Supply_V2');
+  assertEquals(reg.destinos, ['Promo_Finance_V2', 'Estoki_V2']);
+  assertEquals(reg.chave_negocio, 'ocorrencia:{ocorrencia_id}:resolvida');
+  const base = {
+    ids: { supply_pedido_compra_id: UUID_A },
+    dados: { ocorrencia_id: UUID_B, resolvida_em: AGORA, desfecho: 'reposicao' },
+  };
+  const minimo = validarContrato('ocorrencia.resolvida', 1, base);
+  assertEquals(minimo.ok, true, erro(minimo));
+  const completo = validarContrato('ocorrencia.resolvida', 1, {
+    ids: { ...base.ids, champions_item_id: UUID_B, champions_pedido_id: UUID_A, singu_fornecedor_id: UUID_B },
+    dados: { ...base.dados, desfecho: 'abatimento', valor_abatimento: 120.5 },
+  });
+  assertEquals(completo.ok, true, erro(completo));
+  assertEquals(validarContrato('ocorrencia.resolvida', 1, { ...base, ids: {} }).ok, false);
+  for (const falta of ['ocorrencia_id', 'resolvida_em', 'desfecho']) {
+    const dados: Record<string, unknown> = { ...base.dados };
+    delete dados[falta];
+    assertEquals(validarContrato('ocorrencia.resolvida', 1, { ...base, dados }).ok, false, falta);
+  }
+  for (const ruim of [{ desfecho: 'outro' }, { valor_abatimento: -1 }, { resolucao: 'fornecedor aceitou' }, { contato_nome: 'x' }]) {
+    const r = validarContrato('ocorrencia.resolvida', 1, { ...base, dados: { ...base.dados, ...ruim } });
     assertEquals(r.ok, false, JSON.stringify(ruim));
   }
 });
