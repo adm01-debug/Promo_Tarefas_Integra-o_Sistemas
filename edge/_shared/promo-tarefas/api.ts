@@ -13,7 +13,7 @@
  * resultado que o quadro exige (A-06, `patch.resultado`) → 422.
  */
 import type { BancoTarefas } from './banco.ts';
-import { json, lerPostAssinado, UUID } from './http.ts';
+import { json, lerPostAssinado, type LogErro, motivoDoErro, registradorDe, UUID } from './http.ts';
 
 const STATUS_HTTP: Record<string, number> = {
   nao_encontrada: 404,
@@ -34,7 +34,7 @@ export function criarHandlerApi(opts: {
   segredos: string[];
   banco: BancoTarefas;
   agoraMs?: () => number;
-  logErro?: (...args: unknown[]) => void;
+  logErro?: LogErro;
 }): (req: Request) => Promise<Response> {
   return async (req) => {
     const lido = await lerPostAssinado(req, opts.segredos, opts.agoraMs?.());
@@ -63,7 +63,7 @@ export function criarHandlerApi(opts: {
       }
       return json({ erro: 'acao_desconhecida' }, 400);
     } catch (erro) {
-      (opts.logErro ?? console.error)('tarefas-api: falha', c.acao, erro);
+      registradorDe(opts.logErro)('tarefas-api: falha', c.acao, motivoDoErro(erro));
       return json({ erro: 'falha_interna' }, 500);
     }
   };
