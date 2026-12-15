@@ -327,4 +327,21 @@ Deno.test('assinatura: rotação aceita o segredo antigo enquanto ele estiver na
   assertEquals(r.ok, true);
 });
 
+Deno.test('modelo: toda chave estrangeira de public tem índice inteiro começando por ela', async () => {
+  // Índice parcial não conta: a conferência da chave estrangeira não usa o predicado.
+  const sem = await q<{ fk: string }>(`
+    select c.conrelid::regclass::text || '.' || c.conname as fk
+      from pg_constraint c
+      join pg_class r on r.oid = c.conrelid
+      join pg_namespace n on n.oid = r.relnamespace
+     where c.contype = 'f' and n.nspname = 'public'
+       and not exists (
+         select 1 from pg_index i
+          where i.indrelid = c.conrelid and i.indisvalid and i.indpred is null
+            and (i.indkey::int2[])[0:cardinality(c.conkey) - 1] @> c.conkey
+            and c.conkey @> (i.indkey::int2[])[0:cardinality(c.conkey) - 1])
+     order by 1`);
+  assertEquals(sem.map((l) => l.fk), []);
+});
+
 Deno.test({ name: 'fim: fecha a conexão', fn: async () => { await db.end(); }, sanitizeResources: false, sanitizeOps: false });
