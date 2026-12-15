@@ -975,9 +975,14 @@
       "pedido.criado.dados.cnpj",
       "pedido.criado.dados.empresa",
       "pedido.criado.dados.item",
+      "pedido.criado.dados.item.gifts_item_id",
       "pedido.criado.dados.item.gifts_produto_id",
       "pedido.criado.dados.item.gifts_tecnica_id",
       "pedido.criado.dados.item.gifts_variante_id",
+      "pedido.criado.dados.item.personalizacoes",
+      "pedido.criado.dados.item.personalizacoes[].gifts_area_id",
+      "pedido.criado.dados.item.personalizacoes[].gifts_tecnica_id",
+      "pedido.criado.dados.item.personalizacoes[].quantidade",
       "pedido.criado.dados.item.quantidade",
       "pedido.criado.dados.item.valor_unitario",
       "pedido.criado.dados.numero",
@@ -1539,6 +1544,7 @@
       "pedido.formalizado.ids",
       "pedido.formalizado.ids.champions_pedido_id",
       "pedido.formalizado.ids.dp_colaborador_id",
+      "pedido.formalizado.ids.dp_sdr_colaborador_id",
       "pedido.formalizado.ids.singu_contato_id",
       "pedido.formalizado.ids.singu_empresa_id"
     ],
@@ -1549,5 +1555,55 @@
         "email_resposta"
       ]
     }
+  },
+  "calendario.feriado.alterado@1": {
+    "obrigatorios": [
+      "calendario.feriado.alterado.dados",
+      "calendario.feriado.alterado.dados.data",
+      "calendario.feriado.alterado.ids",
+      "calendario.feriado.alterado.ids.dp_feriado_id"
+    ],
+    "propriedades": [
+      "calendario.feriado.alterado.dados",
+      "calendario.feriado.alterado.dados.cidade",
+      "calendario.feriado.alterado.dados.data",
+      "calendario.feriado.alterado.dados.nome",
+      "calendario.feriado.alterado.dados.origem",
+      "calendario.feriado.alterado.dados.uf",
+      "calendario.feriado.alterado.ids",
+      "calendario.feriado.alterado.ids.dp_feriado_id"
+    ],
+    "enums": {
+      "calendario.feriado.alterado.dados.origem": [
+        "estadual",
+        "municipal",
+        "nacional"
+      ]
+    }
+  },
+  "cliente.sinalizou_fechamento@1": {
+    "obrigatorios": [
+      "cliente.sinalizou_fechamento.dados",
+      "cliente.sinalizou_fechamento.dados.gatilho",
+      "cliente.sinalizou_fechamento.dados.recebido_em",
+      "cliente.sinalizou_fechamento.ids",
+      "cliente.sinalizou_fechamento.ids.zapp_conexao_id",
+      "cliente.sinalizou_fechamento.ids.zapp_conversa_id",
+      "cliente.sinalizou_fechamento.ids.zapp_mensagem_id"
+    ],
+    "propriedades": [
+      "cliente.sinalizou_fechamento.dados",
+      "cliente.sinalizou_fechamento.dados.canal",
+      "cliente.sinalizou_fechamento.dados.gatilho",
+      "cliente.sinalizou_fechamento.dados.recebido_em",
+      "cliente.sinalizou_fechamento.ids",
+      "cliente.sinalizou_fechamento.ids.champions_orcamento_id",
+      "cliente.sinalizou_fechamento.ids.singu_contato_id",
+      "cliente.sinalizou_fechamento.ids.singu_empresa_id",
+      "cliente.sinalizou_fechamento.ids.zapp_conexao_id",
+      "cliente.sinalizou_fechamento.ids.zapp_conversa_id",
+      "cliente.sinalizou_fechamento.ids.zapp_mensagem_id"
+    ],
+    "enums": {}
   }
 }

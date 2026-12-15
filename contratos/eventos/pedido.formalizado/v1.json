@@ -33,6 +33,11 @@
         "dp_colaborador_id": {
           "type": "string",
           "minLength": 1
+        },
+        "dp_sdr_colaborador_id": {
+          "type": "string",
+          "minLength": 1,
+          "description": "colaboradores.id (DP V3) do SDR que originou a venda; ausente quando nao houve SDR. O Fator X credita tokens de IA tambem a ele (dp_colaborador_id segue sendo o vendedor)"
         }
       },
       "additionalProperties": false
