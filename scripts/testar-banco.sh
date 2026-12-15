@@ -65,6 +65,15 @@ motor_docker() {
     # O stub é idempotente.
     psql -h 127.0.0.1 -p "$porta" -U supabase_admin -d postgres -v ON_ERROR_STOP=1 -q -o /dev/null \
       -f scripts/db/storage-stub.sql
+    # pg_cron só no destino (E093): o destino prova o agendamento de verdade e a
+    # origem, sem a extensão, prova o caminho "nada agendado" (agenda.test.ts).
+    # launch_active_jobs = off: os jobs ficam agendados e ativos, mas o pg_cron
+    # não os dispara no meio dos testes (o robô rodaria a fila que eles conferem).
+    if [ "$porta" = "$P_DESTINO" ]; then
+      psql -h 127.0.0.1 -p "$porta" -U supabase_admin -d postgres -v ON_ERROR_STOP=1 -q -o /dev/null \
+        -c "create extension if not exists pg_cron" \
+        -c "alter system set cron.launch_active_jobs = off" -c "select pg_reload_conf()"
+    fi
     aplicar_modelos "psql -h 127.0.0.1 -p $porta -U postgres" postgres
   done
   rodar_testes "postgres://postgres:postgres@127.0.0.1:${P_ORIGEM}/postgres" \
