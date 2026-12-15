@@ -1773,5 +1773,53 @@
       "cliente.respondeu.ids.zapp_mensagem_id"
     ],
     "enums": {}
+  },
+  "compra.coleta_autorizada@1": {
+    "obrigatorios": [
+      "compra.coleta_autorizada.dados",
+      "compra.coleta_autorizada.dados.autorizada_em",
+      "compra.coleta_autorizada.ids",
+      "compra.coleta_autorizada.ids.supply_pedido_compra_id"
+    ],
+    "propriedades": [
+      "compra.coleta_autorizada.dados",
+      "compra.coleta_autorizada.dados.autorizada_em",
+      "compra.coleta_autorizada.dados.disponivel_a_partir_de",
+      "compra.coleta_autorizada.dados.peso_kg",
+      "compra.coleta_autorizada.dados.tipo_coleta",
+      "compra.coleta_autorizada.dados.volumes",
+      "compra.coleta_autorizada.ids",
+      "compra.coleta_autorizada.ids.champions_pedido_id",
+      "compra.coleta_autorizada.ids.singu_fornecedor_id",
+      "compra.coleta_autorizada.ids.supply_pedido_compra_id"
+    ],
+    "enums": {
+      "compra.coleta_autorizada.dados.tipo_coleta": [
+        "externa",
+        "interna"
+      ]
+    }
+  },
+  "recebimento.conferido@1": {
+    "obrigatorios": [
+      "recebimento.conferido.dados",
+      "recebimento.conferido.dados.com_divergencia",
+      "recebimento.conferido.dados.conferido_em",
+      "recebimento.conferido.ids",
+      "recebimento.conferido.ids.estoki_recebimento_id",
+      "recebimento.conferido.ids.supply_pedido_compra_id"
+    ],
+    "propriedades": [
+      "recebimento.conferido.dados",
+      "recebimento.conferido.dados.com_divergencia",
+      "recebimento.conferido.dados.conferido_em",
+      "recebimento.conferido.dados.quantidade_recebida",
+      "recebimento.conferido.dados.volumes_recebidos",
+      "recebimento.conferido.ids",
+      "recebimento.conferido.ids.champions_pedido_id",
+      "recebimento.conferido.ids.estoki_recebimento_id",
+      "recebimento.conferido.ids.supply_pedido_compra_id"
+    ],
+    "enums": {}
   }
 }

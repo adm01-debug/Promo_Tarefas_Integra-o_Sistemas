@@ -597,6 +597,30 @@
       ],
       "chave_negocio": "resposta:{zapp_mensagem_id}",
       "schema": "contratos/eventos/cliente.respondeu/v1.json"
+    },
+    {
+      "tipo": "compra.coleta_autorizada",
+      "versao": 1,
+      "evento_matriz": 18,
+      "dono": "Promo_Supply_V2",
+      "destinos": [
+        "Loggi_Flow_V2",
+        "Promo_Finance_V2"
+      ],
+      "chave_negocio": "compra:{supply_pedido_compra_id}:coleta_autorizada",
+      "schema": "contratos/eventos/compra.coleta_autorizada/v1.json"
+    },
+    {
+      "tipo": "recebimento.conferido",
+      "versao": 1,
+      "evento_matriz": 21,
+      "dono": "Estoki_V2",
+      "destinos": [
+        "Promo_Finance_V2",
+        "Promo_Supply_V2"
+      ],
+      "chave_negocio": "recebimento:{estoki_recebimento_id}:conferido",
+      "schema": "contratos/eventos/recebimento.conferido/v1.json"
     }
   ]
 }
