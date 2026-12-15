@@ -622,6 +622,18 @@
       ],
       "chave_negocio": "recebimento:{estoki_recebimento_id}:conferido",
       "schema": "contratos/eventos/recebimento.conferido/v1.json"
+    },
+    {
+      "tipo": "ocorrencia.resolvida",
+      "versao": 1,
+      "evento_matriz": 0,
+      "dono": "Promo_Supply_V2",
+      "destinos": [
+        "Promo_Finance_V2",
+        "Estoki_V2"
+      ],
+      "chave_negocio": "ocorrencia:{ocorrencia_id}:resolvida",
+      "schema": "contratos/eventos/ocorrencia.resolvida/v1.json"
     }
   ]
 }
