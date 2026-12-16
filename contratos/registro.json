@@ -634,6 +634,81 @@
       ],
       "chave_negocio": "ocorrencia:{ocorrencia_id}:resolvida",
       "schema": "contratos/eventos/ocorrencia.resolvida/v1.json"
+    },
+    {
+      "tipo": "empresa.criada",
+      "versao": 1,
+      "evento_matriz": 3,
+      "dono": "Singu_V2",
+      "destinos": [
+        "Promo_Champions_V2.1",
+        "Promo_Gifts_V4",
+        "Zapp_Web_V2",
+        "Promo_Finance_V2",
+        "Loggi_Flow_V2"
+      ],
+      "chave_negocio": "empresa:{singu_empresa_id}:criada",
+      "schema": "contratos/eventos/empresa.criada/v1.json"
+    },
+    {
+      "tipo": "empresa.atualizada",
+      "versao": 1,
+      "evento_matriz": 3,
+      "dono": "Singu_V2",
+      "destinos": [
+        "Promo_Champions_V2.1",
+        "Promo_Gifts_V4",
+        "Zapp_Web_V2",
+        "Promo_Finance_V2",
+        "Loggi_Flow_V2"
+      ],
+      "chave_negocio": "empresa:{singu_empresa_id}:atualizada:{versao}:{epoch}",
+      "schema": "contratos/eventos/empresa.atualizada/v1.json"
+    },
+    {
+      "tipo": "responsavel.alterado",
+      "versao": 1,
+      "evento_matriz": 3,
+      "dono": "Singu_V2",
+      "destinos": [
+        "Promo_Champions_V2.1",
+        "Promo_Gifts_V4",
+        "Zapp_Web_V2",
+        "Promo_Finance_V2",
+        "Loggi_Flow_V2"
+      ],
+      "chave_negocio": "empresa:{singu_empresa_id}:responsavel:{versao}:{epoch}",
+      "schema": "contratos/eventos/responsavel.alterado/v1.json"
+    },
+    {
+      "tipo": "contato.criado",
+      "versao": 1,
+      "evento_matriz": 3,
+      "dono": "Singu_V2",
+      "destinos": [
+        "Promo_Champions_V2.1",
+        "Promo_Gifts_V4",
+        "Zapp_Web_V2",
+        "Promo_Finance_V2",
+        "Loggi_Flow_V2"
+      ],
+      "chave_negocio": "contato:{singu_contato_id}:criado",
+      "schema": "contratos/eventos/contato.criado/v1.json"
+    },
+    {
+      "tipo": "contato.atualizado",
+      "versao": 1,
+      "evento_matriz": 3,
+      "dono": "Singu_V2",
+      "destinos": [
+        "Promo_Champions_V2.1",
+        "Promo_Gifts_V4",
+        "Zapp_Web_V2",
+        "Promo_Finance_V2",
+        "Loggi_Flow_V2"
+      ],
+      "chave_negocio": "contato:{singu_contato_id}:atualizado:{versao}:{epoch}",
+      "schema": "contratos/eventos/contato.atualizado/v1.json"
     }
   ]
 }
