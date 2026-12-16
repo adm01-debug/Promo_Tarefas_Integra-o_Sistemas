@@ -21,7 +21,7 @@ export interface Registro {
 
 export const REGISTRO: Registro = {
   "versao_registro": 1,
-  "atualizado_em": "2026-12-15",
+  "atualizado_em": "2026-12-16",
   "eventos": [
     {
       "tipo": "acesso.provisionar",
@@ -131,7 +131,8 @@ export const REGISTRO: Registro = {
       "dono": "Promo_Supply_V2",
       "destinos": [
         "Promo_Champions_V2.1",
-        "Estoki_V2"
+        "Estoki_V2",
+        "Singu_V2"
       ],
       "schema": "contratos/eventos/compra.emitida/v2.json",
       "chave_negocio": "compra:{supply_pedido_compra_id}:emitida"
@@ -218,7 +219,8 @@ export const REGISTRO: Registro = {
       "dono": "Estoki_V2",
       "destinos": [
         "Promo_Supply_V2",
-        "Promo_Finance_V2"
+        "Promo_Finance_V2",
+        "Singu_V2"
       ],
       "schema": "contratos/eventos/ocorrencia.aberta/v1.json"
     },
@@ -262,7 +264,8 @@ export const REGISTRO: Registro = {
       "dono": "Promo_Finance_V2",
       "destinos": [
         "Promo_Supply_V2",
-        "Promo_Champions_V2.1"
+        "Promo_Champions_V2.1",
+        "Singu_V2"
       ],
       "chave_negocio": "compra:{oc}:parcela:{k}:pagamento:{pagamento_id}",
       "schema": "contratos/eventos/pagamento.efetuado/v1.json"
