@@ -618,6 +618,56 @@
     ],
     "enums": {}
   },
+  "ligacao.registrada@1": {
+    "obrigatorios": [
+      "ligacao.registrada.dados",
+      "ligacao.registrada.dados.origem_sistema",
+      "ligacao.registrada.dados.status",
+      "ligacao.registrada.dados.telefone",
+      "ligacao.registrada.ids",
+      "ligacao.registrada.ids.hello_call_session_id"
+    ],
+    "propriedades": [
+      "ligacao.registrada.dados",
+      "ligacao.registrada.dados.agente",
+      "ligacao.registrada.dados.direcao",
+      "ligacao.registrada.dados.duracao_segundos",
+      "ligacao.registrada.dados.encerrada_em",
+      "ligacao.registrada.dados.iniciada_em",
+      "ligacao.registrada.dados.origem_sistema",
+      "ligacao.registrada.dados.status",
+      "ligacao.registrada.dados.telefone",
+      "ligacao.registrada.ids",
+      "ligacao.registrada.ids.hello_call_session_id",
+      "ligacao.registrada.ids.hello_contact_id",
+      "ligacao.registrada.ids.origem_registro_id",
+      "ligacao.registrada.ids.singu_contato_id",
+      "ligacao.registrada.ids.singu_empresa_id"
+    ],
+    "enums": {
+      "ligacao.registrada.dados.direcao": [
+        "inbound",
+        "outbound"
+      ],
+      "ligacao.registrada.dados.origem_sistema": [
+        "champions",
+        "dp",
+        "estoki",
+        "finance",
+        "gifts",
+        "lalamove",
+        "loggi",
+        "singu",
+        "supply",
+        "zapp"
+      ],
+      "ligacao.registrada.dados.status": [
+        "abandoned",
+        "completed",
+        "missed"
+      ]
+    }
+  },
   "manuseio.concluido@1": {
     "obrigatorios": [
       "manuseio.concluido.dados",
