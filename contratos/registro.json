@@ -1,6 +1,6 @@
 {
   "versao_registro": 1,
-  "atualizado_em": "2026-12-16",
+  "atualizado_em": "2026-12-19",
   "eventos": [
     {
       "tipo": "acesso.provisionar",
@@ -167,6 +167,17 @@
         "Estoki_V2"
       ],
       "schema": "contratos/eventos/gravacao.concluida/v1.json"
+    },
+    {
+      "tipo": "ligacao.registrada",
+      "versao": 1,
+      "evento_matriz": 0,
+      "dono": "Hello_V3",
+      "destinos": [
+        "o sistema que pediu a ligacao pelo deep link, pelo receptor eventos-inbox (Singu_V2, Promo_Champions_V2.1, Promo_Supply_V2, Promo_Finance_V2, Departamento_Pessoal_V3, Loggi_Flow_V2, Lalamove_V2, Promo_Gifts_V4)"
+      ],
+      "chave_negocio": "ligacao:{hello_call_session_id}",
+      "schema": "contratos/eventos/ligacao.registrada/v1.json"
     },
     {
       "tipo": "manuseio.concluido",
