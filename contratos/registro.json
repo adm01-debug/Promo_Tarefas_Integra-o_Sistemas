@@ -1,6 +1,6 @@
 {
   "versao_registro": 1,
-  "atualizado_em": "2026-12-19",
+  "atualizado_em": "2026-12-20",
   "eventos": [
     {
       "tipo": "acesso.provisionar",
@@ -135,6 +135,17 @@
         "Promo_Finance_V2 (quadro Contas a Pagar do componente promo-tarefas, cartao RB-024)"
       ],
       "schema": "contratos/eventos/conta_pagar.liberada/v1.json"
+    },
+    {
+      "tipo": "conversa.aberta",
+      "versao": 1,
+      "evento_matriz": 0,
+      "dono": "Zapp_Web_V2",
+      "destinos": [
+        "o sistema que pediu a conversa pelo deep link, pelo receptor eventos-inbox (Singu_V2, Promo_Champions_V2.1, Promo_Supply_V2, Promo_Finance_V2, Departamento_Pessoal_V3, Loggi_Flow_V2, Lalamove_V2, Promo_Gifts_V4, Hello_V3)"
+      ],
+      "chave_negocio": "conversa:{zapp_contato_id}:{origem_registro_id}",
+      "schema": "contratos/eventos/conversa.aberta/v1.json"
     },
     {
       "tipo": "fornecedor.chave_pix.bloqueada",

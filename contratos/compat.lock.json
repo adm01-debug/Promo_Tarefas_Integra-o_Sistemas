@@ -448,6 +448,50 @@
       ]
     }
   },
+  "conversa.aberta@1": {
+    "obrigatorios": [
+      "conversa.aberta.dados",
+      "conversa.aberta.dados.origem_sistema",
+      "conversa.aberta.dados.telefone",
+      "conversa.aberta.ids",
+      "conversa.aberta.ids.zapp_contato_id"
+    ],
+    "propriedades": [
+      "conversa.aberta.dados",
+      "conversa.aberta.dados.aberta_em",
+      "conversa.aberta.dados.agente",
+      "conversa.aberta.dados.canal",
+      "conversa.aberta.dados.com_texto_pronto",
+      "conversa.aberta.dados.mensagem_enviada",
+      "conversa.aberta.dados.nome",
+      "conversa.aberta.dados.origem_sistema",
+      "conversa.aberta.dados.primeira_mensagem_em",
+      "conversa.aberta.dados.telefone",
+      "conversa.aberta.ids",
+      "conversa.aberta.ids.origem_registro_id",
+      "conversa.aberta.ids.singu_contato_id",
+      "conversa.aberta.ids.singu_empresa_id",
+      "conversa.aberta.ids.zapp_contato_id",
+      "conversa.aberta.ids.zapp_mensagem_id"
+    ],
+    "enums": {
+      "conversa.aberta.dados.canal": [
+        "whatsapp"
+      ],
+      "conversa.aberta.dados.origem_sistema": [
+        "champions",
+        "dp",
+        "estoki",
+        "finance",
+        "gifts",
+        "hello",
+        "lalamove",
+        "loggi",
+        "singu",
+        "supply"
+      ]
+    }
+  },
   "fornecedor.chave_pix.bloqueada@1": {
     "obrigatorios": [
       "fornecedor.chave_pix.bloqueada.dados",
