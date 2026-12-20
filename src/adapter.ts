@@ -256,6 +256,13 @@ export interface AdaptadorTarefas {
   notificacoes?: NotificacoesDoHospedeiro;
   componentes?: { PageHeader?: ComponentType<CabecalhoProps> };
   log?: { error(...args: unknown[]): void };
+  /**
+   * RG-01 (opcional): configurar as regras que transformam evento em tarefa.
+   * Hospedeiro que não registra simplesmente não mostra a aba — mesmo critério
+   * das outras capacidades opcionais. O tipo vem do adaptador para o contrato
+   * não depender de PostgREST.
+   */
+  regras?: import('./adapters/supabaseRegrasTarefa').FonteDeRegras;
 }
 
 // ---------------------------------------------------------------------------
