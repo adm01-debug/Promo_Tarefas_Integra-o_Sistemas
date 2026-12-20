@@ -17,6 +17,8 @@ import {
   useRobosTarefa,
 } from '../../../hooks/tasks/useRobosTarefa';
 import { useRegrasTarefa } from '../../../hooks/tasks/useRegrasTarefa';
+import { useTemAvisos } from '../../../hooks/tasks/useAvisosTarefa';
+import { ModelosAvisoDialog } from '../avisos/ModelosAvisoDialog';
 import type { LinhaRobo, StatusExecucao } from '../../../adapters/supabaseRobosTarefa';
 import { RoboFormDialog, ROTULO_ACAO, ROTULO_GATILHO, type ColunaDoQuadro, type RegraDoTime }
   from './RoboFormDialog';
@@ -67,6 +69,8 @@ export function RobosTarefaView({ quadroId, timeId, sistema, colunas, regras }: 
   const [editando, setEditando] = useState<LinhaRobo | null>(null);
   const [criando, setCriando] = useState(false);
   const [historicoDe, setHistoricoDe] = useState<string | null>(null);
+  const [vendoAvisos, setVendoAvisos] = useState(false);
+  const temAvisos = useTemAvisos();
 
   async function confirmarSalvar(rascunho: Parameters<typeof salvar>[0]) {
     const r = await salvar(rascunho);
@@ -97,10 +101,22 @@ export function RobosTarefaView({ quadroId, timeId, sistema, colunas, regras }: 
             Cada robô observa um acontecimento do quadro e age sozinho na tarefa.
           </p>
         </div>
-        {podeConfigurar && quadroId && (
-          <Button onClick={() => setCriando(true)}>Novo robô</Button>
-        )}
+        <div className="flex shrink-0 gap-1">
+          {temAvisos && (
+            <Button variant="outline" onClick={() => setVendoAvisos(true)}>Modelos de aviso</Button>
+          )}
+          {podeConfigurar && quadroId && (
+            <Button onClick={() => setCriando(true)}>Novo robô</Button>
+          )}
+        </div>
       </header>
+
+      {temAvisos && modelos.length === 0 && podeConfigurar && (
+        <p className="text-sm text-muted-foreground">
+          Nenhum modelo de aviso aprovado: a ação “avisar” fica indisponível até o dono aprovar
+          um texto em <strong>Modelos de aviso</strong>.
+        </p>
+      )}
 
       {ultimoErro && <p role="alert" className="text-sm text-destructive">{ultimoErro}</p>}
 
@@ -173,6 +189,11 @@ export function RobosTarefaView({ quadroId, timeId, sistema, colunas, regras }: 
           onSalvar={(rascunho) => void confirmarSalvar(rascunho)}
           onFechar={() => { setCriando(false); setEditando(null); }}
         />
+      )}
+
+      {temAvisos && (
+        <ModelosAvisoDialog sistema={sistema} aberto={vendoAvisos}
+                            onFechar={() => setVendoAvisos(false)} />
       )}
     </section>
   );

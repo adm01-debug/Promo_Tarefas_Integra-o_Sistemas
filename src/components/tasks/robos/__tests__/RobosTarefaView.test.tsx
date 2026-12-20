@@ -24,6 +24,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 
 import { registrarAdaptadorTarefas } from '../../../../adapter';
 import { RobosTarefaView, resumoDoRobo, ROTULO_STATUS } from '../RobosTarefaView';
+import type { FonteDeAvisos } from '../../../../adapters/supabaseModelosAviso';
 import type {
   FonteDeRobos,
   LinhaExecucao,
@@ -72,6 +73,8 @@ function montar(opcoes: {
   ligar?: FonteDeRobos['ligar'];
   erroLeitura?: boolean;
   erroHistorico?: boolean;
+  /** Registra também a capacidade RG-04, para o botão de modelos aparecer. */
+  comAvisos?: boolean;
 }) {
   const salvar = vi.fn(opcoes.salvar ?? (async () => ({ ok: true, id: 'b1' })));
   const ligar = vi.fn(opcoes.ligar ?? (async () => ({ ok: true, ativo: false })));
@@ -90,10 +93,19 @@ function montar(opcoes: {
     modelosAviso: async () => opcoes.modelos ?? [modeloAprovado],
     podeConfigurar: async () => opcoes.pode ?? true,
   };
+  const avisos: FonteDeAvisos = {
+    listar: async () => [],
+    salvar: vi.fn(async () => ({ ok: true, id: 'm1' })),
+    aprovar: vi.fn(async () => ({ ok: true, aprovado: true })),
+    ligar: vi.fn(async () => ({ ok: true, ativo: false })),
+    podeConfigurar: async () => true,
+    podeAprovar: async () => false,
+  };
   registrarAdaptadorTarefas({
     fonte: {} as never,
     useUsuarioId: () => 'u1',
     robos: fonte,
+    ...(opcoes.comAvisos ? { avisos } : {}),
   });
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } });
   render(
@@ -322,6 +334,26 @@ describe('formulário', () => {
     const enviado = salvar.mock.calls[0]?.[0];
     expect(enviado?.id).toBe('b1');
     expect(enviado?.condicao).toEqual(condicao);
+  });
+});
+
+describe('modelos de aviso (RG-04)', () => {
+  it('sem a capacidade, não oferece o botão de modelos', async () => {
+    montar({ linhas: [roboBase] });
+    await screen.findByText('Avisar ao entrar em Conferência');
+    expect(screen.queryByRole('button', { name: /modelos de aviso/i })).toBeNull();
+  });
+
+  it('com a capacidade, oferece o botão e explica o que a falta de modelo trava', async () => {
+    montar({ linhas: [roboBase], modelos: [], comAvisos: true });
+    expect(await screen.findByRole('button', { name: /modelos de aviso/i })).toBeTruthy();
+    expect(screen.getByText(/a ação .avisar. fica indisponível/i)).toBeTruthy();
+  });
+
+  it('o botão abre a lista de modelos', async () => {
+    montar({ linhas: [roboBase], modelos: [], comAvisos: true });
+    fireEvent.click(await screen.findByRole('button', { name: /modelos de aviso/i }));
+    expect(await screen.findByTestId('modelos-aviso')).toBeTruthy();
   });
 });
 
