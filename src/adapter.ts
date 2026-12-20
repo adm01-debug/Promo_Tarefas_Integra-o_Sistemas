@@ -269,6 +269,13 @@ export interface AdaptadorTarefas {
    * Mesma regra de `regras`: hospedeiro que não registra não mostra a aba.
    */
   robos?: import('./adapters/supabaseRobosTarefa').FonteDeRobos;
+
+  /**
+   * RG-04 (opcional): cadastrar e aprovar os modelos de aviso que a ação
+   * `avisar` do robô usa. Separada de `robos` porque o modelo é por sistema e
+   * quem APROVA é o dono, não quem configura robô.
+   */
+  avisos?: import('./adapters/supabaseModelosAviso').FonteDeAvisos;
 }
 
 // ---------------------------------------------------------------------------

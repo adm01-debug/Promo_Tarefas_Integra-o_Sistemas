@@ -3522,6 +3522,209 @@ $$;
 revoke all on function public.tarefas_robo_ligar(uuid, boolean) from public;
 grant execute on function public.tarefas_robo_ligar(uuid, boolean) to authenticated, service_role;
 
+-- Modelos de aviso pela tela (RG-04). `tarefa_modelos_aviso` só tem GRANT de
+-- `select`: sem estas funções, o único jeito de cadastrar um modelo era
+-- `service_role`, e por isso a tabela está vazia e a ação "avisar" do robô é
+-- inalcançável — o formulário do robô desabilita "+ avisar" quando não há
+-- modelo aprovado, que é sempre.
+--
+-- São DUAS permissões diferentes de propósito:
+--  - ESCREVER o modelo é de quem configura robô (coordenador de algum time);
+--  - APROVAR é do dono, porque o texto aprovado sai da empresa por WhatsApp ou
+--    e-mail. O comentário da tabela já dizia isso ("quem aprova é decisão do
+--    dono"); aqui o critério é `tarefa_config('papeis_aprovam_aviso')`,
+--    fail-closed como `papeis_configuram_regra`: enquanto o dono não listar um
+--    papel, ninguém aprova pela tela e o cadastro fica "aguardando aprovação".
+
+-- Configura robô/regra em ALGUM time: o modelo de aviso é por sistema, não por
+-- time, então não há `p_time_id` para perguntar.
+create or replace function public.tarefas_pode_configurar_algum()
+returns boolean
+language plpgsql
+stable
+security definer
+set search_path = ''
+as $$
+declare
+  v_eu uuid := public.tarefas_meu_colaborador_id();
+  v_papeis text[];
+begin
+  if v_eu is null then
+    return false;
+  end if;
+  -- Coordenador de qualquer time: chefia ao menos uma pessoa lotada em algum.
+  if exists (select 1 from public.acesso_usuario u
+              where u.chefe_id = v_eu and u.departamento_id is not null) then
+    return true;
+  end if;
+  select array(select jsonb_array_elements_text(
+           public.tarefas_config('papeis_configuram_regra', '[]'::jsonb)))
+    into v_papeis;
+  if array_length(v_papeis, 1) is null then
+    return false;
+  end if;
+  return exists (
+    select 1 from public.acesso_papeis p
+     where p.colaborador_id = v_eu
+       and p.ativo
+       and (p.valido_ate is null or p.valido_ate > now())
+       and p.papel = any (v_papeis));
+end;
+$$;
+revoke all on function public.tarefas_pode_configurar_algum() from public;
+grant execute on function public.tarefas_pode_configurar_algum() to authenticated, service_role;
+
+-- Aprova texto de aviso. Fail-closed: sem papel listado pelo dono, ninguém.
+create or replace function public.tarefas_pode_aprovar_aviso()
+returns boolean
+language plpgsql
+stable
+security definer
+set search_path = ''
+as $$
+declare
+  v_eu uuid := public.tarefas_meu_colaborador_id();
+  v_papeis text[];
+begin
+  if v_eu is null then
+    return false;
+  end if;
+  select array(select jsonb_array_elements_text(
+           public.tarefas_config('papeis_aprovam_aviso', '[]'::jsonb)))
+    into v_papeis;
+  if array_length(v_papeis, 1) is null then
+    return false;                                   -- o dono ainda não ligou ninguém
+  end if;
+  return exists (
+    select 1 from public.acesso_papeis p
+     where p.colaborador_id = v_eu
+       and p.ativo
+       and (p.valido_ate is null or p.valido_ate > now())
+       and p.papel = any (v_papeis));
+end;
+$$;
+revoke all on function public.tarefas_pode_aprovar_aviso() from public;
+grant execute on function public.tarefas_pode_aprovar_aviso() to authenticated, service_role;
+
+-- Grava (cria ou altera) um modelo de aviso. Valida com os MESMOS limites dos
+-- checks da tabela, para a tela nunca gravar o que o check recusaria depois.
+-- Mexer no texto ou no canal de um modelo JÁ APROVADO derruba a aprovação: do
+-- contrário bastaria aprovar "oi" e depois trocar o texto por qualquer coisa.
+create or replace function public.tarefas_modelo_aviso_salvar(p_modelo jsonb)
+returns jsonb
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_id      uuid := nullif(p_modelo->>'id', '')::uuid;
+  v_sistema text := btrim(coalesce(p_modelo->>'sistema', ''));
+  v_nome    text := btrim(coalesce(p_modelo->>'nome', ''));
+  v_canal   text := coalesce(nullif(btrim(coalesce(p_modelo->>'canal', '')), ''), 'interno');
+  v_texto   text := btrim(coalesce(p_modelo->>'texto', ''));
+  v_ativo   boolean := coalesce((p_modelo->>'ativo')::boolean, true);
+  v_antes   public.tarefa_modelos_aviso%rowtype;
+  v_caiu    boolean := false;
+begin
+  if not public.tarefas_pode_configurar_algum() then
+    return jsonb_build_object('ok', false, 'error', 'sem_permissao');
+  end if;
+  if v_sistema = '' or v_nome = '' or v_texto = '' then
+    return jsonb_build_object('ok', false, 'error', 'campo_obrigatorio_vazio');
+  end if;
+  if v_canal not in ('interno', 'whatsapp', 'email') then
+    return jsonb_build_object('ok', false, 'error', 'canal_invalido');
+  end if;
+  if length(v_texto) > 2000 then
+    return jsonb_build_object('ok', false, 'error', 'texto_longo_demais');
+  end if;
+
+  if v_id is null then
+    insert into public.tarefa_modelos_aviso (sistema, nome, canal, texto, ativo)
+    values (v_sistema, v_nome, v_canal, v_texto, v_ativo)
+    returning id into v_id;
+    -- Nasce sem aprovação: o robô não pode usá-lo ainda, e a tela diz isso.
+    return jsonb_build_object('ok', true, 'id', v_id, 'aprovado', false);
+  end if;
+
+  select * into v_antes from public.tarefa_modelos_aviso where id = v_id;
+  if not found then
+    return jsonb_build_object('ok', false, 'error', 'modelo_nao_encontrado');
+  end if;
+  v_caiu := v_antes.aprovado_em is not null
+            and (v_antes.texto is distinct from v_texto or v_antes.canal is distinct from v_canal);
+
+  update public.tarefa_modelos_aviso
+     set sistema = v_sistema,
+         nome    = v_nome,
+         canal   = v_canal,
+         texto   = v_texto,
+         ativo   = v_ativo,
+         aprovado_em     = case when v_caiu then null else aprovado_em end,
+         aprovado_por_id = case when v_caiu then null else aprovado_por_id end
+   where id = v_id;
+
+  return jsonb_build_object('ok', true, 'id', v_id, 'aprovacao_caiu', v_caiu,
+                            'aprovado', not v_caiu and v_antes.aprovado_em is not null);
+end;
+$$;
+revoke all on function public.tarefas_modelo_aviso_salvar(jsonb) from public;
+grant execute on function public.tarefas_modelo_aviso_salvar(jsonb) to authenticated, service_role;
+
+-- Aprova ou tira a aprovação. Guarda QUEM aprovou, que é o ponto da coluna
+-- `aprovado_por_id`: o texto sai para fora da empresa com um nome por trás.
+create or replace function public.tarefas_modelo_aviso_aprovar(p_id uuid, p_aprovar boolean default true)
+returns jsonb
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_eu uuid := public.tarefas_meu_colaborador_id();
+begin
+  if not public.tarefas_pode_aprovar_aviso() then
+    return jsonb_build_object('ok', false, 'error', 'sem_permissao_aprovar');
+  end if;
+  if not exists (select 1 from public.tarefa_modelos_aviso where id = p_id) then
+    return jsonb_build_object('ok', false, 'error', 'modelo_nao_encontrado');
+  end if;
+  update public.tarefa_modelos_aviso
+     set aprovado_em     = case when p_aprovar then now() end,
+         aprovado_por_id = case when p_aprovar then v_eu end
+   where id = p_id;
+  return jsonb_build_object('ok', true, 'aprovado', p_aprovar);
+end;
+$$;
+revoke all on function public.tarefas_modelo_aviso_aprovar(uuid, boolean) from public;
+grant execute on function public.tarefas_modelo_aviso_aprovar(uuid, boolean) to authenticated, service_role;
+
+-- Liga/desliga sem mexer no texto (um clique na lista). Desligar NÃO derruba a
+-- aprovação: o modelo volta a valer ao ser religado.
+create or replace function public.tarefas_modelo_aviso_ligar(p_id uuid, p_ativo boolean)
+returns jsonb
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  if not public.tarefas_pode_configurar_algum() then
+    return jsonb_build_object('ok', false, 'error', 'sem_permissao');
+  end if;
+  if not exists (select 1 from public.tarefa_modelos_aviso where id = p_id) then
+    return jsonb_build_object('ok', false, 'error', 'modelo_nao_encontrado');
+  end if;
+  update public.tarefa_modelos_aviso set ativo = p_ativo where id = p_id;
+  return jsonb_build_object('ok', true, 'ativo', p_ativo);
+end;
+$$;
+revoke all on function public.tarefas_modelo_aviso_ligar(uuid, boolean) from public;
+grant execute on function public.tarefas_modelo_aviso_ligar(uuid, boolean) to authenticated, service_role;
+
+insert into public.tarefa_config (chave, valor, descricao)
+values ('papeis_aprovam_aviso', '[]'::jsonb,
+        'Papéis (acesso_papeis.papel) que podem APROVAR texto de aviso do robô. Vazio = ninguém aprova pela tela; o dono liga o papel sem DDL.')
+on conflict (chave) do nothing;
+
 -- Versão do robô: muda a configuração, sobe a versão e guarda a cópia.
 create or replace function public.tarefas_robo_antes_de_gravar()
 returns trigger
