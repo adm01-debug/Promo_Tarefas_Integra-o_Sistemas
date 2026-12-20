@@ -263,6 +263,12 @@ export interface AdaptadorTarefas {
    * não depender de PostgREST.
    */
   regras?: import('./adapters/supabaseRegrasTarefa').FonteDeRegras;
+
+  /**
+   * RG-02 (opcional): configurar os robôs que agem sozinhos sobre a tarefa.
+   * Mesma regra de `regras`: hospedeiro que não registra não mostra a aba.
+   */
+  robos?: import('./adapters/supabaseRobosTarefa').FonteDeRobos;
 }
 
 // ---------------------------------------------------------------------------

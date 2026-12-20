@@ -36,6 +36,9 @@ import { useTasksUi }       from './shared/tasksUi';
 // hospedeiro registra a capacidade `regras` no adaptador.
 import { useTemRegras } from '../../hooks/tasks/useRegrasTarefa';
 import { RegrasTarefaView } from './regras/RegrasTarefaView';
+// RG-02: a aba dos robôs, capacidade opcional pelo mesmo critério.
+import { useTemRobos } from '../../hooks/tasks/useRobosTarefa';
+import { RobosTarefaView } from './robos/RobosTarefaView';
 
 const STORAGE_KEY = 'tasks-mode';
 
@@ -69,9 +72,10 @@ export function TasksModule() {
   // regras num hospedeiro que depois perdeu a capacidade cai na Lista em vez de
   // abrir num modo que não tem botão nem conteúdo.
   const temRegras = useTemRegras();
+  const temRobos = useTemRobos();
   const modosVisiveis = useMemo<readonly TaskMode[]>(
-    () => (temRegras ? [...MODOS_PADRAO, 'regras'] : MODOS_PADRAO),
-    [temRegras],
+    () => [...MODOS_PADRAO, ...(temRegras ? ['regras' as const] : []), ...(temRobos ? ['robos' as const] : [])],
+    [temRegras, temRobos],
   );
   const modoSalvo = (typeof localStorage !== 'undefined' && localStorage.getItem(STORAGE_KEY) as TaskMode) || 'list';
   const savedMode = modosVisiveis.includes(modoSalvo) ? modoSalvo : 'list';
@@ -477,7 +481,7 @@ export function TasksModule() {
       )}
 
       {/* QuickAdd (etapa 57: a Agenda tem o seu, com o dia selecionado) */}
-      {mode !== 'agenda' && mode !== 'regras' && (
+      {mode !== 'agenda' && mode !== 'regras' && mode !== 'robos' && (
         <div data-testid="tasks-capture-row" className="flex flex-col gap-2 xl:flex-row xl:items-start">
           <div className="min-w-0 flex-1">
             <QuickAdd ref={quickAddRef} onAdd={criarComAviso} defaultStatus="backlog" />
@@ -494,7 +498,7 @@ export function TasksModule() {
           Prioridade e Contato entram no popover "Filtros" (imagem 05). */}
       <div className="flex items-center gap-3 flex-wrap">
         <ModeSwitcher mode={mode} onChange={setMode} modos={modosVisiveis} />
-        {mode !== 'regras' && (
+        {mode !== 'regras' && mode !== 'robos' && (
         <div data-testid="tasks-filter-bar-slot" className="ml-auto flex min-w-0 items-center">
         <TasksFilterBar
           filters={filtros.filters}
@@ -609,6 +613,16 @@ export function TasksModule() {
             // o `timeId` é null — a view lista sem permitir criar, porque a RPC
             // recusaria com `time_obrigatorio`.
             <RegrasTarefaView timeId={quadroAtual?.time_id ?? null} />
+          )}
+          {mode === 'robos' && (
+            // Robô é por QUADRO (a policy `tarefa_robos_ler` exige quadro), então
+            // sem quadro à vista a lista vem vazia e explicando o que fazer.
+            <RobosTarefaView
+              quadroId={quadroAtual?.id ?? null}
+              timeId={quadroAtual?.time_id ?? null}
+              sistema={quadroAtual?.sistema ?? ''}
+              colunas={colunasDoAtual}
+            />
           )}
         </motion.div>
       </AnimatePresence>
