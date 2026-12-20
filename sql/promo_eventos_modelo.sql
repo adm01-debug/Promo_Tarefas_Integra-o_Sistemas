@@ -483,6 +483,33 @@ revoke all on function public.eventos_republicar_sem_destino(text, int) from pub
 grant execute on function public.eventos_republicar_sem_destino(text, int) to service_role;
 
 -- -----------------------------------------------------------------------------
+-- 4.1b Segredo do cron do despachante conferido no Vault. O job do pg_cron manda
+--      o valor de `promo_eventos_cron_secret` em `x-cron-secret`; a edge pergunta
+--      aqui se vale. O segredo fica num lugar só (sem cópia em env var da edge
+--      para sair de sincronia) e o valor nunca sai do banco: só o booleano.
+--      Sem o Vault (ou sem o segredo), devolve false — a edge cai na env var.
+-- -----------------------------------------------------------------------------
+create or replace function public.eventos_cron_valido(p_token text)
+returns boolean
+language plpgsql
+stable
+security definer
+set search_path = ''
+as $$
+begin
+  if p_token is null or length(p_token) < 32 or to_regclass('vault.decrypted_secrets') is null then
+    return false;
+  end if;
+  return exists (
+    select 1 from vault.decrypted_secrets s
+     where s.name = 'promo_eventos_cron_secret' and s.decrypted_secret = p_token
+  );
+end;
+$$;
+revoke all on function public.eventos_cron_valido(text) from public, anon, authenticated;
+grant execute on function public.eventos_cron_valido(text) to service_role;
+
+-- -----------------------------------------------------------------------------
 -- 4.2 Saúde da fila (E016): uma linha por destino. `sem_destino` é o total de
 --     publicações que não tinham destino ativo e ainda não foram republicadas
 --     (eventos_republicar_sem_destino) — essas não têm destino por

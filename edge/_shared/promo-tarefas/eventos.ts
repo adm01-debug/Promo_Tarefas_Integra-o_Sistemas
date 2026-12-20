@@ -182,9 +182,16 @@ function iguais(a: string, b: string): boolean {
   return d === 0;
 }
 
-/** Handler do despachante (chamado pelo cron com `x-cron-secret`). */
+/**
+ * Handler do despachante (chamado pelo cron com `x-cron-secret`).
+ * O segredo do cron vale se bater com `segredoCron` (env var da edge) OU se
+ * `validarCron` disser que vale — o banco confere no Vault
+ * (`eventos_cron_valido`), e o segredo fica num lugar só, o mesmo que o job do
+ * pg_cron lê. Sem nenhum dos dois configurado: 500 `sem_segredo`.
+ */
 export function criarHandlerDespachante(opts: {
   segredoCron: string | undefined;
+  validarCron?: (token: string) => Promise<boolean>;
   fila: FilaDeSaida;
   segredoDe: (nomeEnv: string) => string | undefined;
   fetch?: typeof fetch;
@@ -192,8 +199,12 @@ export function criarHandlerDespachante(opts: {
 }): (req: Request) => Promise<Response> {
   return async (req) => {
     if (req.method !== 'POST') return json({ erro: 'metodo_nao_permitido' }, 405);
-    if (!opts.segredoCron) return json({ erro: 'sem_segredo' }, 500);
-    if (!iguais(req.headers.get('x-cron-secret') ?? '', opts.segredoCron)) return json({ erro: 'nao_autorizado' }, 401);
+    if (!opts.segredoCron && !opts.validarCron) return json({ erro: 'sem_segredo' }, 500);
+    const token = req.headers.get('x-cron-secret') ?? '';
+    const valeNaEnv = !!opts.segredoCron && iguais(token, opts.segredoCron);
+    const valeNoBanco = !valeNaEnv && token !== '' && !!opts.validarCron &&
+      (await opts.validarCron(token).catch(() => false));
+    if (!valeNaEnv && !valeNoBanco) return json({ erro: 'nao_autorizado' }, 401);
     try {
       return json({ ok: true, ...(await despacharLote({ fila: opts.fila, segredoDe: opts.segredoDe, fetch: opts.fetch })) });
     } catch (erro) {
