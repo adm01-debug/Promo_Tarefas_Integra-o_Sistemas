@@ -510,6 +510,38 @@ revoke all on function public.eventos_cron_valido(text) from public, anon, authe
 grant execute on function public.eventos_cron_valido(text) to service_role;
 
 -- -----------------------------------------------------------------------------
+-- 4.1c Segredo de destino lido do Vault. Para o projeto que não consegue gravar
+--      env var na edge: o segredo do destino fica no Vault com o nome
+--      lower(segredo_env) (ex.: PROMO_EVENTOS_HMAC_CHAMPIONS ->
+--      promo_eventos_hmac_champions). Só devolve segredo de um nome que algum
+--      destino de fato usa, e só para service_role (a própria edge).
+-- -----------------------------------------------------------------------------
+create or replace function public.eventos_segredo_destino(p_nome text)
+returns text
+language plpgsql
+stable
+security definer
+set search_path = ''
+as $$
+declare
+  v text;
+begin
+  if p_nome is null or p_nome !~ '^PROMO_EVENTOS_[A-Z0-9_]+$'
+     or to_regclass('vault.decrypted_secrets') is null
+     or not exists (select 1 from public.evento_destinos d where d.segredo_env = p_nome) then
+    return null;
+  end if;
+  select s.decrypted_secret into v
+    from vault.decrypted_secrets s
+   where s.name = lower(p_nome)
+   limit 1;
+  return v;
+end;
+$$;
+revoke all on function public.eventos_segredo_destino(text) from public, anon, authenticated;
+grant execute on function public.eventos_segredo_destino(text) to service_role;
+
+-- -----------------------------------------------------------------------------
 -- 4.2 Saúde da fila (E016): uma linha por destino. `sem_destino` é o total de
 --     publicações que não tinham destino ativo e ainda não foram republicadas
 --     (eventos_republicar_sem_destino) — essas não têm destino por

@@ -119,9 +119,12 @@ export interface ResumoDespacho {
  * Entrega um lote: POST assinado do envelope para a URL de cada destino.
  * 2xx = entregue; qualquer outra coisa (inclusive rede/timeout) volta para a fila.
  */
+/** Segredo de destino pelo NOME (evento_destinos.segredo_env): env var ou Vault. */
+export type SegredoDe = (nomeEnv: string) => string | undefined | Promise<string | undefined>;
+
 export async function despacharLote(opts: {
   fila: FilaDeSaida;
-  segredoDe: (nomeEnv: string) => string | undefined;
+  segredoDe: SegredoDe;
   fetch?: typeof fetch;
   limite?: number;
   timeoutMs?: number;
@@ -130,10 +133,21 @@ export async function despacharLote(opts: {
   const enviar = opts.fetch ?? fetch;
   const lote = await opts.fila.reservarLote(opts.limite ?? 25);
   const resumo: ResumoDespacho = { entregues: 0, falhas: 0, mortos: 0, detalhes: [] };
+  // Uma consulta por segredo por lote (o do Vault é uma ida ao banco). Falha na
+  // leitura = sem segredo: a entrega volta para a fila com `sem_segredo`.
+  const cache = new Map<string, Promise<string | undefined>>();
+  const segredo$ = (nome: string) => {
+    let p = cache.get(nome);
+    if (!p) {
+      p = Promise.resolve().then(() => opts.segredoDe(nome)).catch(() => undefined);
+      cache.set(nome, p);
+    }
+    return p;
+  };
   for (const e of lote) {
     let ok = false;
     let erro: string | null = null;
-    const chaves = lerChaves(opts.segredoDe(e.segredo_env));
+    const chaves = lerChaves(await segredo$(e.segredo_env));
     const segredo = chaveNomeada(chaves, e.nome_chave);
     if (Object.keys(chaves).length === 0) {
       erro = `sem_segredo:${e.segredo_env}`;
@@ -193,7 +207,7 @@ export function criarHandlerDespachante(opts: {
   segredoCron: string | undefined;
   validarCron?: (token: string) => Promise<boolean>;
   fila: FilaDeSaida;
-  segredoDe: (nomeEnv: string) => string | undefined;
+  segredoDe: SegredoDe;
   fetch?: typeof fetch;
   logErro?: LogErro;
 }): (req: Request) => Promise<Response> {
