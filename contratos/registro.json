@@ -1,6 +1,6 @@
 {
   "versao_registro": 1,
-  "atualizado_em": "2026-12-15",
+  "atualizado_em": "2026-12-20",
   "eventos": [
     {
       "tipo": "acesso.provisionar",
@@ -110,7 +110,8 @@
       "dono": "Promo_Supply_V2",
       "destinos": [
         "Promo_Champions_V2.1",
-        "Estoki_V2"
+        "Estoki_V2",
+        "Singu_V2"
       ],
       "schema": "contratos/eventos/compra.emitida/v2.json",
       "chave_negocio": "compra:{supply_pedido_compra_id}:emitida"
@@ -134,6 +135,17 @@
         "Promo_Finance_V2 (quadro Contas a Pagar do componente promo-tarefas, cartao RB-024)"
       ],
       "schema": "contratos/eventos/conta_pagar.liberada/v1.json"
+    },
+    {
+      "tipo": "conversa.aberta",
+      "versao": 1,
+      "evento_matriz": 0,
+      "dono": "Zapp_Web_V2",
+      "destinos": [
+        "o sistema que pediu a conversa pelo deep link, pelo receptor eventos-inbox (Singu_V2, Promo_Champions_V2.1, Promo_Supply_V2, Promo_Finance_V2, Departamento_Pessoal_V3, Loggi_Flow_V2, Lalamove_V2, Promo_Gifts_V4, Hello_V3)"
+      ],
+      "chave_negocio": "conversa:{zapp_contato_id}:{origem_registro_id}",
+      "schema": "contratos/eventos/conversa.aberta/v1.json"
     },
     {
       "tipo": "fornecedor.chave_pix.bloqueada",
@@ -168,6 +180,17 @@
       "schema": "contratos/eventos/gravacao.concluida/v1.json"
     },
     {
+      "tipo": "ligacao.registrada",
+      "versao": 1,
+      "evento_matriz": 0,
+      "dono": "Hello_V3",
+      "destinos": [
+        "o sistema que pediu a ligacao pelo deep link, pelo receptor eventos-inbox (Singu_V2, Promo_Champions_V2.1, Promo_Supply_V2, Promo_Finance_V2, Departamento_Pessoal_V3, Loggi_Flow_V2, Lalamove_V2, Promo_Gifts_V4)"
+      ],
+      "chave_negocio": "ligacao:{hello_call_session_id}",
+      "schema": "contratos/eventos/ligacao.registrada/v1.json"
+    },
+    {
       "tipo": "manuseio.concluido",
       "versao": 1,
       "evento_matriz": 25,
@@ -197,7 +220,8 @@
       "dono": "Estoki_V2",
       "destinos": [
         "Promo_Supply_V2",
-        "Promo_Finance_V2"
+        "Promo_Finance_V2",
+        "Singu_V2"
       ],
       "schema": "contratos/eventos/ocorrencia.aberta/v1.json"
     },
@@ -241,7 +265,8 @@
       "dono": "Promo_Finance_V2",
       "destinos": [
         "Promo_Supply_V2",
-        "Promo_Champions_V2.1"
+        "Promo_Champions_V2.1",
+        "Singu_V2"
       ],
       "chave_negocio": "compra:{oc}:parcela:{k}:pagamento:{pagamento_id}",
       "schema": "contratos/eventos/pagamento.efetuado/v1.json"
@@ -634,6 +659,81 @@
       ],
       "chave_negocio": "ocorrencia:{ocorrencia_id}:resolvida",
       "schema": "contratos/eventos/ocorrencia.resolvida/v1.json"
+    },
+    {
+      "tipo": "empresa.criada",
+      "versao": 1,
+      "evento_matriz": 3,
+      "dono": "Singu_V2",
+      "destinos": [
+        "Promo_Champions_V2.1",
+        "Promo_Gifts_V4",
+        "Zapp_Web_V2",
+        "Promo_Finance_V2",
+        "Loggi_Flow_V2"
+      ],
+      "chave_negocio": "empresa:{singu_empresa_id}:criada",
+      "schema": "contratos/eventos/empresa.criada/v1.json"
+    },
+    {
+      "tipo": "empresa.atualizada",
+      "versao": 1,
+      "evento_matriz": 3,
+      "dono": "Singu_V2",
+      "destinos": [
+        "Promo_Champions_V2.1",
+        "Promo_Gifts_V4",
+        "Zapp_Web_V2",
+        "Promo_Finance_V2",
+        "Loggi_Flow_V2"
+      ],
+      "chave_negocio": "empresa:{singu_empresa_id}:atualizada:{versao}:{epoch}",
+      "schema": "contratos/eventos/empresa.atualizada/v1.json"
+    },
+    {
+      "tipo": "responsavel.alterado",
+      "versao": 1,
+      "evento_matriz": 3,
+      "dono": "Singu_V2",
+      "destinos": [
+        "Promo_Champions_V2.1",
+        "Promo_Gifts_V4",
+        "Zapp_Web_V2",
+        "Promo_Finance_V2",
+        "Loggi_Flow_V2"
+      ],
+      "chave_negocio": "empresa:{singu_empresa_id}:responsavel:{versao}:{epoch}",
+      "schema": "contratos/eventos/responsavel.alterado/v1.json"
+    },
+    {
+      "tipo": "contato.criado",
+      "versao": 1,
+      "evento_matriz": 3,
+      "dono": "Singu_V2",
+      "destinos": [
+        "Promo_Champions_V2.1",
+        "Promo_Gifts_V4",
+        "Zapp_Web_V2",
+        "Promo_Finance_V2",
+        "Loggi_Flow_V2"
+      ],
+      "chave_negocio": "contato:{singu_contato_id}:criado",
+      "schema": "contratos/eventos/contato.criado/v1.json"
+    },
+    {
+      "tipo": "contato.atualizado",
+      "versao": 1,
+      "evento_matriz": 3,
+      "dono": "Singu_V2",
+      "destinos": [
+        "Promo_Champions_V2.1",
+        "Promo_Gifts_V4",
+        "Zapp_Web_V2",
+        "Promo_Finance_V2",
+        "Loggi_Flow_V2"
+      ],
+      "chave_negocio": "contato:{singu_contato_id}:atualizado:{versao}:{epoch}",
+      "schema": "contratos/eventos/contato.atualizado/v1.json"
     }
   ]
 }

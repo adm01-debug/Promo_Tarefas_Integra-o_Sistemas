@@ -448,6 +448,50 @@
       ]
     }
   },
+  "conversa.aberta@1": {
+    "obrigatorios": [
+      "conversa.aberta.dados",
+      "conversa.aberta.dados.origem_sistema",
+      "conversa.aberta.dados.telefone",
+      "conversa.aberta.ids",
+      "conversa.aberta.ids.zapp_contato_id"
+    ],
+    "propriedades": [
+      "conversa.aberta.dados",
+      "conversa.aberta.dados.aberta_em",
+      "conversa.aberta.dados.agente",
+      "conversa.aberta.dados.canal",
+      "conversa.aberta.dados.com_texto_pronto",
+      "conversa.aberta.dados.mensagem_enviada",
+      "conversa.aberta.dados.nome",
+      "conversa.aberta.dados.origem_sistema",
+      "conversa.aberta.dados.primeira_mensagem_em",
+      "conversa.aberta.dados.telefone",
+      "conversa.aberta.ids",
+      "conversa.aberta.ids.origem_registro_id",
+      "conversa.aberta.ids.singu_contato_id",
+      "conversa.aberta.ids.singu_empresa_id",
+      "conversa.aberta.ids.zapp_contato_id",
+      "conversa.aberta.ids.zapp_mensagem_id"
+    ],
+    "enums": {
+      "conversa.aberta.dados.canal": [
+        "whatsapp"
+      ],
+      "conversa.aberta.dados.origem_sistema": [
+        "champions",
+        "dp",
+        "estoki",
+        "finance",
+        "gifts",
+        "hello",
+        "lalamove",
+        "loggi",
+        "singu",
+        "supply"
+      ]
+    }
+  },
   "fornecedor.chave_pix.bloqueada@1": {
     "obrigatorios": [
       "fornecedor.chave_pix.bloqueada.dados",
@@ -617,6 +661,56 @@
       "gravacao.concluida.ids.gifts_tecnica_id"
     ],
     "enums": {}
+  },
+  "ligacao.registrada@1": {
+    "obrigatorios": [
+      "ligacao.registrada.dados",
+      "ligacao.registrada.dados.origem_sistema",
+      "ligacao.registrada.dados.status",
+      "ligacao.registrada.dados.telefone",
+      "ligacao.registrada.ids",
+      "ligacao.registrada.ids.hello_call_session_id"
+    ],
+    "propriedades": [
+      "ligacao.registrada.dados",
+      "ligacao.registrada.dados.agente",
+      "ligacao.registrada.dados.direcao",
+      "ligacao.registrada.dados.duracao_segundos",
+      "ligacao.registrada.dados.encerrada_em",
+      "ligacao.registrada.dados.iniciada_em",
+      "ligacao.registrada.dados.origem_sistema",
+      "ligacao.registrada.dados.status",
+      "ligacao.registrada.dados.telefone",
+      "ligacao.registrada.ids",
+      "ligacao.registrada.ids.hello_call_session_id",
+      "ligacao.registrada.ids.hello_contact_id",
+      "ligacao.registrada.ids.origem_registro_id",
+      "ligacao.registrada.ids.singu_contato_id",
+      "ligacao.registrada.ids.singu_empresa_id"
+    ],
+    "enums": {
+      "ligacao.registrada.dados.direcao": [
+        "inbound",
+        "outbound"
+      ],
+      "ligacao.registrada.dados.origem_sistema": [
+        "champions",
+        "dp",
+        "estoki",
+        "finance",
+        "gifts",
+        "lalamove",
+        "loggi",
+        "singu",
+        "supply",
+        "zapp"
+      ],
+      "ligacao.registrada.dados.status": [
+        "abandoned",
+        "completed",
+        "missed"
+      ]
+    }
   },
   "manuseio.concluido@1": {
     "obrigatorios": [
@@ -1856,5 +1950,192 @@
         "reposicao"
       ]
     }
+  },
+  "empresa.criada@1": {
+    "obrigatorios": [
+      "empresa.criada.dados",
+      "empresa.criada.dados.nome_crm",
+      "empresa.criada.dados.versao_registro",
+      "empresa.criada.ids",
+      "empresa.criada.ids.singu_empresa_id"
+    ],
+    "propriedades": [
+      "empresa.criada.dados",
+      "empresa.criada.dados.atualizada_em",
+      "empresa.criada.dados.cnpj",
+      "empresa.criada.dados.cnpj_base",
+      "empresa.criada.dados.criada_em",
+      "empresa.criada.dados.e_cliente",
+      "empresa.criada.dados.e_fornecedor",
+      "empresa.criada.dados.e_transportadora",
+      "empresa.criada.dados.grupo_economico",
+      "empresa.criada.dados.grupo_economico_id",
+      "empresa.criada.dados.inscricao_estadual",
+      "empresa.criada.dados.inscricao_municipal",
+      "empresa.criada.dados.is_matriz",
+      "empresa.criada.dados.matriz_id",
+      "empresa.criada.dados.natureza_juridica",
+      "empresa.criada.dados.nome_crm",
+      "empresa.criada.dados.nome_fantasia",
+      "empresa.criada.dados.porte_rf",
+      "empresa.criada.dados.ramo_atividade",
+      "empresa.criada.dados.razao_social",
+      "empresa.criada.dados.regime_tributario",
+      "empresa.criada.dados.removida_em",
+      "empresa.criada.dados.responsavel_id",
+      "empresa.criada.dados.situacao_rf",
+      "empresa.criada.dados.status",
+      "empresa.criada.dados.versao_registro",
+      "empresa.criada.dados.website",
+      "empresa.criada.ids",
+      "empresa.criada.ids.singu_empresa_id"
+    ],
+    "enums": {
+      "empresa.criada.dados.status": [
+        "ativo",
+        "inativo",
+        "suspenso"
+      ]
+    }
+  },
+  "empresa.atualizada@1": {
+    "obrigatorios": [
+      "empresa.atualizada.dados",
+      "empresa.atualizada.dados.campos_alterados",
+      "empresa.atualizada.dados.nome_crm",
+      "empresa.atualizada.dados.versao_registro",
+      "empresa.atualizada.ids",
+      "empresa.atualizada.ids.singu_empresa_id"
+    ],
+    "propriedades": [
+      "empresa.atualizada.dados",
+      "empresa.atualizada.dados.atualizada_em",
+      "empresa.atualizada.dados.campos_alterados",
+      "empresa.atualizada.dados.cnpj",
+      "empresa.atualizada.dados.cnpj_base",
+      "empresa.atualizada.dados.criada_em",
+      "empresa.atualizada.dados.e_cliente",
+      "empresa.atualizada.dados.e_fornecedor",
+      "empresa.atualizada.dados.e_transportadora",
+      "empresa.atualizada.dados.grupo_economico",
+      "empresa.atualizada.dados.grupo_economico_id",
+      "empresa.atualizada.dados.inscricao_estadual",
+      "empresa.atualizada.dados.inscricao_municipal",
+      "empresa.atualizada.dados.is_matriz",
+      "empresa.atualizada.dados.matriz_id",
+      "empresa.atualizada.dados.natureza_juridica",
+      "empresa.atualizada.dados.nome_crm",
+      "empresa.atualizada.dados.nome_fantasia",
+      "empresa.atualizada.dados.porte_rf",
+      "empresa.atualizada.dados.ramo_atividade",
+      "empresa.atualizada.dados.razao_social",
+      "empresa.atualizada.dados.regime_tributario",
+      "empresa.atualizada.dados.removida_em",
+      "empresa.atualizada.dados.responsavel_id",
+      "empresa.atualizada.dados.situacao_rf",
+      "empresa.atualizada.dados.status",
+      "empresa.atualizada.dados.versao_registro",
+      "empresa.atualizada.dados.website",
+      "empresa.atualizada.ids",
+      "empresa.atualizada.ids.singu_empresa_id"
+    ],
+    "enums": {
+      "empresa.atualizada.dados.status": [
+        "ativo",
+        "inativo",
+        "suspenso"
+      ]
+    }
+  },
+  "responsavel.alterado@1": {
+    "obrigatorios": [
+      "responsavel.alterado.dados",
+      "responsavel.alterado.dados.alterado_em",
+      "responsavel.alterado.dados.nome_crm",
+      "responsavel.alterado.ids",
+      "responsavel.alterado.ids.singu_empresa_id"
+    ],
+    "propriedades": [
+      "responsavel.alterado.dados",
+      "responsavel.alterado.dados.alterado_em",
+      "responsavel.alterado.dados.cnpj",
+      "responsavel.alterado.dados.nome_crm",
+      "responsavel.alterado.dados.razao_social",
+      "responsavel.alterado.dados.responsavel_anterior_id",
+      "responsavel.alterado.dados.responsavel_anterior_nome",
+      "responsavel.alterado.dados.responsavel_id",
+      "responsavel.alterado.dados.responsavel_nome",
+      "responsavel.alterado.ids",
+      "responsavel.alterado.ids.singu_empresa_id"
+    ],
+    "enums": {}
+  },
+  "contato.criado@1": {
+    "obrigatorios": [
+      "contato.criado.dados",
+      "contato.criado.dados.responsavel_id",
+      "contato.criado.dados.versao_registro",
+      "contato.criado.ids",
+      "contato.criado.ids.singu_contato_id"
+    ],
+    "propriedades": [
+      "contato.criado.dados",
+      "contato.criado.dados.apelido",
+      "contato.criado.dados.atualizado_em",
+      "contato.criado.dados.cargo",
+      "contato.criado.dados.criado_em",
+      "contato.criado.dados.departamento",
+      "contato.criado.dados.email",
+      "contato.criado.dados.instagram",
+      "contato.criado.dados.linkedin",
+      "contato.criado.dados.nome_completo",
+      "contato.criado.dados.nome_tratamento",
+      "contato.criado.dados.primeiro_nome",
+      "contato.criado.dados.removido_em",
+      "contato.criado.dados.responsavel_id",
+      "contato.criado.dados.telefone",
+      "contato.criado.dados.ultimo_nome",
+      "contato.criado.dados.versao_registro",
+      "contato.criado.dados.whatsapp",
+      "contato.criado.ids",
+      "contato.criado.ids.singu_contato_id",
+      "contato.criado.ids.singu_empresa_id"
+    ],
+    "enums": {}
+  },
+  "contato.atualizado@1": {
+    "obrigatorios": [
+      "contato.atualizado.dados",
+      "contato.atualizado.dados.campos_alterados",
+      "contato.atualizado.dados.responsavel_id",
+      "contato.atualizado.dados.versao_registro",
+      "contato.atualizado.ids",
+      "contato.atualizado.ids.singu_contato_id"
+    ],
+    "propriedades": [
+      "contato.atualizado.dados",
+      "contato.atualizado.dados.apelido",
+      "contato.atualizado.dados.atualizado_em",
+      "contato.atualizado.dados.campos_alterados",
+      "contato.atualizado.dados.cargo",
+      "contato.atualizado.dados.criado_em",
+      "contato.atualizado.dados.departamento",
+      "contato.atualizado.dados.email",
+      "contato.atualizado.dados.instagram",
+      "contato.atualizado.dados.linkedin",
+      "contato.atualizado.dados.nome_completo",
+      "contato.atualizado.dados.nome_tratamento",
+      "contato.atualizado.dados.primeiro_nome",
+      "contato.atualizado.dados.removido_em",
+      "contato.atualizado.dados.responsavel_id",
+      "contato.atualizado.dados.telefone",
+      "contato.atualizado.dados.ultimo_nome",
+      "contato.atualizado.dados.versao_registro",
+      "contato.atualizado.dados.whatsapp",
+      "contato.atualizado.ids",
+      "contato.atualizado.ids.singu_contato_id",
+      "contato.atualizado.ids.singu_empresa_id"
+    ],
+    "enums": {}
   }
 }
