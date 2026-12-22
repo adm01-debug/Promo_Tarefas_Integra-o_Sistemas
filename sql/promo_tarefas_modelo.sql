@@ -1632,7 +1632,8 @@ as $$
   select coalesce((
     select u.ativo and (u.valido_ate is null or u.valido_ate > now())
            and coalesce(u.situacao, 'ativo') not in ('ferias', 'afastado', 'desligado')
-      from public.acesso_usuario u where u.dp_colaborador_id = p_colaborador_id), false)
+      from public.acesso_usuario u
+       where coalesce(u.dp_colaborador_id, u.colaborador_id) = p_colaborador_id), false)
 $$;
 
 -- Ocupantes disponíveis de um papel (null = qualquer papel) num departamento
@@ -1644,14 +1645,17 @@ stable
 security definer
 set search_path = ''
 as $$
-  select coalesce(array_agg(u.dp_colaborador_id order by u.dp_colaborador_id), '{}'::uuid[])
+  -- `coalesce`: a linha do DP sempre tem os dois; a da TI pode ter so um.
+  select coalesce(array_agg(coalesce(u.dp_colaborador_id, u.colaborador_id)
+                            order by coalesce(u.dp_colaborador_id, u.colaborador_id)), '{}'::uuid[])
     from public.acesso_usuario u
-   where public.tarefas_disponivel(u.dp_colaborador_id)
+   where public.tarefas_disponivel(coalesce(u.dp_colaborador_id, u.colaborador_id))
      and (p_departamento is null or u.departamento_id = p_departamento)
      and (p_papel is null
           or u.cargo_id = p_papel
           or exists (select 1 from public.acesso_papeis ap
-                      where ap.colaborador_id = u.dp_colaborador_id and ap.papel = p_papel and ap.ativo
+                      where ap.colaborador_id = coalesce(u.dp_colaborador_id, u.colaborador_id)
+                        and ap.papel = p_papel and ap.ativo
                         and (ap.desde is null or ap.desde <= now())
                         and (ap.valido_ate is null or ap.valido_ate > now())
                         and (p_sistema is null or ap.sistema = p_sistema)))
@@ -1742,7 +1746,8 @@ begin
     v_base := coalesce(case when p_resp ? 'campo'
                             then nullif(public.tarefas_valor(p_dados, p_resp->>'campo') #>> '{}', '')::uuid end,
                        p_base);
-    select u.chefe_id into v_id from public.acesso_usuario u where u.dp_colaborador_id = v_base;
+    select u.chefe_id into v_id from public.acesso_usuario u
+     where coalesce(u.dp_colaborador_id, u.colaborador_id) = v_base;
     if v_id is null or not public.tarefas_disponivel(v_id) then
       return jsonb_build_object('colaborador_id', null, 'origem', 'fila', 'motivo', 'sem_chefe');
     end if;
@@ -1959,7 +1964,9 @@ begin
                else coalesce(nullif(p_dados->>'status', ''), u.situacao) end,
           coalesce(v_em, u.dp_atualizado_em), now())
   on conflict (colaborador_id) do update set
-    dp_colaborador_id = excluded.dp_colaborador_id,
+    -- Espelho, nao sobrescrita: linha da TI pode ter so `auth_user_id` (login) ou so
+    -- `colaborador_id`; o evento do DP nao pode apagar o que o outro lado gravou.
+    dp_colaborador_id = coalesce(excluded.dp_colaborador_id, acesso_usuario.dp_colaborador_id),
     email = excluded.email, ativo = excluded.ativo, departamento_id = excluded.departamento_id,
     chefe_id = excluded.chefe_id, cargo_id = excluded.cargo_id, situacao = excluded.situacao,
     dp_atualizado_em = excluded.dp_atualizado_em, atualizado_em = now();
@@ -1987,12 +1994,13 @@ begin
     raise exception 'acesso_sem_colaborador_sistema_ou_perfil' using errcode = '22023';
   end if;
   if p_tipo = 'acesso.provisionar' then
-    -- `colaborador_id` e a conta, nao a pessoa (E027): o papel e da pessoa, entao
-    -- `acesso_papeis.colaborador_id` segue com o id do DP. A conta nasce so quando o
-    -- evento `acesso.provisionar` ja traz o login; sem ele, a linha entra pelo
-    -- colaborador.criado, que e quem conhece e-mail e situacao.
+    -- `colaborador_id` e a pessoa (DP) e `auth_user_id`/`user_id` sao a conta desta
+    -- aplicacao (E027). O papel e da pessoa, entao `acesso_papeis.colaborador_id`
+    -- segue com o id do DP. A linha nasce pelo evento do DP (que traz e-mail e
+    -- situacao); aqui so garantir que ela exista sem apagar o que ja veio.
     insert into public.acesso_usuario (colaborador_id, dp_colaborador_id, email)
-    values (v_id, v_id, '') on conflict (colaborador_id) do nothing;
+    values (v_id, v_id, '') on conflict (colaborador_id) do
+      update set dp_colaborador_id = coalesce(public.acesso_usuario.dp_colaborador_id, excluded.dp_colaborador_id);
     insert into public.acesso_papeis (colaborador_id, sistema, papel, ativo, desde, valido_ate, origem_evento_id)
     values (v_id, v_sistema, v_papel, true,
             nullif(p_dados #>> '{vigencia,inicio}', '')::timestamptz,
