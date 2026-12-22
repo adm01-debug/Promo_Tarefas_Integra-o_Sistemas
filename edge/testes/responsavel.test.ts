@@ -43,7 +43,10 @@ async function zerar() {
     [P.gil, 812, 'criacao', 'designer', null],
     [P.hu, 813, 'criacao', 'designer', null],
   ];
-  for (const [col, n, dep, cargo, chefe] of linhas) {
+  // Ordem: chefe antes de quem aponta para ele (a FK de `chefe_id` e imediata).
+  const porChefe = [...linhas.filter(([, , , , chefe]) => chefe === null),
+                    ...linhas.filter(([, , , , chefe]) => chefe !== null)];
+  for (const [col, n, dep, cargo, chefe] of porChefe) {
     await q(`insert into public.acesso_usuario (colaborador_id, auth_user_id, email, ativo, departamento_id, cargo_id, chefe_id)
              values ($1, $2, $3, true, $4, $5, $6)`, [col, auth(n), `p${n}@promo`, dep, cargo, chefe]);
   }

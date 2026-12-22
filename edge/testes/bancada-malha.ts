@@ -199,8 +199,10 @@ cfg.envelope = 'v1';
 
 await limpar(); await destino({ tipos: ['outro.tipo'] });
 const id13 = await publicar('pagamento.efetuado', 'compra:13:parcela:1'); s = await estado();
+// 0.19.30: publicar devolve o texto 'sem_destino_ativo' (antes, uuid nulo) para o
+// painel distinguir "ninguem assina" de "nao publicou". A outbox continua vazia.
 conferir('13. tipo sem destino ativo: nada na outbox e 1 registro em evento_publicacao_falha',
-  id13 === null && s.outbox === 0 && s.falhas === 1, { id13, s });
+  id13 === 'sem_destino_ativo' && s.outbox === 0 && s.falhas === 1, { id13, s });
 
 let erro14 = '';
 await publicar('pagamento.efetuado', '   ').catch((e) => { erro14 = String((e as Error).message); });

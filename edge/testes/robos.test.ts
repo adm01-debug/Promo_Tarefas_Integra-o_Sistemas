@@ -40,7 +40,8 @@ const TABELAS = `public.tarefa_robo_passos, public.tarefa_robo_execucoes, public
   public.tarefa_modelos_aviso, public.tarefa_eventos, public.tarefa_checklist, public.tarefa_comentarios,
   public.tarefa_anexos, public.tarefa_papeis_vagos, public.tarefas, public.regras_tarefa, public.tarefa_motivos_cancelamento,
   public.tarefa_colunas, public.tarefa_quadros, public.tarefa_inbox, public.acesso_usuario, public.acesso_papeis,
-  public.tarefa_rodizio_posicao, public.outbox_entregas, public.outbox, public.evento_destinos, public.evento_publicacao_falha`;
+  public.tarefa_rodizio_posicao, public.outbox_entregas, public.outbox, public.evento_destinos, public.evento_publicacao_falha,
+  public.evento_inbox`;
 
 async function zerar() {
   await q(`truncate ${TABELAS} restart identity cascade`);
@@ -239,8 +240,11 @@ Deno.test('A-20: avisar só com modelo aprovado e sai pela outbox (tarefa.aviso)
   assertEquals((await execs(rAviso))[0].ultimo_erro, 'modelo de aviso ' + modelo + ' não aprovado');
   await q(`update public.tarefa_modelos_aviso set aprovado_em = now(), aprovado_por_id = $2 where id = $1`, [modelo, P.cora]);
   assertEquals((await rodar(new Date(Date.now() + 3_600_000).toISOString())).ok, 1);
+  // O status `ok` do passo diz que o aviso saiu para a outbox; o que chega nela
+  // depende do destino ativo do teste, então a leitura é pelo tipo.
   const [aviso] = await q<{ tipo: string; texto: string; canal: string; para: string; chave_unica: string }>(
-    `select tipo, dados->>'texto' as texto, dados->>'canal' as canal, ids->>'dp_colaborador_id' as para, chave_unica from public.outbox`);
+    `select tipo, dados->>'texto' as texto, dados->>'canal' as canal, ids->>'dp_colaborador_id' as para, chave_unica
+       from public.outbox where tipo = 'tarefa.aviso'`);
   assertEquals([aviso.tipo, aviso.texto, aviso.canal, aviso.para],
     ['tarefa.aviso', 'Olá, o pedido Pedido A chegou na conferência', 'whatsapp', P.vera]);
   assertEquals(aviso.chave_unica, `robo:${(await execs(rAviso))[0].id}:1`);
@@ -284,7 +288,8 @@ Deno.test('A-20: mover para coluna cheia deixa o cartão bloqueado (espera) sem 
 Deno.test('A-20: criar tarefa em outro sistema vira tarefa.solicitada e o inbox de lá cria uma só (mesmo com reenvio)', async () => {
   await zerar();
   await q(`truncate public.tarefa_eventos, public.tarefa_checklist, public.tarefas, public.tarefa_inbox, public.acesso_usuario,
-                    public.acesso_papeis, public.tarefa_rodizio_posicao restart identity cascade`, [], outro);
+                    public.acesso_papeis, public.tarefa_rodizio_posicao, public.evento_publicacao_falha,
+                    public.evento_inbox restart identity cascade`, [], outro);
   await q(`insert into public.acesso_usuario (colaborador_id, auth_user_id, email, ativo, departamento_id, cargo_id)
            values ($1, $2, 'fia@promo', true, 'financeiro', 'faturista')`, [P.fia, auth(911)], outro);
   const qd = await quadro();
