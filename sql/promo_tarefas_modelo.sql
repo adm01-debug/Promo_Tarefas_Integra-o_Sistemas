@@ -1520,21 +1520,18 @@ end $$;
 -- coordenador e o prazo da tarefa de papel vago; o de-para dos departamentos do DP
 -- para os times fica em tarefa_times_dp.
 
--- Papéis provisionados (cópia local do promo-acessos; quando ele existir, é o dono
--- desta tabela: mesmo nome e colunas). Nada é apagado: revogar = ativo false.
-create table if not exists public.acesso_papeis (
-  id               uuid primary key default gen_random_uuid(),
-  colaborador_id   uuid not null,                       -- colaboradores.id do DP V3
-  sistema          text not null,                       -- dados.sistema do acesso.provisionar
-  papel            text not null check (length(btrim(papel)) between 1 and 120),  -- dados.perfil
-  ativo            boolean not null default true,
-  desde            timestamptz,                         -- vigencia.inicio
-  valido_ate       timestamptz,                         -- vigencia.fim (null = sem prazo)
-  origem_evento_id uuid,
-  atualizado_em    timestamptz not null default now(),
-  unique (colaborador_id, sistema, papel)
-);
-create index if not exists acesso_papeis_papel_idx on public.acesso_papeis (papel) where ativo;
+-- 0.19.30: `acesso_papeis` NAO nasce mais aqui — o dono e o promo-acessos
+-- (sql/promo_acessos_modelo.sql). Duas copias da mesma tabela divergiram em
+-- producao (uma com valido_ate, outra sem); a guarda do topo ja exige a tabela
+-- irma, esta confere a de papeis.
+do $$
+begin
+  if to_regclass('public.acesso_papeis') is null then
+    raise exception 'ERRO acesso_papeis_ausente'
+      using hint = 'aplique antes a copia de promo_acessos_modelo.sql (dono de acesso_papeis)';
+  end if;
+end
+$$;
 
 -- De-para do departamento do DP V3 (departamentos.id ou o nome em minúsculas) para
 -- o time_id dos quadros e regras ('financeiro', 'compras'...). Configuração da TI
@@ -1591,25 +1588,21 @@ create table if not exists public.tarefa_papeis_vagos (
 create unique index if not exists tarefa_papeis_vagos_aberta_uidx
   on public.tarefa_papeis_vagos (papel, escopo) where fechada_em is null;
 
-alter table public.acesso_papeis          enable row level security;
 alter table public.tarefa_times_dp        enable row level security;
 alter table public.tarefa_config          enable row level security;
 alter table public.tarefa_rodizio_posicao enable row level security;
 alter table public.tarefa_carteira        enable row level security;
 alter table public.tarefa_papeis_vagos    enable row level security;
-revoke all on public.acesso_papeis, public.tarefa_times_dp, public.tarefa_config,
+revoke all on public.tarefa_times_dp, public.tarefa_config,
               public.tarefa_rodizio_posicao, public.tarefa_carteira, public.tarefa_papeis_vagos
   from anon, authenticated;
-grant all on public.acesso_papeis, public.tarefa_times_dp, public.tarefa_config,
+grant all on public.tarefa_times_dp, public.tarefa_config,
              public.tarefa_rodizio_posicao, public.tarefa_carteira, public.tarefa_papeis_vagos
   to service_role;
 -- O colaborador vê os próprios papéis; a configuração e o de-para, qualquer
 -- colaborador ativo (não é dado de ninguém). Rodízio, carteira e vagas: só o
 -- servidor (a carteira diz quem é dono de qual cliente; o resolvedor lê como dono).
-grant select on public.acesso_papeis, public.tarefa_times_dp, public.tarefa_config to authenticated;
-drop policy if exists acesso_papeis_ler_proprio on public.acesso_papeis;
-create policy acesso_papeis_ler_proprio on public.acesso_papeis
-  for select to authenticated using (colaborador_id = public.tarefas_meu_colaborador_id());
+grant select on public.tarefa_times_dp, public.tarefa_config to authenticated;
 drop policy if exists tarefa_times_dp_ler on public.tarefa_times_dp;
 create policy tarefa_times_dp_ler on public.tarefa_times_dp
   for select to authenticated using (public.tarefas_meu_colaborador_id() is not null);
