@@ -1077,6 +1077,7 @@ as $$
   select case
     when p_retorno is null then 'sem_destino'
     when p_retorno = 'sem_destino_ativo' then 'sem_destino'
+    else 'ok'
   end
 $$;
 

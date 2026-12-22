@@ -239,7 +239,9 @@ Deno.test('A-20: avisar só com modelo aprovado e sai pela outbox (tarefa.aviso)
   assertEquals((await rodar()).erro, 1);
   assertEquals((await execs(rAviso))[0].ultimo_erro, 'modelo de aviso ' + modelo + ' não aprovado');
   await q(`update public.tarefa_modelos_aviso set aprovado_em = now(), aprovado_por_id = $2 where id = $1`, [modelo, P.cora]);
-  assertEquals((await rodar(new Date(Date.now() + 3_600_000).toISOString())).ok, 1);
+  const rOk = await rodar(new Date(Date.now() + 3_600_000).toISOString());
+  if (!(rOk.ok === 1)) console.log('DIAG rodar', JSON.stringify(rOk), 'execs', JSON.stringify(await execs(rAviso)), 'passos', JSON.stringify(await q(`select ordem, acao, status, detalhe from public.tarefa_robo_passos where execucao_id = $1 order by ordem`, [(await execs(rAviso))[0].id])), 'falhas', JSON.stringify(await q(`select tipo, motivo, chave_negocio from public.evento_publicacao_falha`)));
+  assertEquals(rOk.ok, 1);
   // O status `ok` do passo diz que o aviso saiu para a outbox; o que chega nela
   // depende do destino ativo do teste, então a leitura é pelo tipo.
   const [aviso] = await q<{ tipo: string; texto: string; canal: string; para: string; chave_unica: string }>(
