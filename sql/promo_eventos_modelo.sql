@@ -163,14 +163,22 @@ create index if not exists evento_publicacao_falha_aberta_idx
 -- 4. Funções
 -- -----------------------------------------------------------------------------
 -- Publicar: chamada pelos gatilhos/funções do sistema de origem. Devolve o
--- evento_id (o existente, se a chave_unica já foi publicada).
+-- evento_id (o existente, se a chave_unica já foi publicada) ou 'sem_destino_ativo'
+-- quando nenhum destino ativo assina o tipo (E074/E096).
 --
 -- p_versao (0.15.0): versao do CONTRATO do evento (contratos/registro.json), que
 -- vai em outbox.versao e no envelope. Padrao 1, entao quem ja chama com 5
 -- argumentos (posicionais ou nomeados) segue igual. A assinatura antiga de 5
 -- argumentos sai antes do create: com as duas no banco, toda chamada de 5
 -- argumentos ficaria ambigua. Reaplicavel: na 2a vez o drop nao acha nada.
+--
+-- 0.19.30 devolve TEXT, nao uuid: o retorno nulo era indistinguivel de "evento ja
+-- publicado" para quem chama, e um uuid nao pode carregar o motivo. Quem testava
+-- `is null` passa a comparar com 'sem_destino_ativo'; quem usa o id continua usando
+-- (uuid::text x uuid::text). A assinatura de uuid sai antes do create porque
+-- CREATE OR REPLACE nao muda o tipo de retorno.
 drop function if exists public.eventos_publicar(text, text, jsonb, jsonb, text);
+drop function if exists public.eventos_publicar(text, text, jsonb, jsonb, text, int);
 create or replace function public.eventos_publicar(
   p_tipo text,
   p_origem text,
@@ -179,13 +187,13 @@ create or replace function public.eventos_publicar(
   p_chave_unica text default null,
   p_versao int default 1
 )
-returns uuid
+returns text
 language plpgsql
 security definer
 set search_path = ''
 as $$
 declare
-  v_id uuid;
+  v_id text;
   v_chave text := nullif(btrim(coalesce(p_chave_unica, '')), '');
 begin
   -- Sem chave de negócio não há idempotência: publicar assim é o caminho do
@@ -199,8 +207,9 @@ begin
 
   -- Sem destino ativo que assine o tipo não há o que entregar: registrar a
   -- tentativa e sair SEM gravar na outbox (era aqui que o evento se perdia em
-  -- silêncio). Devolve null; o motivo fica em evento_publicacao_falha e aparece
-  -- na coluna `sem_destino` de evento_fila_saude.
+  -- silêncio). Devolve 'sem_destino_ativo'; o motivo fica em
+  -- evento_publicacao_falha e aparece na coluna `sem_destino` de evento_fila_saude
+  -- e como linha `motivo = 'sem_destino'` da mesma view.
   if not exists (
     select 1 from public.evento_destinos d
      where d.ativo and (p_tipo = any (d.tipos) or '*' = any (d.tipos))
@@ -209,22 +218,22 @@ begin
     values (p_tipo, v_chave, p_origem, 'sem_destino', p_versao,
             coalesce(p_dados, '{}'::jsonb), coalesce(p_ids, '{}'::jsonb));
     raise warning 'sem_destino_ativo: %', p_tipo;
-    return null;
+    return 'sem_destino_ativo';
   end if;
 
   insert into public.outbox (tipo, versao, origem, dados, ids, chave_unica)
   values (p_tipo, p_versao, p_origem, coalesce(p_dados, '{}'::jsonb), coalesce(p_ids, '{}'::jsonb), v_chave)
   on conflict (tipo, chave_unica) where chave_unica is not null do nothing
-  returning evento_id into v_id;
+  returning evento_id::text into v_id;
 
   if v_id is null then
-    select o.evento_id into v_id from public.outbox o
+    select o.evento_id::text into v_id from public.outbox o
       where o.tipo = p_tipo and o.chave_unica = v_chave;
     return v_id;                                       -- já publicado: nada novo a entregar
   end if;
 
   insert into public.outbox_entregas (evento_id, destino)
-  select v_id, d.nome
+  select v_id::uuid, d.nome
     from public.evento_destinos d
    where d.ativo and (p_tipo = any (d.tipos) or '*' = any (d.tipos));
   return v_id;
