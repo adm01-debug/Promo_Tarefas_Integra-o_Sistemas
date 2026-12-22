@@ -45,7 +45,10 @@ const bancoDestino: BancoTarefas = {
 };
 const caixaDestino: CaixaDeEntrada = {
   async receber(e) {
-    return (await destino.query('select public.eventos_receber($1,$2,$3,$4,$5::jsonb,$6::jsonb) as r',
+    // '' = sistema guarda o evento mas nao tem tratador em SQL (rota generica
+    // eventos-inbox). E o caso do fan-out abaixo: a tarefa nasce no
+    // tarefas-inbox, nao na rota generica.
+    return (await destino.query(`select public.eventos_receber($1,$2,$3,$4,$5::jsonb,$6::jsonb,'') as r`,
       [e.evento_id, e.tipo, e.origem, e.ocorrido_em, JSON.stringify(e.ids), JSON.stringify(e.dados)])).rows[0].r;
   },
 };
