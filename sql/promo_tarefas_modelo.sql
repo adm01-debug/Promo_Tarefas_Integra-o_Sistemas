@@ -3915,7 +3915,7 @@ declare
   v_dest uuid;
   v_chave text := 'robo:' || p_exec.id || ':' || p_ordem;
   v_sis text;
-  v_id uuid;
+  v_id text;                          -- eventos_publicar devolve TEXT (id ou 'sem_destino_ativo')
   v_base jsonb;
 begin
   select * into t from public.tarefas where id = p_exec.tarefa_id for update;
