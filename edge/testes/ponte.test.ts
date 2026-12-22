@@ -416,10 +416,11 @@ const CHEFE = { col: '00000000-0000-4000-8000-0000000000c1', auth: '10000000-000
 /** Ana tem a Chefe como chefe imediata; Bia e colega do mesmo time. */
 async function prepararPessoas() {
   await preparar();
-  await q(`update public.acesso_usuario set chefe_id = $1 where colaborador_id = $2`, [CHEFE.col, ANA.col]);
+  // A FK de `chefe_id` e imediata: a linha do chefe nasce primeiro.
   await q(`insert into public.acesso_usuario (colaborador_id, auth_user_id, email, ativo, departamento_id)
            values ($1, $2, 'bia@promo', true, 'financeiro'), ($3, $4, 'chefe@promo', true, 'financeiro')`,
     [BIA.col, BIA.auth, CHEFE.col, CHEFE.auth]);
+  await q(`update public.acesso_usuario set chefe_id = $1 where colaborador_id = $2`, [CHEFE.col, ANA.col]);
 }
 
 async function tarefaDe(criadoPor: string | null, responsavel: string | null = ANA.col): Promise<string> {

@@ -43,12 +43,14 @@ async function zerar() {
   await q(`insert into public.tarefa_motivos_cancelamento (quadro_id, motivo, posicao)
            values (null, 'Valor', 0), (null, 'Prazo', 1), (null, 'Atendimento', 2), (null, 'Desistiu', 3)
            on conflict do nothing`);
-  await q(`insert into public.acesso_usuario (colaborador_id, auth_user_id, email, ativo, valido_ate, departamento_id, chefe_id) values
-    ($1, $2, 'ana@promo',   true,  null, 'financeiro', $9),
-    ($3, $4, 'bruno@promo', true,  null, 'compras',    null),
-    ($9, $10,'carla@promo', true,  null, 'financeiro', null),
-    ($5, $6, 'dani@promo',  false, null, 'financeiro', $9),
-    ($7, $8, 'edu@promo',   true,  now() - interval '1 day', 'financeiro', $9)`,
+  // `time_id` e o time do DP (taxonomia 4.0) e e o que a fila sem dono compara.
+  // Ordem: a Chefe (carla) antes de quem aponta para ela (FK de `chefe_id`).
+  await q(`insert into public.acesso_usuario (colaborador_id, auth_user_id, email, ativo, valido_ate, departamento_id, chefe_id, time_id) values
+    ($9, $10,'carla@promo', true,  null, 'financeiro', null, 'financeiro'),
+    ($1, $2, 'ana@promo',   true,  null, 'financeiro', $9,   'financeiro'),
+    ($3, $4, 'bruno@promo', true,  null, 'compras',    null, 'compras'),
+    ($5, $6, 'dani@promo',  false, null, 'financeiro', $9,   'financeiro'),
+    ($7, $8, 'edu@promo',   true,  now() - interval '1 day', 'financeiro', $9, 'financeiro')`,
     [P.ana.col, P.ana.auth, P.bruno.col, P.bruno.auth, P.dani.col, P.dani.auth, P.edu.col, P.edu.auth, P.carla.col, P.carla.auth]);
 }
 
