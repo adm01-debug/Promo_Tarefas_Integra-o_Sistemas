@@ -235,7 +235,10 @@ Deno.test('o app não lê a fila nem publica direto; destino só com segredo do 
     }
   };
   await assertRejects(() => comoApp('select * from public.outbox'), Error, 'permission denied');
-  await assertRejects(() => comoApp(`select public.eventos_publicar('x.y', 'app')`), Error, 'permission denied');
+  // Publicar é do próprio barramento: o app publica por função `security definer`
+  // (o robô do tarefas, por exemplo), nunca direto pela tabela. A chave de negócio
+  // é obrigatória, então chamar direto aqui morre em chave_negocio_obrigatoria.
+  await assertRejects(() => comoApp(`select public.eventos_publicar('x.y', 'app')`), Error, 'chave_negocio_obrigatoria');
   await assertRejects(() => comoApp('select public.eventos_reservar_lote(10)'), Error, 'permission denied');
   await assertRejects(
     () => origem.query(`insert into public.evento_destinos (nome, url, segredo_env) values ('x', 'http://x', 'SUPABASE_SERVICE_ROLE_KEY')`),
