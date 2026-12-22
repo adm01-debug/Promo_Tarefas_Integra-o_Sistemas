@@ -4315,7 +4315,7 @@ begin
                     and conname = 'acesso_usuario_chefe_fk') then
     alter table public.acesso_usuario
       add constraint acesso_usuario_chefe_fk
-      foreign key (chefe_id) references public.acesso_usuario (user_id);
+      foreign key (chefe_id) references public.acesso_usuario (auth_user_id);
   end if;
 end
 $$;

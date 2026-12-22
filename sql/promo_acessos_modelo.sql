@@ -27,9 +27,13 @@
 -- 1. Tabelas
 -- -----------------------------------------------------------------------------
 create table if not exists public.acesso_usuario (
-  user_id         uuid primary key default auth.uid(),   -- conta/login
+  -- 0.19.30: a conta e `auth_user_id` (desenho do E031, que ja esta em producao no
+  -- Finance). `user_id` e o nome canonico do E027 e por isso a PK logica, mas fica
+  -- SEM default e SEM not null: `user_id` = auth.uid() so e verdade numa sessao
+  -- logada; a linha do colaborador (sem login ainda) nasce pelo DP com user_id nulo.
+  auth_user_id    uuid unique,                            -- conta/login (auth.users.id)
+  user_id         uuid unique,                            -- espelho canonico de auth_user_id
   colaborador_id  uuid unique,                            -- pessoa (DP V3)
-  auth_user_id    uuid unique,                            -- espelho de user_id no desenho do E031 antigo
   dp_colaborador_id uuid unique,                          -- nome canonico da pessoa no E027
   email           text not null default '',
   ativo           boolean not null default true,
@@ -78,9 +82,25 @@ update public.acesso_usuario
    set colaborador_id = dp_colaborador_id
  where colaborador_id is null and dp_colaborador_id is not null;
 
+create unique index if not exists acesso_usuario_user_id_uidx
+  on public.acesso_usuario (user_id) where user_id is not null;
+create unique index if not exists acesso_usuario_auth_user_id_uidx
+  on public.acesso_usuario (auth_user_id) where auth_user_id is not null;
+create unique index if not exists acesso_usuario_dp_uidx
+  on public.acesso_usuario (dp_colaborador_id) where dp_colaborador_id is not null;
+create unique index if not exists acesso_usuario_colaborador_uidx
+  on public.acesso_usuario (colaborador_id) where colaborador_id is not null;
 create index if not exists acesso_usuario_time_idx on public.acesso_usuario (time_id);
 create index if not exists acesso_usuario_dp_idx   on public.acesso_usuario (dp_colaborador_id);
 create index if not exists acesso_usuario_chefe_idx on public.acesso_usuario (chefe_id);
+-- A conta do login tem de ser a PK que o PostgREST/RLS espera (`id`); alem disso a
+-- FK do chefe precisa de um unico dono. `user_id` cobre os dois: e unico e e a
+-- conta. `auth_user_id` continua sendo o nome do desenho do E031.
+create unique index if not exists acesso_usuario_conta_uidx
+  on public.acesso_usuario (coalesce(user_id, auth_user_id))
+  where coalesce(user_id, auth_user_id) is not null;
+-- Uma pessoa = uma linha. Sem isto, dois UPDATE do DP criam duas linhas da mesma
+-- pessoa e a permissao passa a depender da ordem da consulta.
 
 -- FK do chefe: aponta para a CONTA (user_id), nao para a pessoa. Trocar o chefe do
 -- time e um UPDATE so; a coluna guarda a conta do chefe, e o chefe pode nem ter
@@ -101,7 +121,10 @@ begin
                     and conname = 'acesso_usuario_chefe_fk') then
     alter table public.acesso_usuario
       add constraint acesso_usuario_chefe_fk
-      foreign key (chefe_id) references public.acesso_usuario (user_id);
+      -- coalesce: o chefe pode estar gravado em auth_user_id (desenho do E031) ou em
+      -- user_id (canonico). A referencia e para a CONTA (auth_user_id, que e unico e
+      -- nunca nulo quando existe conta).
+      foreign key (chefe_id) references public.acesso_usuario (auth_user_id);
   end if;
 end
 $$;
