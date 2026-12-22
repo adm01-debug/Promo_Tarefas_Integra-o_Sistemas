@@ -443,12 +443,18 @@ begin
   end if;
   -- Sem a funcao (sistema sem tratador em SQL, ou copia do kit sem o tarefas):
   -- o evento fica na inbox para o tratador futuro. Nao e erro do emissor.
-  if to_regprocedure(v_fn || '(uuid)') is null then
+  -- O tratador do kit tem 4 argumentos (id, tipo, origem, dados), todos ja
+  -- lidos da linha em `i`; a assinatura de 1 argumento nunca existiu.
+  if v_fn = 'public.tarefas_processar_evento' then
+    if to_regprocedure(v_fn || '(uuid,text,text,jsonb)') is null then
+      return null;
+    end if;
+  elsif to_regprocedure(v_fn || '(uuid)') is null then
     return null;
   end if;
   begin
     if v_fn = 'public.tarefas_processar_evento' then
-      v_ret := public.tarefas_processar_evento(p_evento_id);
+      v_ret := public.tarefas_processar_evento(p_evento_id, i.tipo, i.origem, i.dados);
     else
       execute format('select to_jsonb(%s($1))', v_fn) into v_ret using p_evento_id;
     end if;
