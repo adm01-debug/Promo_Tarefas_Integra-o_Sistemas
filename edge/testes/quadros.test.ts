@@ -42,11 +42,13 @@ async function zerar() {
            values (null, 'Valor', 0), (null, 'Prazo', 1), (null, 'Atendimento', 2), (null, 'Desistiu', 3)
            on conflict do nothing`);
   // Ordem: carla (chefe) antes de quem aponta para ela (FK de `chefe_id`).
-  await q(`insert into public.acesso_usuario (colaborador_id, auth_user_id, email, ativo, departamento_id, chefe_id, cargo_id) values
-    ($5, $6, 'carla@promo', true,  'financeiro', null, 'coordenadora'),
-    ($1, $2, 'ana@promo',   true,  'financeiro', $5,   'tesoureiro'),
-    ($3, $4, 'bruno@promo', true,  'compras',    null, 'comprador'),
-    ($7, $8, 'dani@promo',  false, 'financeiro', $5,   'tesoureiro')`,
+  // `time_id` e o time do DP: e o que a fila sem dono compara (o `departamento_id`
+  // segue como rotulo legado).
+  await q(`insert into public.acesso_usuario (colaborador_id, auth_user_id, email, ativo, departamento_id, chefe_id, cargo_id, time_id) values
+    ($5, $6, 'carla@promo', true,  'financeiro', null, 'coordenadora', 'financeiro'),
+    ($1, $2, 'ana@promo',   true,  'financeiro', $5,   'tesoureiro',   'financeiro'),
+    ($3, $4, 'bruno@promo', true,  'compras',    null, 'comprador',    'compras'),
+    ($7, $8, 'dani@promo',  false, 'financeiro', $5,   'tesoureiro',   'financeiro')`,
     [P.ana.col, P.ana.auth, P.bruno.col, P.bruno.auth, P.carla.col, P.carla.auth, P.dani.col, P.dani.auth]);
 }
 
