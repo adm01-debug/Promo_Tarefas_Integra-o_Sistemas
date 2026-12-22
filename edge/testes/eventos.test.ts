@@ -45,10 +45,10 @@ const bancoDestino: BancoTarefas = {
 };
 const caixaDestino: CaixaDeEntrada = {
   async receber(e) {
-    // '' = sistema guarda o evento mas nao tem tratador em SQL (rota generica
-    // eventos-inbox). E o caso do fan-out abaixo: a tarefa nasce no
-    // tarefas-inbox, nao na rota generica.
-    return (await destino.query(`select public.eventos_receber($1,$2,$3,$4,$5::jsonb,$6::jsonb,'') as r`,
+    // `nao_processar` = rota generica (eventos-inbox de sistema que so guarda):
+    // grava o evento e nao cria tarefa. O fan-out abaixo prova que a tarefa
+    // nasce no tarefas-inbox, e nao que toda rota que recebe cria tarefa.
+    return (await destino.query(`select public.eventos_receber($1,$2,$3,$4,$5::jsonb,$6::jsonb,'public.nao_processar') as r`,
       [e.evento_id, e.tipo, e.origem, e.ocorrido_em, JSON.stringify(e.ids), JSON.stringify(e.dados)])).rows[0].r;
   },
 };
@@ -92,6 +92,8 @@ async function preparar() {
     ('finance.tarefas', $1, '{pagamento.solicitado,pagamento.efetuado}', 'PROMO_EVENTOS_FINANCE'),
     ('finance.geral',   $2, '{*}',                                       'PROMO_EVENTOS_FINANCE')`,
     [`${BASE}/tarefas-inbox`, `${BASE}/eventos-inbox`]);
+  await destino.query(`create or replace function public.nao_processar(p_evento_id uuid) returns jsonb
+    language sql as $$ select null::jsonb $$`);
   await destino.query(`insert into public.regras_tarefa (sistema, nome, evento, tipo, titulo_modelo, time_id, responsavel,
       chave_negocio, conclusao, evento_conclusao)
     values ('finance', 'R-01', 'pagamento.solicitado', 'pagar_fornecedor', 'Pagar OC {supply_pedido_compra_id} parcela {parcela}',
