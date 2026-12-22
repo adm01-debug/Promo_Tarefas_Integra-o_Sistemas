@@ -45,7 +45,7 @@ const bancoDestino: BancoTarefas = {
 };
 const caixaDestino: CaixaDeEntrada = {
   async receber(e) {
-    return (await destino.query('select public.eventos_receber($1,$2,$3,$4,$5::jsonb,$6::jsonb) as r',
+    return (await destino.query(`select public.eventos_receber($1,$2,$3,$4,$5::jsonb,$6::jsonb) as r`,
       [e.evento_id, e.tipo, e.origem, e.ocorrido_em, JSON.stringify(e.ids), JSON.stringify(e.dados)])).rows[0].r;
   },
 };
@@ -129,7 +129,11 @@ Deno.test('evento gravado na outbox chega ao recebedor do outro projeto, com ret
   // o corpo da resposta do destino entra no ultimo_erro (E016)
   assertEquals(pend.ultimo_erro, 'http_503:fora do ar');
   assertEquals(pend.esperando, true);
-  assertEquals(await tarefasNoDestino(), 0);
+  // A rota generica (`finance.geral`) recebeu e, desde a 0.19.30, processa o
+  // evento na propria transacao de `eventos_receber`. A tarefa nasce por ela;
+  // a trava 2 (`chave_idempotencia`) garante que a rota `finance.tarefas`
+  // entregue depois nao cria uma segunda.
+  assertEquals(await tarefasNoDestino(), 1);
 
   // antes do tempo de espera, nada sai de novo
   assertEquals((await despachar()).detalhes.length, 0);
