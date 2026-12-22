@@ -45,10 +45,7 @@ const bancoDestino: BancoTarefas = {
 };
 const caixaDestino: CaixaDeEntrada = {
   async receber(e) {
-    // `nao_processar` = rota generica (eventos-inbox de sistema que so guarda):
-    // grava o evento e nao cria tarefa. O fan-out abaixo prova que a tarefa
-    // nasce no tarefas-inbox, e nao que toda rota que recebe cria tarefa.
-    return (await destino.query(`select public.eventos_receber($1,$2,$3,$4,$5::jsonb,$6::jsonb,'public.nao_processar') as r`,
+    return (await destino.query(`select public.eventos_receber($1,$2,$3,$4,$5::jsonb,$6::jsonb) as r`,
       [e.evento_id, e.tipo, e.origem, e.ocorrido_em, JSON.stringify(e.ids), JSON.stringify(e.dados)])).rows[0].r;
   },
 };
@@ -92,8 +89,6 @@ async function preparar() {
     ('finance.tarefas', $1, '{pagamento.solicitado,pagamento.efetuado}', 'PROMO_EVENTOS_FINANCE'),
     ('finance.geral',   $2, '{*}',                                       'PROMO_EVENTOS_FINANCE')`,
     [`${BASE}/tarefas-inbox`, `${BASE}/eventos-inbox`]);
-  await destino.query(`create or replace function public.nao_processar(p_evento_id uuid) returns jsonb
-    language sql as $$ select null::jsonb $$`);
   await destino.query(`insert into public.regras_tarefa (sistema, nome, evento, tipo, titulo_modelo, time_id, responsavel,
       chave_negocio, conclusao, evento_conclusao)
     values ('finance', 'R-01', 'pagamento.solicitado', 'pagar_fornecedor', 'Pagar OC {supply_pedido_compra_id} parcela {parcela}',
@@ -134,9 +129,6 @@ Deno.test('evento gravado na outbox chega ao recebedor do outro projeto, com ret
   // o corpo da resposta do destino entra no ultimo_erro (E016)
   assertEquals(pend.ultimo_erro, 'http_503:fora do ar');
   assertEquals(pend.esperando, true);
-  console.log('DBG', JSON.stringify((await destino.query('select id, titulo, chave_idempotencia from public.tarefas')).rows),
-    JSON.stringify((await destino.query('select evento_id, tipo, ids, dados, processado_em is not null as proc from public.evento_inbox')).rows),
-    JSON.stringify((await destino.query('select evento_id, tipo, erro from public.evento_inbox_erros')).rows));
   assertEquals(await tarefasNoDestino(), 0);
 
   // antes do tempo de espera, nada sai de novo
