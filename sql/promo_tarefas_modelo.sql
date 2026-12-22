@@ -46,11 +46,8 @@ stable
 security definer
 set search_path = ''
 as $$
-  select u.colaborador_id
-    from public.acesso_usuario u
-   where u.auth_user_id = auth.uid()
-     and u.ativo
-     and (u.valido_ate is null or u.valido_ate > now())
+  -- A identidade e do promo-acessos: conta -> pessoa (colaborador_id).
+  select public.acesso_meu_colaborador_id()
 $$;
 
 -- Gancho de permissão das tarefas. Hoje: nível P (responsável ou criador),
@@ -72,6 +69,7 @@ set search_path = ''
 as $$
 declare
   v_eu uuid := public.tarefas_meu_colaborador_id();
+  v_conta uuid := auth.uid();                         -- conta/login (acesso_usuario.user_id)
   v_meu_time text;
 begin
   if v_eu is null then
@@ -85,11 +83,11 @@ begin
   end if;
   if p_responsavel_id is not null and exists (
        select 1 from public.acesso_usuario r
-        where r.user_id = p_responsavel_id and r.chefe_id = v_eu) then
+        where r.colaborador_id = p_responsavel_id and r.chefe_id = v_conta) then
     return true;                                    -- chefe imediato do responsável
   end if;
   if p_responsavel_id is null and p_time_id is not null then
-    select u.time_id into v_meu_time from public.acesso_usuario u where u.user_id = v_eu;
+    select u.time_id into v_meu_time from public.acesso_usuario u where u.user_id = v_conta;
     return v_meu_time is not null and v_meu_time = p_time_id;  -- fila sem dono do meu time
   end if;
   return false;
@@ -109,6 +107,7 @@ set search_path = ''
 as $$
 declare
   v_eu uuid := public.tarefas_meu_colaborador_id();
+  v_conta uuid := auth.uid();                         -- conta/login (acesso_usuario.user_id)
 begin
   if v_eu is null then
     return false;
@@ -118,7 +117,7 @@ begin
   end if;
   return p_responsavel_id is not null and exists (
     select 1 from public.acesso_usuario r
-     where r.user_id = p_responsavel_id and r.chefe_id = v_eu);  -- chefe do responsavel
+     where r.colaborador_id = p_responsavel_id and r.chefe_id = v_conta);  -- chefe do responsavel
 end;
 $$;
 
@@ -4345,7 +4344,8 @@ security definer
 set search_path = ''
 as $$
 declare
-  v_eu uuid := public.tarefas_meu_colaborador_id();
+  v_eu uuid := public.tarefas_meu_colaborador_id();   -- pessoa (dp_colaborador_id)
+  v_conta uuid := auth.uid();                         -- conta/login (acesso_usuario.user_id)
   v_meu_time text;
 begin
   if v_eu is null then
@@ -4359,11 +4359,11 @@ begin
   end if;
   if p_responsavel_id is not null and exists (
        select 1 from public.acesso_usuario r
-        where r.user_id = p_responsavel_id and r.chefe_id = v_eu) then
+        where r.colaborador_id = p_responsavel_id and r.chefe_id = v_conta) then
     return true;                                    -- chefe imediato do responsável
   end if;
   if p_responsavel_id is null and p_time_id is not null then
-    select u.time_id into v_meu_time from public.acesso_usuario u where u.user_id = v_eu;
+    select u.time_id into v_meu_time from public.acesso_usuario u where u.user_id = v_conta;
     return v_meu_time is not null and v_meu_time = p_time_id;  -- fila sem dono do meu time
   end if;
   return false;
