@@ -134,6 +134,11 @@ Deno.test('evento gravado na outbox chega ao recebedor do outro projeto, com ret
   // o corpo da resposta do destino entra no ultimo_erro (E016)
   assertEquals(pend.ultimo_erro, 'http_503:fora do ar');
   assertEquals(pend.esperando, true);
+  if (await tarefasNoDestino() !== 0) {
+    const { rows: t } = await destino.query('select id, titulo, sistema, evento_origem, chave_idempotencia from public.tarefas');
+    const { rows: ib } = await destino.query('select evento_id, tipo, processado_em from public.evento_inbox');
+    console.log('DEBUG TAREFAS', JSON.stringify(t), 'INBOX', JSON.stringify(ib));
+  }
   assertEquals(await tarefasNoDestino(), 0);
 
   // antes do tempo de espera, nada sai de novo
