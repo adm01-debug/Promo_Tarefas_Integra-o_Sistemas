@@ -5,11 +5,14 @@
 -- na PR de adoção (a versão segue a regra de cada repositório). Não é aplicado
 -- daqui: este repositório não tem banco.
 --
--- Tabelas (16 do módulo + acesso_usuario e acesso_papeis): tarefas, tarefa_quadros, tarefa_colunas,
+-- Tabelas (16 do módulo): tarefas, tarefa_quadros, tarefa_colunas,
 -- tarefa_checklist, tarefa_comentarios, tarefa_anexos, tarefa_eventos,
 -- regras_tarefa, tarefa_inbox, tarefa_feriados, tarefa_motivos_cancelamento,
 -- tarefa_times_dp, tarefa_config, tarefa_rodizio_posicao, tarefa_carteira,
 -- tarefa_papeis_vagos. GRANT + RLS + policy na mesma migration.
+-- Depende de `sql/promo_acessos_modelo.sql` (dono de acesso_usuario/acesso_papeis)
+-- e de `sql/promo_eventos_modelo.sql` (outbox, evento_destinos). Ordem:
+-- acessos -> eventos -> tarefas -> chaves mestras.
 --
 -- Quem é "eu": o colaborador do DP V3 ligado ao login (`acesso_usuario`,
 -- desenho de acessos §4.5/§4.9). Conta inativa ou vencida = ninguém (corrige K5).
@@ -1065,12 +1068,27 @@ as $$
   end
 $$;
 
+-- 0.19.30: eventos_publicar devolve TEXT (o id do outbox ou 'sem_destino_ativo'),
+-- nao mais uuid nulo, para o painel distinguir "sem assinante" de "nao publicou".
+-- Esta funcao traduz isso no status que o robo e a ponte devolvem ao chamador.
+create or replace function public.tarefas_status_publicacao(p_retorno text)
+returns text
+language sql
+immutable
+set search_path = ''
+as $$
+  select case
+    when p_retorno is null then 'sem_destino'
+    when p_retorno = 'sem_destino_ativo' then 'sem_destino'
+  end
+$$;
+
 create or replace function public.tarefas_publicar_ponte(
   t public.tarefas,
   p_status_anterior text,
   p_prazo_anterior timestamptz
 )
-returns uuid
+returns text
 language plpgsql
 security definer
 set search_path = ''
@@ -1081,7 +1099,7 @@ declare
   v_chave  text;
   v_prazo  timestamptz;
   v_atraso numeric;
-  v_id     uuid;
+  v_id     text;                       -- eventos_publicar devolve TEXT (id ou 'sem_destino_ativo')
 begin
   if p_status_anterior is null or t.status = p_status_anterior
      or not (t.status in ('done', 'cancelled') or p_status_anterior in ('done', 'cancelled')) then
@@ -1398,7 +1416,7 @@ declare
   v_chave text;
   v_dias  int;
   v_horas numeric;
-  v_id    uuid;
+  v_id    text;                        -- id do outbox ou 'sem_destino_ativo'
   v_n     int := 0;
   t       public.tarefas%rowtype;
 begin
@@ -1454,7 +1472,7 @@ begin
         jsonb_strip_nulls(jsonb_build_object('tarefa_dono_id', t.id, 'dp_colaborador_id', t.responsavel_id)),
         v_chave,
         1);
-      if v_id is not null then
+      if v_id is not null and v_id <> 'sem_destino_ativo' then
         v_n := v_n + 1;
       end if;
     exception when others then
@@ -3954,8 +3972,9 @@ begin
         'sistema_dono', t.sistema, 'titulo', t.titulo, 'modelo_id', m.id, 'modelo_nome', m.nome, 'canal', m.canal,
         'texto', public.tarefas_preencher_modelo(m.texto, v_base), 'robo_id', p_robo.id, 'robo_nome', p_robo.nome)),
       jsonb_build_object('tarefa_dono_id', t.id, 'dp_colaborador_id', v_dest), v_chave, 1);
-    return jsonb_strip_nulls(jsonb_build_object('status', case when v_id is null then 'sem_destino' end,
-                                                'outbox_id', v_id, 'para', v_dest, 'canal', m.canal));
+    return jsonb_strip_nulls(jsonb_build_object('status', public.tarefas_status_publicacao(v_id),
+                                                'outbox_id', case when v_id = 'sem_destino_ativo' then null else v_id end,
+                                                'para', v_dest, 'canal', m.canal));
 
   elsif a->>'acao' = 'atribuir' then
     -- Trava K2: o vendedor da carteira só muda pelo Singu (singu.carteira.transferida).
@@ -4022,8 +4041,9 @@ begin
         'prioridade', nullif(a->>'prioridade', ''), 'prazo_horas_uteis', a->'prazo_horas_uteis',
         'robo_id', p_robo.id)),
       jsonb_strip_nulls(jsonb_build_object('tarefa_mae_id', t.id, 'pedido_id', t.pedido_id)), v_chave, 1);
-    return jsonb_strip_nulls(jsonb_build_object('status', case when v_id is null then 'sem_destino' end,
-                                                'outbox_id', v_id, 'sistema_destino', v_sis));
+    return jsonb_strip_nulls(jsonb_build_object('status', public.tarefas_status_publicacao(v_id),
+                                                'outbox_id', case when v_id = 'sem_destino_ativo' then null else v_id end,
+                                                'sistema_destino', v_sis));
   end if;
   raise exception 'ação de robô desconhecida: %', a->>'acao' using errcode = '22023', hint = 'robo_acao_desconhecida';
 end;
