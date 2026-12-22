@@ -182,7 +182,8 @@ Deno.test('janela invertida ou vazia é recusada', async () => {
 Deno.test('publicar tipo sem destino ativo: 0 linhas na outbox e 1 em evento_publicacao_falha', async () => {
   await preparar(['pedido.criado']);
   const id = await publicar('pagamento.efetuado', 'compra:1:parcela:1:pagamento:p1');
-  assertEquals(id, null, 'sem destino ativo o publish não devolve evento_id');
+  // 0.19.29: sem destino o publish nao devolve evento_id — devolve o motivo.
+  assertEquals(id, 'sem_destino_ativo', 'sem destino ativo o publish devolve o motivo');
   assertEquals(await n(`select count(*) as n from public.outbox`), 0);
   assertEquals(await n(`select count(*) as n from public.outbox_entregas`), 0);
   const [f] = await q<{ tipo: string; motivo: string; chave_negocio: string }>(
@@ -195,7 +196,7 @@ Deno.test('publicar tipo sem destino ativo: 0 linhas na outbox e 1 em evento_pub
 Deno.test('destino inativo conta como sem destino', async () => {
   await preparar(['pedido.criado']);
   await q(`update public.evento_destinos set ativo = false`);
-  assertEquals(await publicar('pedido.criado', chaveVenda('inativo')), null);
+  assertEquals(await publicar('pedido.criado', chaveVenda('inativo')), 'sem_destino_ativo');
   assertEquals(await n(`select count(*) as n from public.evento_publicacao_falha where motivo = 'sem_destino'`), 1);
 });
 
@@ -205,8 +206,8 @@ Deno.test('sem destino guarda dados e ids; quando o destino passa a existir, rep
   const pub = () => q<{ id: string | null }>(
     `select public.eventos_publicar('pagamento.efetuado', 'finance', $1::jsonb, $2::jsonb, $3, 1) as id`,
     [JSON.stringify({ valor: 150.5, parcela_numero: 1 }), JSON.stringify({ supply_pedido_compra_id: 'c9' }), chave]);
-  assertEquals((await pub())[0].id, null);
-  assertEquals((await pub())[0].id, null, 'a mesma tentativa de novo: segue sem destino');
+  assertEquals((await pub())[0].id, 'sem_destino_ativo');
+  assertEquals((await pub())[0].id, 'sem_destino_ativo', 'a mesma tentativa de novo: segue sem destino');
   const falhas = await q<{ dados: Record<string, unknown>; ids: Record<string, unknown>; versao: number }>(
     `select dados, ids, versao from public.evento_publicacao_falha order by id`);
   assertEquals(falhas.length, 2);

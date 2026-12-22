@@ -41,10 +41,11 @@ async function zerar() {
   await q(`insert into public.tarefa_motivos_cancelamento (quadro_id, motivo, posicao)
            values (null, 'Valor', 0), (null, 'Prazo', 1), (null, 'Atendimento', 2), (null, 'Desistiu', 3)
            on conflict do nothing`);
+  // Ordem: carla (chefe) antes de quem aponta para ela (FK de `chefe_id`).
   await q(`insert into public.acesso_usuario (colaborador_id, auth_user_id, email, ativo, departamento_id, chefe_id, cargo_id) values
+    ($5, $6, 'carla@promo', true,  'financeiro', null, 'coordenadora'),
     ($1, $2, 'ana@promo',   true,  'financeiro', $5,   'tesoureiro'),
     ($3, $4, 'bruno@promo', true,  'compras',    null, 'comprador'),
-    ($5, $6, 'carla@promo', true,  'financeiro', null, 'coordenadora'),
     ($7, $8, 'dani@promo',  false, 'financeiro', $5,   'tesoureiro')`,
     [P.ana.col, P.ana.auth, P.bruno.col, P.bruno.auth, P.carla.col, P.carla.auth, P.dani.col, P.dani.auth]);
 }
