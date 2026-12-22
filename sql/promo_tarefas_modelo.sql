@@ -1905,10 +1905,7 @@ $$;
 -- auth_user_id (o login deste sistema) nunca vem do DP. Evento mais velho que o último
 -- aplicado (atualizado_em) é ignorado: colaborador.atualizado não tem chave de negócio.
 -- E027 §1/§2: a pessoa do DP é `dp_colaborador_id`; `chefe_id` recebe a PESSOA que o
--- DP manda e e traduzida para a conta desta aplicacao (user_id) pela linha do chefe,
--- porque a coluna agora e `references acesso_usuario(user_id)`. Sem a linha do chefe
--- ainda (evento fora de ordem), o chefe fica nulo e o proximo colaborador.atualizado
--- do chefe preenche de volta.
+-- DP manda, direto, porque a coluna e `references acesso_usuario(colaborador_id)`.
 create or replace function public.tarefas_aplicar_colaborador(p_tipo text, p_dados jsonb)
 returns jsonb
 language plpgsql
@@ -1946,9 +1943,7 @@ begin
                   then coalesce(nullif(p_dados->>'cargo_id', ''), nullif(p_dados->>'dp_cargo_id', ''))
                   else u.cargo_id end;
   if p_dados ? 'chefe_id' then
-    -- pessoa (dp_colaborador_id) -> conta (user_id) do chefe; pessoa sem conta fica nula.
-    select uc.user_id into v_chefe from public.acesso_usuario uc
-     where uc.dp_colaborador_id = nullif(p_dados->>'chefe_id', '')::uuid;
+    v_chefe := nullif(p_dados->>'chefe_id', '')::uuid;   -- chefe_id e pessoa, como no DP
   else
     v_chefe := u.chefe_id;
   end if;
@@ -4284,8 +4279,8 @@ grant execute on function public.promo_tarefas_agenda_saude() to service_role;
 --   dp_colaborador_id  a pessoa no DP V3 (uuid de colaboradores.id), que o app ja
 --                      mostrava em acesso_usuario.exibir como `colaborador_id` antigo
 --   time_id            o time do DP (taxonomia Parte 4.0) que `tarefas_pode` compara
---   chefe_id           aqui e `references acesso_usuario(user_id)` (DIV-AU01), nao
---                      mais colaborador_id: trocar o chefe do time e um UPDATE so
+--   chefe_id           PESSOA do chefe do time (id do DP), como sempre foi; a FK
+--                      aponta para `acesso_usuario(colaborador_id)`
 -- `add column if not exists` para a reaplicacao nao quebrar em banco que ja tem.
 -- -----------------------------------------------------------------------------
 alter table public.acesso_usuario add column if not exists dp_colaborador_id uuid;
@@ -4294,9 +4289,8 @@ alter table public.acesso_usuario add column if not exists chefe_id uuid;
 create index if not exists acesso_usuario_time_idx on public.acesso_usuario (time_id);
 create index if not exists acesso_usuario_dp_idx on public.acesso_usuario (dp_colaborador_id);
 
--- FK do chefe para a conta (user_id), quando as duas colunas existem: a primeira
--- reaplicacao numa tabela de outro desenho (sem `user_id`, como a do E031 antigo)
--- levanta e o resto da migration e desfeito, em vez de ficar meio aplicado.
+-- FK do chefe para a PESSOA (`colaborador_id`), quando as duas colunas existem. NOT
+-- VALID porque banco antigo pode ter chefe de pessoa que ainda nao tem linha aqui.
 do $$
 begin
   if to_regclass('public.acesso_usuario') is null then
@@ -4337,7 +4331,6 @@ set search_path = ''
 as $$
 declare
   v_eu uuid := public.tarefas_meu_colaborador_id();   -- pessoa (dp_colaborador_id)
-  v_conta uuid := auth.uid();                         -- conta/login (acesso_usuario.user_id)
   v_meu_time text;
 begin
   if v_eu is null then
