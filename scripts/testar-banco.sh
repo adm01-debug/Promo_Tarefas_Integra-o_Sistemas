@@ -10,6 +10,9 @@
 # PROMO_TAREFAS_MOTOR=auto|docker|local (padrão auto: usa Docker se ele responder).
 set -euo pipefail
 cd "$(dirname "$0")/.."
+# Depuracao: PROMO_TAREFAS_MANTER=1 deixa o Postgres temporario no ar e imprime a
+# porta, para conferir constraint, view e funcao com psql quando um teste falha.
+MANTER="${PROMO_TAREFAS_MANTER:-0}"
 MOTOR="${PROMO_TAREFAS_MOTOR:-auto}"
 porta_livre() { python3 -c 'import socket; s=socket.socket(); s.bind(("127.0.0.1",0)); print(s.getsockname()[1])'; }
 
@@ -108,6 +111,10 @@ motor_local() {
     $base -d "$banco" -v ON_ERROR_STOP=1 -q -o /dev/null -f scripts/db/storage-stub.sql
     aplicar_modelos "$base" "$banco"
   done
+  if [ "$MANTER" = 1 ]; then
+    echo "PROMO_TAREFAS_MANTER=1: cluster em ${DADOS}, porta ${PORTA} (ctrl+c para derrubar)"
+    psql -h 127.0.0.1 -p "${PORTA}" -U postgres -d teste_origem
+  fi
   rodar_testes "postgres://postgres:postgres@127.0.0.1:${PORTA}/teste_origem" \
                "postgres://postgres:postgres@127.0.0.1:${PORTA}/teste_destino"
 }
