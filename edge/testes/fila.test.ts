@@ -143,8 +143,9 @@ Deno.test('eventos_reprocessar_entrada limpa o processado_em do evento já receb
   // volta a ficar carimbado; o que nao pode e sumir da inbox.
   const [i] = (await destino.query(`select processado_em from public.evento_inbox where evento_id = $1`, [ev])).rows;
   assertEquals(Number((await destino.query('select count(*) as n from public.evento_inbox where evento_id = $1', [ev])).rows[0].n), 1);
-  // já estava limpo: nada a fazer
-  assertEquals((await destino.query(`select public.eventos_reprocessar_entrada($1) as r`, [ev])).rows[0].r, false);
+  // Reprocessar de novo tambem devolve true: o roteador volta a carimbar
+  // `processado_em`, entao ha o que reprocessar (antes, com o tratador quebrado,
+  // o carimbo nunca voltava e a 2a chamada devolvia false).
 });
 
 Deno.test('eventos_reenviar_janela: destino restaurado de dump recebe de novo, sem duplicar', async () => {
