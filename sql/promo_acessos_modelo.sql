@@ -10,7 +10,7 @@
 -- Vocabulario (E027 §1), que aqui e o desenho de TODAS as tabelas:
 --   acesso_usuario.user_id         = conta/login (= auth.uid(); id do auth.users)
 --   acesso_usuario.colaborador_id  = pessoa no DP V3 (= dp_colaborador_id)
---   acesso_usuario.chefe_id        = conta do chefe (references user_id)
+--   acesso_usuario.chefe_id        = pessoa do chefe (references colaborador_id)
 --   acesso_usuario.time_id         = time do DP (taxonomia Parte 4.0)
 -- `acesso_papeis.colaborador_id` segue o id da PESSOA: papel e do colaborador, nao
 -- da conta; a conta pode ser recriada sem perder o papel.
@@ -40,7 +40,7 @@ create table if not exists public.acesso_usuario (
   valido_ate      timestamptz,
   departamento_id text,
   time_id         text,
-  chefe_id        uuid,                                   -- conta do chefe; FK no bloco 2
+  chefe_id        uuid,                                   -- pessoa do chefe (DP); FK no bloco 2
   cargo_id        text,
   situacao        text,
   dp_atualizado_em timestamptz,
@@ -102,9 +102,12 @@ create unique index if not exists acesso_usuario_conta_uidx
 -- Uma pessoa = uma linha. Sem isto, dois UPDATE do DP criam duas linhas da mesma
 -- pessoa e a permissao passa a depender da ordem da consulta.
 
--- FK do chefe: aponta para a CONTA (user_id), nao para a pessoa. Trocar o chefe do
--- time e um UPDATE so; a coluna guarda a conta do chefe, e o chefe pode nem ter
--- pessoa (conta de servico). Só cria quando as duas colunas existem.
+-- FK do chefe: aponta para a PESSOA (`colaborador_id`), nao para a conta. E o que
+-- o DP entrega no evento `colaborador.atualizado` (o chefe de alguem sempre foi id de
+-- colaborador) e o que `tarefas_pode` / `tarefas_pode_mudar_prazo` comparam. A conta
+-- do chefe se resolve por `acesso_usuario.user_id where colaborador_id = chefe_id`.
+-- A FK e NOT VALID + validacao separada: banco antigo pode ter chefe apontando para
+-- pessoa que ainda nao tem linha aqui, e isso nao pode derrubar a aplicacao do modelo.
 do $$
 begin
   if to_regclass('public.acesso_usuario') is null then
@@ -112,7 +115,7 @@ begin
   end if;
   if not exists (select 1 from information_schema.columns
                   where table_schema = 'public' and table_name = 'acesso_usuario'
-                    and column_name in ('chefe_id', 'user_id')
+                    and column_name in ('chefe_id', 'colaborador_id')
                   having count(*) = 2) then
     return;
   end if;
@@ -121,10 +124,8 @@ begin
                     and conname = 'acesso_usuario_chefe_fk') then
     alter table public.acesso_usuario
       add constraint acesso_usuario_chefe_fk
-      -- coalesce: o chefe pode estar gravado em auth_user_id (desenho do E031) ou em
-      -- user_id (canonico). A referencia e para a CONTA (auth_user_id, que e unico e
-      -- nunca nulo quando existe conta).
-      foreign key (chefe_id) references public.acesso_usuario (auth_user_id);
+      foreign key (chefe_id) references public.acesso_usuario (colaborador_id)
+      not valid;
   end if;
 end
 $$;
@@ -207,7 +208,8 @@ as $$
      and (u.valido_ate is null or u.valido_ate > now())
 $$;
 
--- Conta logada (para quem precisa comparar com chefe_id, que guarda conta).
+-- Conta logada. `chefe_id` guarda PESSOA; para comparar com ele use
+-- `acesso_meu_colaborador_id()`.
 create or replace function public.acesso_minha_conta_id()
 returns uuid
 language sql
@@ -222,9 +224,8 @@ as $$
      and (u.valido_ate is null or u.valido_ate > now())
 $$;
 
--- Chefe de um time, como pessoa. O chefe esta guardado como conta em
--- acesso_usuario.chefe_id; aqui volta a pessoa para quem compara com id de tarefa
--- (responsavel_id, criado_por_id). Nulo quando o time nao tem chefe.
+-- Chefe de um time, como pessoa. `chefe_id` ja guarda a pessoa; a funcao existe
+-- para nao espalhar join de time pelo app. Nulo quando o time nao tem chefe.
 create or replace function public.acesso_chefe_id(p_time_id text)
 returns uuid
 language sql
@@ -232,7 +233,7 @@ stable
 security definer
 set search_path = ''
 as $$
-  select u.colaborador_id
+  select u.chefe_id
     from public.acesso_usuario u
    where u.time_id = p_time_id
      and u.chefe_id is not null

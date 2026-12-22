@@ -68,8 +68,7 @@ security definer
 set search_path = ''
 as $$
 declare
-  v_eu uuid := public.tarefas_meu_colaborador_id();
-  v_conta uuid := auth.uid();                         -- conta/login (acesso_usuario.user_id)
+  v_eu uuid := public.tarefas_meu_colaborador_id();   -- pessoa: e o que chefe_id guarda
   v_meu_time text;
 begin
   if v_eu is null then
@@ -83,11 +82,11 @@ begin
   end if;
   if p_responsavel_id is not null and exists (
        select 1 from public.acesso_usuario r
-        where r.colaborador_id = p_responsavel_id and r.chefe_id = v_conta) then
+        where r.colaborador_id = p_responsavel_id and r.chefe_id = v_eu) then
     return true;                                    -- chefe imediato do responsável
   end if;
   if p_responsavel_id is null and p_time_id is not null then
-    select u.time_id into v_meu_time from public.acesso_usuario u where u.user_id = v_conta;
+    select u.time_id into v_meu_time from public.acesso_usuario u where u.colaborador_id = v_eu;
     return v_meu_time is not null and v_meu_time = p_time_id;  -- fila sem dono do meu time
   end if;
   return false;
@@ -106,8 +105,7 @@ security definer
 set search_path = ''
 as $$
 declare
-  v_eu uuid := public.tarefas_meu_colaborador_id();
-  v_conta uuid := auth.uid();                         -- conta/login (acesso_usuario.user_id)
+  v_eu uuid := public.tarefas_meu_colaborador_id();   -- pessoa: e o que chefe_id guarda
 begin
   if v_eu is null then
     return false;
@@ -117,7 +115,7 @@ begin
   end if;
   return p_responsavel_id is not null and exists (
     select 1 from public.acesso_usuario r
-     where r.colaborador_id = p_responsavel_id and r.chefe_id = v_conta);  -- chefe do responsavel
+     where r.colaborador_id = p_responsavel_id and r.chefe_id = v_eu);  -- chefe do responsavel
 end;
 $$;
 
@@ -4306,7 +4304,7 @@ begin
   end if;
   if not exists (select 1 from information_schema.columns
                   where table_schema = 'public' and table_name = 'acesso_usuario'
-                    and column_name in ('chefe_id', 'user_id')
+                    and column_name in ('chefe_id', 'colaborador_id')
                   having count(*) = 2) then
     return;                                   -- tabela no desenho antigo: sem chefe para referenciar
   end if;
@@ -4315,7 +4313,8 @@ begin
                     and conname = 'acesso_usuario_chefe_fk') then
     alter table public.acesso_usuario
       add constraint acesso_usuario_chefe_fk
-      foreign key (chefe_id) references public.acesso_usuario (auth_user_id);
+      foreign key (chefe_id) references public.acesso_usuario (colaborador_id)
+      not valid;
   end if;
 end
 $$;
@@ -4352,11 +4351,11 @@ begin
   end if;
   if p_responsavel_id is not null and exists (
        select 1 from public.acesso_usuario r
-        where r.colaborador_id = p_responsavel_id and r.chefe_id = v_conta) then
+        where r.colaborador_id = p_responsavel_id and r.chefe_id = v_eu) then
     return true;                                    -- chefe imediato do responsável
   end if;
   if p_responsavel_id is null and p_time_id is not null then
-    select u.time_id into v_meu_time from public.acesso_usuario u where u.user_id = v_conta;
+    select u.time_id into v_meu_time from public.acesso_usuario u where u.colaborador_id = v_eu;
     return v_meu_time is not null and v_meu_time = p_time_id;  -- fila sem dono do meu time
   end if;
   return false;
