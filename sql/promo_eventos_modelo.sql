@@ -454,7 +454,9 @@ begin
   end if;
   begin
     if v_fn = 'public.tarefas_processar_evento' then
-      v_ret := public.tarefas_processar_evento(p_evento_id, i.tipo, i.origem, i.dados);
+      -- Os ids universais entram nas regras como campos de `dados` (mesma
+      -- mescla que a edge tarefas-inbox faz em inbox.ts); os de `dados` vencem.
+      v_ret := public.tarefas_processar_evento(p_evento_id, i.tipo, i.origem, coalesce(i.ids, '{}'::jsonb) || coalesce(i.dados, '{}'::jsonb));
     else
       execute format('select to_jsonb(%s($1))', v_fn) into v_ret using p_evento_id;
     end if;

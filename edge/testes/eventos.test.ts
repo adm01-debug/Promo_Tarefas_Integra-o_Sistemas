@@ -135,7 +135,7 @@ Deno.test('evento gravado na outbox chega ao recebedor do outro projeto, com ret
   assertEquals(pend.ultimo_erro, 'http_503:fora do ar');
   assertEquals(pend.esperando, true);
   console.log('DBG', JSON.stringify((await destino.query('select id, titulo, chave_idempotencia from public.tarefas')).rows),
-    JSON.stringify((await destino.query('select evento_id, tipo, processado_em is not null as proc from public.evento_inbox')).rows),
+    JSON.stringify((await destino.query('select evento_id, tipo, ids, dados, processado_em is not null as proc from public.evento_inbox')).rows),
     JSON.stringify((await destino.query('select evento_id, tipo, erro from public.evento_inbox_erros')).rows));
   assertEquals(await tarefasNoDestino(), 0);
 
