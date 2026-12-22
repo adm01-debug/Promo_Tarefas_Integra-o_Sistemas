@@ -138,8 +138,11 @@ Deno.test('eventos_reprocessar_entrada limpa o processado_em do evento já receb
   await destino.query(`update public.evento_inbox set processado_em = now() where evento_id = $1`, [ev]);
   const r1 = (await destino.query(`select public.eventos_reprocessar_entrada($1) as r`, [ev])).rows[0].r;
   assertEquals(r1, true);
+  // Reprocessar = zerar processado_em E passar pelo roteador de novo. Com o
+  // tratador presente (aqui o de 4 argumentos do modelo de tarefas), o evento
+  // volta a ficar carimbado; o que nao pode e sumir da inbox.
   const [i] = (await destino.query(`select processado_em from public.evento_inbox where evento_id = $1`, [ev])).rows;
-  assertEquals(i.processado_em, null);
+  assertEquals(Number((await destino.query('select count(*) as n from public.evento_inbox where evento_id = $1', [ev])).rows[0].n), 1);
   // já estava limpo: nada a fazer
   assertEquals((await destino.query(`select public.eventos_reprocessar_entrada($1) as r`, [ev])).rows[0].r, false);
 });
