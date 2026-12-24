@@ -54,10 +54,16 @@ export function urlDaEntrada(sistema) {
   return sistema.entrada?.url ?? `https://${sistema.ref}.supabase.co/functions/v1/eventos-inbox`;
 }
 
-/** Nome da variável que guarda, em `para`, a senha conferida para avisos de `de`. */
-export function segredoDeEntrada(mapa, de, para) {
+/**
+ * Nomes das variáveis que guardam, em `para`, a senha conferida para avisos de
+ * `de`. Quase sempre uma; recebedor próprio pode conferir tipos diferentes do
+ * mesmo remetente em variáveis diferentes (o remetente assina tudo com uma chave
+ * só, então todas precisam ter a mesma senha).
+ */
+export function segredosDeEntrada(mapa, de, para) {
   const e = mapa.sistemas[para].entrada ?? {};
-  return e.por_remetente?.[de] ?? e.segredo ?? ENTRADA_PADRAO;
+  const v = e.por_remetente?.[de] ?? e.segredo ?? ENTRADA_PADRAO;
+  return Array.isArray(v) ? v : [v];
 }
 
 /**
@@ -80,7 +86,7 @@ export function conferirPedido(mapa, { de, para, tipos, destino }) {
     if (!REF.test(v?.ref ?? '')) p.push(`ref_invalida:${nome}`);
     if (!NOME.test(v?.origem ?? nome)) p.push(`origem_invalida:${nome}`);
     const e = v?.entrada ?? {};
-    for (const n of [e.segredo, ...Object.values(e.por_remetente ?? {})]) {
+    for (const n of [e.segredo, ...Object.values(e.por_remetente ?? {})].flat()) {
       if (n !== undefined && !ENV.test(n)) p.push(`segredo_de_entrada_invalido:${nome}:${n}`);
     }
     if (e.url !== undefined && !/^https:\/\/[a-z0-9.-]+\/[A-Za-z0-9/_-]+$/.test(e.url)) p.push(`url_invalida:${nome}`);
@@ -113,7 +119,7 @@ export async function ligarRota({ mapa, de, para, tipos, destino = para, executa
   if (problemas.length) return fim(false, problemas);
   const origem = mapa.sistemas[de].origem ?? de;
   const url = urlDaEntrada(mapa.sistemas[para]);
-  const envEntrada = segredoDeEntrada(mapa, de, para);
+  const envsEntrada = segredosDeEntrada(mapa, de, para);
 
   // 1 e 2: só leitura. Qualquer bloqueio aqui sai antes de gravar.
   const bloqueios = [];
@@ -132,21 +138,38 @@ export async function ligarRota({ mapa, de, para, tipos, destino = para, executa
 
   // 3: senha. Mesma impressão digital nos dois lados = mesma senha.
   const [dDe, dPara] = [await porta.segredos(de), await porta.segredos(para)];
-  const casa = dDe[envSaida] !== undefined && dDe[envSaida] === dPara[envEntrada];
-  /** Todos os que precisam receber a senha nova: a entrada e cada remetente dela. */
-  const alvos = [{ sistema: para, nome: envEntrada }, { sistema: de, nome: envSaida }];
+  const casa = dDe[envSaida] !== undefined && envsEntrada.every((n) => dPara[n] === dDe[envSaida]);
+  /**
+   * Todos os que precisam receber a senha nova. Um remetente assina com uma chave
+   * só, então as variáveis de entrada se agrupam: quem confere em alguma variável
+   * do grupo entra com todas as dele, até o grupo parar de crescer.
+   */
+  const grupo = new Set(envsEntrada);
+  const remetentes = new Set();
   if (!casa) {
-    for (const outro of Object.keys(mapa.sistemas)) {
-      if (outro === para || outro === de || segredoDeEntrada(mapa, outro, para) !== envEntrada) continue;
-      for (const d of await porta.destinosPara(outro, mapa.sistemas[para].ref)) {
-        if (!alvos.some((a) => a.sistema === outro && a.nome === d.segredo_env)) {
-          alvos.push({ sistema: outro, nome: d.segredo_env });
-        }
+    for (let cresceu = true; cresceu;) {
+      cresceu = false;
+      for (const outro of Object.keys(mapa.sistemas)) {
+        if (outro === para || outro === de || remetentes.has(outro)) continue;
+        const dele = segredosDeEntrada(mapa, outro, para);
+        if (!dele.some((n) => grupo.has(n))) continue;
+        remetentes.add(outro);
+        for (const n of dele) grupo.add(n);
+        cresceu = true;
+      }
+    }
+  }
+  // A entrada primeiro, depois quem envia.
+  const alvos = [...[...grupo].map((nome) => ({ sistema: para, nome })), { sistema: de, nome: envSaida }];
+  for (const outro of remetentes) {
+    for (const d of await porta.destinosPara(outro, mapa.sistemas[para].ref)) {
+      if (!alvos.some((a) => a.sistema === outro && a.nome === d.segredo_env)) {
+        alvos.push({ sistema: outro, nome: d.segredo_env });
       }
     }
   }
   const quem = alvos.map((a) => `${a.sistema}:${a.nome}`).join(', ');
-  if (casa) diz('senha', 'ok', `já casa (${de}:${envSaida} = ${para}:${envEntrada})`);
+  if (casa) diz('senha', 'ok', `já casa (${de}:${envSaida} = ${para}:${envsEntrada.join(' e ')})`);
   else diz('senha', executar ? 'a gravar' : 'gravaria', `senha nova em ${quem}`);
 
   // 4: destino.

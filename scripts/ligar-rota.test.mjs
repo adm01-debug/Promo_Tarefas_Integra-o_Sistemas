@@ -7,7 +7,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
 import {
-  conferirPedido, criarPortaSupabase, ligarRota, lit, principal, segredoDeEntrada, segredoDeSaida, sha256, urlDaEntrada,
+  conferirPedido, criarPortaSupabase, ligarRota, lit, principal, segredoDeSaida, segredosDeEntrada, sha256, urlDaEntrada,
 } from './ligar-rota.mjs';
 
 const REFS = { supply: 'a'.repeat(20), estoki: 'b'.repeat(20), finance: 'c'.repeat(20), loggi: 'd'.repeat(20) };
@@ -40,8 +40,9 @@ function malha(mapa, opcoes = {}) {
       if (opcoes.despachanteParado) return { situacao: 'aguardando', ultimo_teste_erro: null };
       const d = estado[n].destinos[destino];
       const para = porDaUrl(d.url);
-      const entrada = estado[para].segredos[segredoDeEntrada(mapa, n, para)];
-      return entrada !== undefined && entrada === estado[n].segredos[d.segredo_env]
+      // Recebedor exigente: cada variável de entrada daquele remetente tem de casar.
+      const minha = estado[n].segredos[d.segredo_env];
+      return minha !== undefined && segredosDeEntrada(mapa, n, para).every((v) => estado[para].segredos[v] === minha)
         ? { situacao: 'ok', ultimo_teste_erro: null }
         : { situacao: 'falhando', ultimo_teste_erro: 'http_401:{"erro":"assinatura_invalida"}' };
     },
@@ -117,6 +118,31 @@ test('entrada separada por remetente: só a variável daquele remetente muda', a
   assert.equal(m.estado.supply.segredos.PROMO_EVENTOS_SUPPLY, 'do-finance');
   assert.equal(m.estado.finance.segredos.PROMO_EVENTOS_SUPPLY, 'do-finance');
   assert.equal(m.estado.estoki.segredos.PROMO_EVENTOS_SUPPLY, m.estado.supply.segredos.PROMO_EVENTOS_SUPPLY_ESTOKI);
+});
+
+test('remetente conferido em duas variáveis: a troca leva junto quem divide qualquer uma delas', async () => {
+  // Caso real do Supply (24/12/2026): o Estoki assina `triagem.ok` e `ocorrencia.aberta`
+  // com uma chave só; o Supply confere um em PROMO_EVENTOS_SUPPLY_ESTOKI e o outro em
+  // PROMO_EVENTOS_SUPPLY, que é também a variável do Finance. Trocar só a do Finance
+  // deixava `ocorrencia.aberta` do Estoki sem casar.
+  const mapa = mapaBase();
+  mapa.sistemas.supply.entrada = {
+    segredo: 'PROMO_EVENTOS_SUPPLY',
+    por_remetente: { estoki: ['PROMO_EVENTOS_SUPPLY_ESTOKI', 'PROMO_EVENTOS_SUPPLY'] },
+  };
+  const m = malha(mapa);
+  m.estado.supply.segredos.PROMO_EVENTOS_SUPPLY_ESTOKI = 'do-estoki';
+  m.estado.supply.segredos.PROMO_EVENTOS_SUPPLY = 'antiga';
+  m.estado.estoki.segredos.PROMO_EVENTOS_SUPPLY = 'do-estoki';
+  m.estado.estoki.destinos.supply = { nome: 'supply', url: urlDaEntrada(mapa.sistemas.supply), tipos: ['triagem.ok', 'ocorrencia.aberta'], segredo_env: 'PROMO_EVENTOS_SUPPLY', ativo: true };
+  const r = await ligarRota({ mapa, porta: m.porta, executar: true, ...pedido({ de: 'finance', para: 'supply', tipos: ['pagamento.efetuado'] }) });
+  assert.equal(r.ok, true, JSON.stringify(r));
+  const nova = m.estado.supply.segredos.PROMO_EVENTOS_SUPPLY;
+  assert.match(nova, /^[0-9a-f]{64}$/);
+  assert.equal(m.estado.finance.segredos.PROMO_EVENTOS_SUPPLY, nova);
+  assert.equal(m.estado.supply.segredos.PROMO_EVENTOS_SUPPLY_ESTOKI, nova, 'a outra variável do Estoki na entrada vai junto');
+  assert.equal(m.estado.estoki.segredos.PROMO_EVENTOS_SUPPLY, nova, 'e o Estoki recebe a senha nova');
+  assert.equal((await m.porta.saudeDaRota('estoki', 'supply')).situacao, 'ok');
 });
 
 test('destino que já existe mantém o nome da variável dele', async () => {
@@ -239,7 +265,7 @@ test('linha de comando: sem argumentos mostra o uso; simulação sai 0 e avisa q
 test('o mapa de exemplo passa na conferência', () => {
   const mapa = JSON.parse(fs.readFileSync(new URL('./fixtures/mapa-rotas.exemplo.json', import.meta.url), 'utf8'));
   assert.deepEqual(conferirPedido(mapa, { de: 'estoki', para: 'supply', tipos: ['triagem.ok'], destino: 'supply' }), []);
-  assert.equal(segredoDeEntrada(mapa, 'estoki', 'supply'), 'PROMO_EVENTOS_SUPPLY_ESTOKI');
-  assert.equal(segredoDeEntrada(mapa, 'finance', 'supply'), 'PROMO_EVENTOS_SUPPLY');
+  assert.deepEqual(segredosDeEntrada(mapa, 'estoki', 'supply'), ['PROMO_EVENTOS_SUPPLY_ESTOKI', 'PROMO_EVENTOS_SUPPLY']);
+  assert.deepEqual(segredosDeEntrada(mapa, 'finance', 'supply'), ['PROMO_EVENTOS_SUPPLY']);
   assert.equal(segredoDeSaida(mapa, 'supply', 'finance'), 'PROMO_EVENTOS_WEBHOOK_SECRET_FINANCE');
 });

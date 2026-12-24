@@ -7,7 +7,7 @@
       "token_env": "SUPABASE_TOKEN_SUPPLY",
       "entrada": {
         "segredo": "PROMO_EVENTOS_SUPPLY",
-        "por_remetente": { "estoki": "PROMO_EVENTOS_SUPPLY_ESTOKI" }
+        "por_remetente": { "estoki": ["PROMO_EVENTOS_SUPPLY_ESTOKI", "PROMO_EVENTOS_SUPPLY"] }
       },
       "saida": { "segredo_para": { "finance": "PROMO_EVENTOS_WEBHOOK_SECRET_FINANCE" } }
     },
