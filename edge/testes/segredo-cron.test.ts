@@ -1,5 +1,5 @@
 import { assertEquals } from 'jsr:@std/assert@1';
-import { resolverSegredoCron } from './segredo-cron.ts';
+import { resolverSegredoCron } from '../eventos-despachante/segredo-cron.ts';
 
 Deno.test('segredo do cron: variável de ambiente tem precedência e evita o banco', async () => {
   let leu = false;
