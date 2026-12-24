@@ -46,11 +46,11 @@ test('ponte de tarefas: 4 contratos novos para o Task Gifts e o Zapp, com chave;
     const e = achar(tipo, versao);
     assert.ok(e, `${tipo} v${versao} nao registrado`);
     assert.equal(e.evento_matriz, 46);
-    assert.deepEqual(e.destinos, ['Task_Gifts_V2', 'Zapp_Web_V2']);
+    assert.deepEqual(e.destinos, ['Task_Gifts_V2', 'Zapp_Web_V2', 'Promo_360']);
     assert.equal(e.chave_negocio, chave);
   }
-  // A v1 segue registrada como era (so Zapp) e a trava ainda a protege.
-  assert.deepEqual(achar('tarefa.concluida', 1).destinos, ['Zapp_Web_V2']);
+  // A v1 segue registrada como era (Zapp + Promo_360) e a trava ainda a protege.
+  assert.deepEqual(achar('tarefa.concluida', 1).destinos, ['Zapp_Web_V2', 'Promo_360']);
   const lock = JSON.parse(fs.readFileSync(path.join(RAIZ, 'contratos/compat.lock.json'), 'utf8'));
   assert.ok(lock['tarefa.concluida@1'] && lock['tarefa.concluida@2'] && lock['tarefa.atrasada@1']);
   assert.ok(!lock['tarefa.concluida@1'].obrigatorios.includes('tarefa.concluida.dados.concluida_em'));
