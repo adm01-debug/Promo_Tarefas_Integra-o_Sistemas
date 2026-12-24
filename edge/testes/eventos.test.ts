@@ -240,9 +240,24 @@ Deno.test('o app não lê a fila nem publica direto; destino só com segredo do 
   };
   await assertRejects(() => comoApp('select * from public.outbox'), Error, 'permission denied');
   // Publicar é do próprio barramento: o app publica por função `security definer`
-  // (o robô do tarefas, por exemplo), nunca direto pela tabela. A chave de negócio
-  // é obrigatória, então chamar direto aqui morre em chave_negocio_obrigatoria.
-  await assertRejects(() => comoApp(`select public.eventos_publicar('x.y', 'app')`), Error, 'chave_negocio_obrigatoria');
+  // (o robô do tarefas, por exemplo), nunca direto — nem pela tabela, nem pela função,
+  // com ou sem chave de negócio.
+  await assertRejects(() => comoApp(`select public.eventos_publicar('x.y', 'app')`), Error, 'permission denied');
+  await assertRejects(
+    () => comoApp(`select public.eventos_publicar('x.y', 'app', '{}'::jsonb, '{}'::jsonb, 'app:1')`),
+    Error, 'permission denied');
+  // ...e a função definer do sistema, chamada por quem usa o app, publica.
+  await origem.query(`
+    create or replace function public.teste_publica_por_definer() returns text
+    language sql security definer set search_path = '' as
+    $$ select public.eventos_publicar('x.y', 'app', '{}'::jsonb, '{}'::jsonb, 'app:definer:1') $$`);
+  await origem.query('grant execute on function public.teste_publica_por_definer() to authenticated');
+  try {
+    const r = await comoApp('select public.teste_publica_por_definer() as r');
+    assertEquals(typeof r.rows[0].r, 'string');
+  } finally {
+    await origem.query('drop function public.teste_publica_por_definer()');
+  }
   await assertRejects(() => comoApp('select public.eventos_reservar_lote(10)'), Error, 'permission denied');
   await assertRejects(
     () => origem.query(`insert into public.evento_destinos (nome, url, segredo_env) values ('x', 'http://x', 'SUPABASE_SERVICE_ROLE_KEY')`),

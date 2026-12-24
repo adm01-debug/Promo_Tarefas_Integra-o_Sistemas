@@ -281,13 +281,14 @@ $$;
 -- O grant e por assinatura de ENTRADA (sem o tipo de retorno): nao precisa mudar,
 -- mas a linha fica aqui para a reaplicacao conferir o que espera.
 revoke all on function public.eventos_publicar(text, text, jsonb, jsonb, text, int) from public, anon, authenticated;
--- O kit roda dentro de funcoes `security definer` disparadas por quem usa o app (o
--- robo do tarefas, por exemplo, publica o aviso na mesma transacao do gatilho). Sem
--- o EXECUTE para `authenticated`, o caminho inteiro morre em permission denied e o
--- robo fica em erro. Escrever na outbox continua sendo so por esta funcao: a tabela
--- segue sem GRANT para o app.
+-- 0.20.3: so service_role executa. Quem usa o app publica por funcao `security
+-- definer` do sistema (gatilho, robo do tarefas): a chamada interna roda com o papel
+-- do dono da funcao e nao precisa de EXECUTE para `authenticated`. Todas as funcoes
+-- do kit que publicam sao definer (tarefas_publicar_ponte, tarefas_varrer_atrasos,
+-- tarefas_robo_acao, eventos_republicar_sem_destino). O `revoke` acima tira o
+-- EXECUTE que a 0.19.30 a 0.20.2 davam a `authenticated`: basta reaplicar o modelo.
 grant execute on function public.eventos_publicar(text, text, jsonb, jsonb, text, int)
-  to authenticated, service_role;
+  to service_role;
 
 -- Reservar um lote para o despachante. SKIP LOCKED: dois despachantes ao mesmo
 -- tempo nunca pegam a mesma entrega; reserva parada há 5 min (despachante caiu)
