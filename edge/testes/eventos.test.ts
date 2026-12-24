@@ -261,6 +261,32 @@ Deno.test('despachante: sem x-cron-secret certo → 401; sem segredo configurado
   assertEquals((await ok.json()).entregues, 0);
 });
 
+Deno.test('banco que vem de modelo antigo fica com UMA eventos_receber, e a chamada de 6 nomes cai na nova', async () => {
+  // Estado de quem adotou o kit antes da 0.19.30: a função de 6 argumentos existe.
+  // (Supply em produção, 24/12/2026: as duas assinaturas lado a lado.)
+  await destino.query(`
+    create or replace function public.eventos_receber(
+      p_evento_id uuid, p_tipo text, p_origem text, p_ocorrido_em timestamptz, p_ids jsonb, p_dados jsonb
+    ) returns boolean language sql as $$ select false $$`);
+  const assinaturas = async () => (await destino.query(
+    `select pronargs from pg_proc where pronamespace = 'public'::regnamespace and proname = 'eventos_receber' order by 1`,
+  )).rows.map((r: { pronargs: number }) => r.pronargs);
+  assertEquals(await assinaturas(), [6, 7]);
+
+  await destino.query(await Deno.readTextFile(new URL('../../sql/promo_eventos_modelo.sql', import.meta.url)));
+  assertEquals(await assinaturas(), [7]);
+
+  // Os 6 nomes que `criarCaixaSupabase` manda resolvem na função nova: o teste de
+  // rota entra já processado (a antiga devolveria false e não gravaria nada).
+  const id = crypto.randomUUID();
+  const r = await destino.query(
+    `select public.eventos_receber(p_evento_id => $1, p_tipo => 'kit.rota.teste', p_origem => 'supply',
+       p_ocorrido_em => now(), p_ids => '{}'::jsonb, p_dados => '{"destino":"finance"}'::jsonb) as novo`, [id]);
+  assertEquals(r.rows[0].novo, true);
+  const linha = (await destino.query('select processado_em from public.evento_inbox where evento_id = $1', [id])).rows[0];
+  assert(linha?.processado_em, 'teste de rota recebido tem de entrar processado');
+});
+
 Deno.test({
   name: 'fim: fecha conexões e servidor',
   fn: async () => { await servidor.shutdown(); await origem.end(); await destino.end(); },
