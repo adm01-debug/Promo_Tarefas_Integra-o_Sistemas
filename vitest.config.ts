@@ -22,7 +22,11 @@ export default defineConfig({
     setupFiles: ["./host-teste/test/setup.ts"],
     include: ["src/**/*.{test,spec}.{ts,tsx}"],
     testTimeout: 15000,
-    env: { PROMO_TAREFAS_CSS_DIR: path.resolve(rootDir, "host-teste/styles") },
+    env: {
+      PROMO_TAREFAS_CSS_DIR: path.resolve(rootDir, "host-teste/styles"),
+      // Arquivo principal de tokens do hospedeiro (o do app é `src/index.css`).
+      PROMO_TAREFAS_INDEX_CSS: path.resolve(rootDir, "host-teste/styles/index.css"),
+    },
   },
   resolve: {
     alias: { "@": path.resolve(rootDir, "./host-teste") },
