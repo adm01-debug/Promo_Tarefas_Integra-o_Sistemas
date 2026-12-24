@@ -1,0 +1,11 @@
+/* Arquivo de tokens PRINCIPAL do hospedeiro de teste.
+
+   No app real este papel é do `src/index.css` (que importa os `styles/*.css`).
+   Os testes que medem foco leem daqui o `:focus-visible`, para não depender de
+   como o app organizou os arquivos. */
+@import "./tokens.css";
+
+:focus-visible {
+  outline: 2px solid hsl(var(--ring));
+  outline-offset: 2px;
+}
