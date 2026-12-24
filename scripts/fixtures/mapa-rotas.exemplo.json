@@ -1,0 +1,25 @@
+{
+  "_leia": "Exemplo. O mapa de verdade fica FORA do repositório: lista todos os sistemas da malha e aponta onde está o token de cada um (variável de ambiente ou arquivo local). Nunca ponha token aqui.",
+  "sistemas": {
+    "supply": {
+      "ref": "aaaaaaaaaaaaaaaaaaaa",
+      "origem": "supply",
+      "token_env": "SUPABASE_TOKEN_SUPPLY",
+      "entrada": {
+        "segredo": "PROMO_EVENTOS_SUPPLY",
+        "por_remetente": { "estoki": "PROMO_EVENTOS_SUPPLY_ESTOKI" }
+      },
+      "saida": { "segredo_para": { "finance": "PROMO_EVENTOS_WEBHOOK_SECRET_FINANCE" } }
+    },
+    "estoki": {
+      "ref": "bbbbbbbbbbbbbbbbbbbb",
+      "origem": "estoki",
+      "token_arquivo": "/caminho/local/fora-do-repositorio/estoki.txt"
+    },
+    "finance": {
+      "ref": "cccccccccccccccccccc",
+      "origem": "finance",
+      "token_env": "SUPABASE_TOKEN_FINANCE"
+    }
+  }
+}
