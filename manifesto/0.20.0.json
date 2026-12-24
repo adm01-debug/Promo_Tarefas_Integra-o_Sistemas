@@ -265,11 +265,11 @@
     },
     "sql": {
       "destino": "supabase/promo-tarefas",
-      "hash": "1162f0d3351a109c3cc4a0135c9a5e06881ba884294eba110b8e711425301387",
+      "hash": "d0b6e85d04f5dc482814a9a10acd6b7aa0d19e5c37cdb73635729c6d7c8ff7e3",
       "arquivos": {
         "modelo_chaves_mestras.sql": "570d3b0b5b7eb859dd02c9f1ffbba5b45fc5461227b6da109231db16f451e988",
         "promo_acessos_modelo.sql": "889e91463074b08d80ae76ecd72644e047400e56b2521b81f44930daf6efd2d8",
-        "promo_eventos_modelo.sql": "0cf06945c3f4faee6e90de245c2adf7f4b498675ada1af56e1831aa6104ee41e",
+        "promo_eventos_modelo.sql": "a1782673115f1153e467f45e77c19efbff2ccfaa13f96f253b7e0198dddabc31",
         "promo_tarefas_modelo.sql": "5118bc5a52710d5496db4bad104a3789aa55af7d32895e1ac06a4cf829c8b8e1"
       }
     }

@@ -871,7 +871,8 @@ grant select on public.evento_fila_motivos to service_role;
 --
 --     O teste nao depende de `evento_destinos.tipos` (o destino nao precisa
 --     assinar o tipo de teste) e so vai a destino ATIVO. Enquanto um teste do
---     destino ainda esta na fila, outro nao entra: rota quebrada nao empilha.
+--     destino ainda esta na fila, outro nao entra: rota quebrada nao empilha;
+--     pedir de novo so adianta a proxima tentativa do teste que ja esta la.
 --     `p_origem` e o nome do sistema que envia (o mesmo `origem` dos fatos dele).
 --     Agendar e de cada sistema, na migration de adocao (o nome do sistema muda):
 --       select cron.schedule('promo-eventos-teste-de-rota', '7 9 * * *',
@@ -913,6 +914,12 @@ begin
        and e.status in ('pendente', 'enviando', 'erro')
      limit 1;
     if v_id is not null then
+      -- Teste anterior parado em erro (esperando a vez): tenta de novo AGORA e
+      -- limpa o motivo antigo, senao quem acabou de consertar a rota continuaria
+      -- vendo `falhando` ate a proxima tentativa. As tentativas nao zeram.
+      update public.outbox_entregas e
+         set status = 'pendente', proxima_tentativa_em = now(), ultimo_erro = null
+       where e.evento_id = v_id and e.destino = d.nome and e.status = 'erro';
       v_ret := v_ret || jsonb_build_object('destino', d.nome, 'resultado', 'em_andamento', 'evento_id', v_id);
       continue;
     end if;

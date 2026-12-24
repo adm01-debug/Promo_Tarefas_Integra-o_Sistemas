@@ -249,6 +249,13 @@ const t17 = await testarRota('d'); s = await estado();
 conferir('17b. teste ainda na fila: outro não empilha',
   t17[0]?.resultado === 'em_andamento' && s.outbox === 1 && s.entregas.length === 1, { t17, s });
 
+SEGREDOS.PROMO_EVENTOS_D = cfg.segredo;        // a senha foi consertada
+const t17c = await testarRota('d'); const antes17c = await saude();
+const r17c = await despacharLote({ fila, segredoDe }); const s17c = await saude(); s = await estado();
+conferir('17c. senha consertada: pedir de novo tenta na hora o mesmo teste e a rota fica ok',
+  t17c[0]?.resultado === 'em_andamento' && antes17c?.situacao === 'aguardando' && antes17c.ultimo_teste_erro === null
+    && r17c.entregues === 1 && s17c?.situacao === 'ok' && s.outbox === 1 && s.entregas[0].tentativas === 2, { t17c, antes17c, r17c, s17c, s });
+
 await limpar(); await destino(); SEGREDOS.PROMO_EVENTOS_D = cfg.segredo;
 await psql(PROD, `update public.evento_destinos set ativo = false where nome = 'd'`);
 const t18 = await testarRota(); s = await estado();
