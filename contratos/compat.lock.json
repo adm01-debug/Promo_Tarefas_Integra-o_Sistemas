@@ -2138,5 +2138,20 @@
       "contato.atualizado.ids.singu_empresa_id"
     ],
     "enums": {}
+  },
+  "kit.rota.teste@1": {
+    "obrigatorios": [
+      "kit.rota.teste.dados",
+      "kit.rota.teste.dados.destino",
+      "kit.rota.teste.ids",
+      "kit.rota.teste.ids.rota_teste_id"
+    ],
+    "propriedades": [
+      "kit.rota.teste.dados",
+      "kit.rota.teste.dados.destino",
+      "kit.rota.teste.ids",
+      "kit.rota.teste.ids.rota_teste_id"
+    ],
+    "enums": {}
   }
 }
