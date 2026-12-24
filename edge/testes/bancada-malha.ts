@@ -70,6 +70,8 @@ const server = Deno.serve({ port: PORTA, hostname: '127.0.0.1', onListen: () => 
   return criarHandlerRecebedor({
     segredos: todasAsChaves(lerChaves(cfg.segredo)),
     caixa, modoEnvelope: cfg.envelope, logErro: () => {},
+    // `/exigir`: recebedor que recusa o que não bate com o contrato registrado.
+    modoContrato: new URL(req.url).pathname === '/exigir' ? 'exigir' : 'off',
   })(req);
 });
 
@@ -214,6 +216,69 @@ const a = await publicar('pagamento.efetuado', 'compra:15:parcela:1');
 const b = await publicar('pagamento.efetuado', 'compra:15:parcela:1'); s = await estado();
 conferir('15. mesma chave publicada 2x: mesmo evento_id, 1 na outbox, 1 entrega',
   a === b && s.outbox === 1 && s.entregas.length === 1, { a, b, s });
+
+// ------------------------------------------------------------- teste de rota (0.20.0)
+const testarRota = (alvo?: string) =>
+  json(PROD, `select public.eventos_rota_testar('bancada'${alvo === undefined ? '' : `, ${lit(alvo)}`})`);
+const saude = () => json(PROD, `select to_jsonb(r) from public.evento_rota_saude r where destino = 'd'`);
+const entrada = () => json(CONS, `select coalesce(jsonb_agg(to_jsonb(r)), '[]'::jsonb) from public.evento_rota_entrada r`);
+
+await limpar(); SEGREDOS.PROMO_EVENTOS_D = cfg.segredo; await destino();
+conferir('16. rota nunca testada aparece como sem_teste', (await saude())?.situacao === 'sem_teste', await saude());
+const t16 = await testarRota();
+const r16 = await despacharLote({ fila, segredoDe }); s = await estado();
+const in16 = await json(CONS, `select jsonb_build_object('n', count(*), 'processados', count(*) filter (where processado_em is not null),
+  'tipo', min(tipo), 'origem', min(origem)) from public.evento_inbox`);
+conferir('16b. teste de rota: o destino não assina o tipo e mesmo assim recebe; chega já processado',
+  t16[0]?.resultado === 'enfileirado' && r16.entregues === 1 && in16.n === 1 && in16.processados === 1
+    && in16.tipo === 'kit.rota.teste' && in16.origem === 'bancada' && s.falhas === 0, { t16, r16, in16, s });
+const s16 = await saude(); const e16 = await entrada();
+conferir('16c. saúde da rota: ok de quem envia e teste contado de quem recebe',
+  s16?.situacao === 'ok' && s16.ultimo_teste_status === 'entregue' && s16.ultima_entrega_real_em === null
+    && e16.length === 1 && e16[0].origem === 'bancada' && e16[0].testes_recebidos === 1, { s16, e16 });
+const tarefaInbox = await psql(CONS, `select case when to_regclass('public.tarefa_inbox') is null then '0'
+  else (select count(*)::text from public.tarefa_inbox where tipo = 'kit.rota.teste') end`);
+conferir('16d. o teste não entra no tratador de tarefas', tarefaInbox === '0', tarefaInbox);
+
+await limpar(); await destino(); SEGREDOS.PROMO_EVENTOS_D = 'chave-errada';
+await testarRota('d'); await despacharLote({ fila, segredoDe });
+const s17 = await saude();
+conferir('17. senha errada: a rota aparece como falhando, com o motivo do destino',
+  s17?.situacao === 'falhando' && String(s17.ultimo_teste_erro).startsWith('http_401') && (await estado()).inbox === 0, s17);
+const t17 = await testarRota('d'); s = await estado();
+conferir('17b. teste ainda na fila: outro não empilha',
+  t17[0]?.resultado === 'em_andamento' && s.outbox === 1 && s.entregas.length === 1, { t17, s });
+
+SEGREDOS.PROMO_EVENTOS_D = cfg.segredo;        // a senha foi consertada
+const t17c = await testarRota('d'); const antes17c = await saude();
+const r17c = await despacharLote({ fila, segredoDe }); const s17c = await saude(); s = await estado();
+conferir('17c. senha consertada: pedir de novo tenta na hora o mesmo teste e a rota fica ok',
+  t17c[0]?.resultado === 'em_andamento' && antes17c?.situacao === 'aguardando' && antes17c.ultimo_teste_erro === null
+    && r17c.entregues === 1 && s17c?.situacao === 'ok' && s.outbox === 1 && s.entregas[0].tentativas === 2, { t17c, antes17c, r17c, s17c, s });
+
+await limpar(); await destino(); SEGREDOS.PROMO_EVENTOS_D = cfg.segredo;
+await psql(PROD, `update public.evento_destinos set ativo = false where nome = 'd'`);
+const t18 = await testarRota(); s = await estado();
+conferir('18. destino desligado: nada entra na fila e a rota aparece como desligado',
+  t18[0]?.resultado === 'desligado' && s.outbox === 0 && (await saude())?.situacao === 'desligado', { t18, s });
+
+await limpar(); await destino({ url: `http://127.0.0.1:${PORTA}/exigir` }); cfg.envelope = 'v2';
+await testarRota('d'); const r19 = await despacharLote({ fila, segredoDe }); s = await estado();
+cfg.envelope = 'v1';
+conferir('19. recebedor em envelope v2 e contrato exigido aceita o teste de rota',
+  r19.entregues === 1 && s.inbox === 1 && (await saude())?.situacao === 'ok', { r19, s });
+
+let erro20a = '', erro20b = '';
+await testarRota('nao-existe').catch((e) => { erro20a = String((e as Error).message); });
+await json(PROD, `select public.eventos_rota_testar('  ')`).catch((e) => { erro20b = String((e as Error).message); });
+conferir('20. destino inexistente e origem vazia são recusados',
+  erro20a.includes('destino_inexistente') && erro20b.includes('origem_obrigatoria'), { erro20a, erro20b });
+
+await limpar(); await destino();
+await publicar('pagamento.efetuado', 'compra:21:parcela:1'); await testarRota('d');
+const r21 = await despacharLote({ fila, segredoDe }); const s21 = await saude();
+conferir('21. fato real e teste na mesma rota: os dois entregues e a saúde separa um do outro',
+  r21.entregues === 2 && s21?.situacao === 'ok' && s21.ultima_entrega_real_em !== null, { r21, s21 });
 
 console.log(`\n--- ${ok} ok, ${falhou} falha(s) ---`);
 await server.shutdown();
