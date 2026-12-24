@@ -1,3 +1,4 @@
+import { describe, it, expect, vi } from 'vitest';
 /**
  * FASE H — etapas 79 e 80: movimento reduzido e contraste AA dos estados.
  *
@@ -153,9 +154,13 @@ describe('Etapa 80 — contraste AA dos estados (E.3)', () => {
       expect(vars['warning-text'], `${nome}: --warning-text`).toBeTruthy();
       expect(vars['destructive-text'], `${nome}: --destructive-text`).toBeTruthy();
     }
-    // A cor de PREENCHIMENTO segue a mesma: é ela que o E.3 mede (ΔE).
-    expect(claro.warning).toBe('38 92% 50%');
-    expect(claro.destructive).toBe('0 84% 60%');
+    // A cor de PREENCHIMENTO segue a mesma nos dois modos (é ela que o E.3 mede, ΔE):
+    // --warning não pode ser o próprio --warning-text. O valor exato é do hospedeiro
+    // (o Estoki usa uma paleta âmbar própria), então o teste prende a RELAÇÃO, não o tom.
+    for (const [nome, vars] of [['claro', claro], ['escuro', escuro]] as const) {
+      expect(vars.warning, `${nome}: --warning`).not.toBe(vars['warning-text']);
+      expect(vars.destructive, `${nome}: --destructive`).not.toBe(vars['destructive-text']);
+    }
   });
 
   for (const [nome, vars] of [['claro', claro], ['escuro', escuro]] as const) {
