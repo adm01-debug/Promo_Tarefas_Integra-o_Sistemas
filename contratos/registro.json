@@ -1,6 +1,6 @@
 {
   "versao_registro": 1,
-  "atualizado_em": "2026-12-20",
+  "atualizado_em": "2026-12-24",
   "eventos": [
     {
       "tipo": "acesso.provisionar",
@@ -735,6 +735,17 @@
       ],
       "chave_negocio": "contato:{singu_contato_id}:atualizado:{versao}:{epoch}",
       "schema": "contratos/eventos/contato.atualizado/v1.json"
+    },
+    {
+      "tipo": "kit.rota.teste",
+      "versao": 1,
+      "evento_matriz": 0,
+      "dono": "promo-tarefas (kit; publicado por qualquer sistema da malha)",
+      "destinos": [
+        "qualquer destino ativo de evento_destinos"
+      ],
+      "chave_negocio": "rota:{destino}:{rota_teste_id}",
+      "schema": "contratos/eventos/kit.rota.teste/v1.json"
     }
   ]
 }
