@@ -1,7 +1,11 @@
 {
   "name": "promo-tarefas",
   "private": true,
+<<<<<<< HEAD
   "version": "0.20.4",
+=======
+  "version": "0.20.3",
+>>>>>>> 0cafc2a (chore(versao): sobe para 0.20.3 e cria manifesto (etapa 138))
   "type": "module",
   "description": "Fonte única de tarefas, kanban, calendário e robôs do ecossistema Promo (cópia versionada em src/vendor/promo-tarefas/).",
   "scripts": {
