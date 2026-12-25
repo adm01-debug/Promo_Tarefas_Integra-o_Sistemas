@@ -216,3 +216,51 @@ test('o script sai 0 no repo e 1 com o tipo no stderr quando falta o schema', ()
   assert.equal(ruim.status, 1);
   assert.match(ruim.stderr, /tipo_sem_schema pedido\.cancelado/);
 });
+
+// Versionamento: versao descontinuada (continua aceita; os receptores avisam).
+function marcar(dir, tipo, versao, descontinuado) {
+  const registro = lerRegistro(dir);
+  registro.eventos.find((e) => e.tipo === tipo && e.versao === versao).descontinuado = descontinuado;
+  gravarRegistro(dir, registro);
+}
+
+test('descontinuado valido: sem problema, e o pacote gerado da edge carrega a marca', () => {
+  const dir = copia();
+  const marca = { desde: '2026-12-01', remover_apos: '2027-06-30', substituto: 2 };
+  marcar(dir, 'tarefa.concluida', 1, marca);
+  const r = verificar(dir);
+  // So o pacote fica velho (a copia nao regrava a edge); nenhum problema da marca.
+  assert.deepEqual(r.problemas.filter((p) => !p.startsWith('pacote_velho')), []);
+  assert.ok(r.pacote.includes('"descontinuado": {'), 'marca fora do pacote');
+  assert.ok(r.pacote.includes('descontinuado?: Descontinuacao;'), 'tipo da marca fora do pacote');
+  // A versao segue na trava: descontinuar nao e remover.
+  assert.ok(r.digitais['tarefa.concluida@1']);
+});
+
+test('descontinuado invalido: data, ordem, substituto e campos sao conferidos', () => {
+  const casos = [
+    [null, 'tem de ser objeto'],
+    [{ desde: '2026-12-01', remover_apos: '2027-06-30', substituto: 2, motivo: 'x' }, "campo desconhecido 'motivo'"],
+    [{ desde: '01/12/2026', remover_apos: '2027-06-30', substituto: 2 }, "'desde' tem de ser data"],
+    [{ desde: '2026-12-01', remover_apos: '2027-02-30', substituto: 2 }, "'remover_apos' tem de ser data"],
+    [{ desde: '2027-06-30', remover_apos: '2027-06-30', substituto: 2 }, "'remover_apos' tem de ser depois"],
+    [{ desde: '2026-12-01', remover_apos: '2027-06-30', substituto: 1 }, "'substituto' tem de ser versao maior"],
+    [{ desde: '2026-12-01', remover_apos: '2027-06-30', substituto: 3 }, 'substituto v3 nao esta registrado'],
+  ];
+  for (const [marca, trecho] of casos) {
+    const dir = copia();
+    marcar(dir, 'tarefa.concluida', 1, marca);
+    const r = verificar(dir);
+    assert.ok(
+      r.problemas.some((p) => p.startsWith('descontinuado_invalido tarefa.concluida@1') && p.includes(trecho)),
+      `${JSON.stringify(marca)}: ${r.problemas.join(' | ')}`,
+    );
+  }
+});
+
+test('a versao mais nova de um tipo nao pode ser descontinuada sem substituta registrada', () => {
+  const dir = copia();
+  marcar(dir, 'tarefa.concluida', 2, { desde: '2026-12-01', remover_apos: '2027-06-30', substituto: 3 });
+  const r = verificar(dir);
+  assert.ok(r.problemas.some((p) => p.includes('descontinuado_invalido tarefa.concluida@2')), r.problemas.join(' | '));
+});

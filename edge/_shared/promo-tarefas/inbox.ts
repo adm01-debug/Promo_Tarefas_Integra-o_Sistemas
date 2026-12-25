@@ -15,12 +15,26 @@
  * de validacao.ts. `modoContrato` (padrão `off`, nada muda) confere também o
  * corpo contra contratos/registro.json, como o `eventos-inbox`: `avisar` só
  * registra, `exigir` recusa com 422.
+ *
+ * Versão (versionamento.ts): `modoEnvelope` (padrão `v1`, nada muda) segue a
+ * mesma regra do `eventos-inbox` — `v2` recusa o que falta, `transicao` aceita
+ * e avisa — e toda versão de contrato marcada `descontinuado` no registro
+ * continua aceita, com os cabeçalhos Deprecation/Sunset/x-promo-descontinuado.
  */
 import type { BancoTarefas } from './banco.ts';
 import type { ModoAssinatura } from './assinatura.ts';
 import { json, lerPostAssinado, type LogErro, motivoDoErro, registradorDe } from './http.ts';
-import { normalizarIds } from './envelope.ts';
-import { conferirContratoDoEnvelope, lerEnvelope, type ModoContrato, recusaDoEnvelope } from './eventos.ts';
+import { type ModoEnvelope, normalizarIds } from './envelope.ts';
+import {
+  conferirContratoDoEnvelope,
+  conferirVersaoDoEnvelope,
+  lerEnvelope,
+  type ModoContrato,
+  recusaDoEnvelope,
+  registrarAvisos,
+} from './eventos.ts';
+import type { Registro } from './contratos.gerado.ts';
+import { comAvisos } from './versionamento.ts';
 
 export function criarHandlerInbox(opts: {
   segredos: string[];
@@ -28,6 +42,12 @@ export function criarHandlerInbox(opts: {
   modoAssinatura?: ModoAssinatura;
   /** Quanto cobra do contrato registrado: `off` (padrão) | `avisar` | `exigir`. */
   modoContrato?: ModoContrato;
+  /** `v1` (padrão) | `v2` | `transicao`, como no eventos-inbox. */
+  modoEnvelope?: ModoEnvelope;
+  /** Fim prometido do envelope v1 (AAAA-MM-DD) no modo `transicao`: vira `Sunset`. */
+  sunsetEnvelopeV1?: string;
+  /** Só para teste: registro com versões marcadas `descontinuado`. Padrão: o gerado. */
+  registro?: Registro;
   banco: BancoTarefas;
   agoraMs?: () => number;
   logErro?: LogErro;
@@ -39,13 +59,25 @@ export function criarHandlerInbox(opts: {
     if ('erro' in lidoEnvelope) return recusaDoEnvelope(lidoEnvelope);
     // O contrato descreve ids universais: confere com os apelidos já trocados,
     // sem mudar o que vai para as regras (elas recebem os ids como vieram).
+    const universal = { ...lidoEnvelope.envelope, ids: normalizarIds(lidoEnvelope.envelope.ids) };
+    const log = registradorDe(opts.logErro);
+    const versao = conferirVersaoDoEnvelope({
+      corpo: lido.corpo,
+      envelope: universal,
+      modo: opts.modoEnvelope ?? 'v1',
+      sunsetV1: opts.sunsetEnvelopeV1,
+      registro: opts.registro,
+    });
+    if ('recusa' in versao) return versao.recusa;
+    const { avisos } = versao;
+    registrarAvisos(log, 'tarefas-inbox', avisos, universal.evento_id);
     const recusa = conferirContratoDoEnvelope({
-      envelope: { ...lidoEnvelope.envelope, ids: normalizarIds(lidoEnvelope.envelope.ids) },
+      envelope: universal,
       modo: opts.modoContrato ?? 'off',
-      log: registradorDe(opts.logErro),
+      log,
       rotulo: 'tarefas-inbox',
     });
-    if (recusa) return recusa;
+    if (recusa) return comAvisos(recusa, avisos);
     const { evento_id, tipo, origem, ids, dados } = lidoEnvelope.envelope;
     try {
       const resultado = await opts.banco.processarEvento({
@@ -55,10 +87,10 @@ export function criarHandlerInbox(opts: {
         // ids universais (Parte 2.5) ficam disponíveis às regras como campos de `dados`
         dados: { ...ids, ...dados },
       });
-      return json({ ok: true, ...resultado });
+      return comAvisos(json({ ok: true, ...resultado }), avisos);
     } catch (erro) {
       // 500 = o remetente tenta de novo; a trava 1 garante que a nova tentativa não duplica.
-      registradorDe(opts.logErro)('tarefas-inbox: falha ao processar', tipo, evento_id, motivoDoErro(erro));
+      log('tarefas-inbox: falha ao processar', tipo, evento_id, motivoDoErro(erro));
       return json({ erro: 'falha_ao_processar' }, 500);
     }
   };

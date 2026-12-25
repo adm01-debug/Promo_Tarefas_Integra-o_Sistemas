@@ -23,6 +23,14 @@ import {
 import type { ModoAssinatura } from './assinatura.ts';
 import { json, lerPostAssinado, type LogErro, motivoDoErro, registradorDe, UUID } from './http.ts';
 import { campo, camposDoZod, type CampoInvalido, respostaDeValidacao } from './validacao.ts';
+import type { Registro } from './contratos.gerado.ts';
+import {
+  type AvisoDeDescontinuacao,
+  avisoDoContrato,
+  avisoDoEnvelopeV1,
+  CABECALHO_DESCONTINUADO,
+  comAvisos,
+} from './versionamento.ts';
 
 export interface Envelope {
   evento_id: string;
@@ -124,7 +132,8 @@ export interface ResumoDespacho {
   entregues: number;
   falhas: number;
   mortos: number;
-  detalhes: Array<{ evento_id: string; destino: string; status: string | null; erro?: string }>;
+  /** `descontinuado`: o destino aceitou (2xx) mas avisou que a versão vai sair (versionamento.ts). */
+  detalhes: Array<{ evento_id: string; destino: string; status: string | null; erro?: string; descontinuado?: string }>;
 }
 
 /**
@@ -159,6 +168,7 @@ export async function despacharLote(opts: {
   for (const e of lote) {
     let ok = false;
     let erro: string | null = null;
+    let descontinuado: string | null = null;
     const chaves = lerChaves(await segredo$(e.segredo_env));
     const segredo = chaveNomeada(chaves, e.nome_chave);
     if (Object.keys(chaves).length === 0) {
@@ -181,6 +191,7 @@ export async function despacharLote(opts: {
         });
         ok = res.status >= 200 && res.status < 300;
         if (ok) {
+          descontinuado = res.headers.get(CABECALHO_DESCONTINUADO);
           await res.body?.cancel();
         } else {
           // O CORPO da resposta é o motivo (ex.: {"erro":"assinatura_invalida"}).
@@ -198,7 +209,13 @@ export async function despacharLote(opts: {
     if (ok) resumo.entregues++;
     else if (status === 'morto') resumo.mortos++;
     else resumo.falhas++;
-    resumo.detalhes.push({ evento_id: e.evento_id, destino: e.destino, status, ...(erro ? { erro } : {}) });
+    resumo.detalhes.push({
+      evento_id: e.evento_id,
+      destino: e.destino,
+      status,
+      ...(erro ? { erro } : {}),
+      ...(descontinuado ? { descontinuado } : {}),
+    });
   }
   return resumo;
 }
@@ -300,6 +317,38 @@ export function conferirContratoDoEnvelope(opts: {
   return null;
 }
 
+/**
+ * Versão do envelope (v1/v2/transicao) e aviso de versão descontinuada — a
+ * mesma regra no `eventos-inbox` e no `tarefas-inbox`. `envelope.ids` já vem
+ * com os apelidos trocados. Recusa só no modo `v2`; o resto vira aviso.
+ */
+export function conferirVersaoDoEnvelope(opts: {
+  corpo: Record<string, unknown>;
+  envelope: Envelope;
+  modo: ModoEnvelope;
+  /** Data (AAAA-MM-DD) prometida para o fim do envelope v1, no modo `transicao`. */
+  sunsetV1?: string;
+  registro?: Registro;
+}): { recusa: Response } | { avisos: AvisoDeDescontinuacao[] } {
+  const avisos: AvisoDeDescontinuacao[] = [];
+  if (opts.modo !== 'v1') {
+    const correlacao = correlacaoDe(opts.envelope);
+    const falta = conferirEnvelopeV2({ corpo: opts.corpo, ids: opts.envelope.ids, correlacao_id: correlacao });
+    if (falta && opts.modo === 'v2') {
+      return { recusa: respostaDeValidacao(falta, camposDaFaltaV2(falta, opts.corpo, correlacao)) };
+    }
+    if (falta) avisos.push(avisoDoEnvelopeV1(falta, opts.sunsetV1));
+  }
+  const doContrato = avisoDoContrato(opts.envelope.tipo, opts.envelope.versao ?? 1, opts.registro);
+  if (doContrato) avisos.push(doContrato);
+  return { avisos };
+}
+
+/** Registra cada aviso (o remetente vê no cabeçalho; o dono do sistema, no log). */
+export function registrarAvisos(log: LogErro, rotulo: string, avisos: AvisoDeDescontinuacao[], evento_id: string): void {
+  for (const a of avisos) log(`${rotulo}: descontinuado`, a.alvo, evento_id, a.motivo ?? '');
+}
+
 export function criarHandlerRecebedor(opts: {
   segredos: string[];
   caixa: CaixaDeEntrada;
@@ -307,6 +356,10 @@ export function criarHandlerRecebedor(opts: {
   modoEnvelope?: ModoEnvelope;
   /** 'transicao' aceita também quem assina só o corpo, sem carimbo; padrão 'estrito'. */
   modoAssinatura?: ModoAssinatura;
+  /** Fim prometido do envelope v1 (AAAA-MM-DD) no modo `transicao`: vira `Sunset`. */
+  sunsetEnvelopeV1?: string;
+  /** Só para teste: registro com versões marcadas `descontinuado`. Padrão: o gerado. */
+  registro?: Registro;
   agoraMs?: () => number;
   logErro?: LogErro;
 }): (req: Request) => Promise<Response> {
@@ -318,23 +371,30 @@ export function criarHandlerRecebedor(opts: {
     // Apelidos: aceita o nome curto do contrato antigo e grava o universal.
     r.envelope.ids = normalizarIds(r.envelope.ids);
     const correlacao = correlacaoDe(r.envelope);
-    if ((opts.modoEnvelope ?? 'v1') === 'v2') {
-      const falta = conferirEnvelopeV2({ corpo: lido.corpo, ids: r.envelope.ids, correlacao_id: correlacao });
-      if (falta) return respostaDeValidacao(falta, camposDaFaltaV2(falta, lido.corpo, correlacao));
-    }
+    const log = registradorDe(opts.logErro);
+    const versao = conferirVersaoDoEnvelope({
+      corpo: lido.corpo,
+      envelope: r.envelope,
+      modo: opts.modoEnvelope ?? 'v1',
+      sunsetV1: opts.sunsetEnvelopeV1,
+      registro: opts.registro,
+    });
+    if ('recusa' in versao) return versao.recusa;
+    const { avisos } = versao;
+    registrarAvisos(log, 'eventos-inbox', avisos, r.envelope.evento_id);
     const recusa = conferirContratoDoEnvelope({
       envelope: r.envelope,
       modo: opts.modoContrato ?? 'off',
-      log: registradorDe(opts.logErro),
+      log,
       rotulo: 'eventos-inbox',
     });
-    if (recusa) return recusa;
+    if (recusa) return comAvisos(recusa, avisos);
     if (correlacao) r.envelope.ids = { ...r.envelope.ids, correlacao_id: correlacao };
     try {
       const novo = await opts.caixa.receber(r.envelope);
-      return json({ ok: true, repetido: !novo });
+      return comAvisos(json({ ok: true, repetido: !novo }), avisos);
     } catch (erro) {
-      registradorDe(opts.logErro)('eventos-inbox: falha', r.envelope.tipo, r.envelope.evento_id, motivoDoErro(erro));
+      log('eventos-inbox: falha', r.envelope.tipo, r.envelope.evento_id, motivoDoErro(erro));
       return json({ erro: 'falha_ao_receber' }, 500);
     }
   };

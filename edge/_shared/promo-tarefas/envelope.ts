@@ -119,11 +119,16 @@ export function idsSemCorrelacao(ids: Record<string, string>): Record<string, st
 // -----------------------------------------------------------------------------
 // Correlação obrigatória (v2)
 // -----------------------------------------------------------------------------
-export type ModoEnvelope = 'v1' | 'v2';
+/**
+ * `v1` aceita o envelope antigo; `v2` recusa (422) o que falta do v2;
+ * `transicao` aceita o v1 mas avisa na resposta que ele está descontinuado
+ * (ver versionamento.ts) — o degrau entre os dois, para migrar sem quebrar.
+ */
+export type ModoEnvelope = 'v1' | 'v2' | 'transicao';
 
-/** PROMO_EVENTOS_ENVELOPE: `v2` cobra correlação; qualquer outra coisa = v1. */
+/** PROMO_EVENTOS_ENVELOPE: `v2` cobra correlação; `transicao` avisa; qualquer outra coisa = v1. */
 export function lerModoEnvelope(valor: string | undefined | null): ModoEnvelope {
-  return valor === 'v2' ? 'v2' : 'v1';
+  return valor === 'v2' || valor === 'transicao' ? valor : 'v1';
 }
 
 /** A correlação do evento, venha ela no topo do corpo ou dentro de `ids`. */

@@ -16,7 +16,10 @@
  *     ou propriedade/valor de enum que desapareceu, em relacao a
  *     `contratos/compat.lock.json` (quem muda assim sobe a versao);
  *   - o pacote `edge/_shared/promo-tarefas/contratos.gerado.ts` esta velho em
- *     relacao a `contratos/` (a edge nao le disco; ela usa esse pacote).
+ *     relacao a `contratos/` (a edge nao le disco; ela usa esse pacote);
+ *   - uma versao marcada `descontinuado` nao diz quando sai nem por qual versao
+ *     registrada do mesmo tipo e trocada (`descontinuado_invalido`). A versao
+ *     descontinuada continua aceita: so os receptores avisam (versionamento.ts).
  *
  * Uso:
  *   node scripts/check-contratos.mjs              # confere
@@ -106,6 +109,26 @@ function motivoDoFormatoDeChave(formato) {
   return null;
 }
 
+const DATA = /^\d{4}-\d{2}-\d{2}$/;
+function dataValida(texto) {
+  return typeof texto === 'string' && DATA.test(texto) && !Number.isNaN(Date.parse(`${texto}T00:00:00Z`)) &&
+    new Date(`${texto}T00:00:00Z`).toISOString().slice(0, 10) === texto;
+}
+
+/** Por que a marca `descontinuado` de um evento nao serve (ou null se serve). */
+function motivoDaDescontinuacao(e, vistos) {
+  const d = e.descontinuado;
+  if (d === null || typeof d !== 'object' || Array.isArray(d)) return 'tem de ser objeto { desde, remover_apos, substituto }';
+  const sobra = Object.keys(d).filter((k) => !['desde', 'remover_apos', 'substituto'].includes(k));
+  if (sobra.length) return `campo desconhecido '${sobra[0]}'`;
+  if (!dataValida(d.desde)) return "'desde' tem de ser data AAAA-MM-DD";
+  if (!dataValida(d.remover_apos)) return "'remover_apos' tem de ser data AAAA-MM-DD";
+  if (d.remover_apos <= d.desde) return "'remover_apos' tem de ser depois de 'desde'";
+  if (!Number.isInteger(d.substituto) || d.substituto <= e.versao) return "'substituto' tem de ser versao maior que a descontinuada";
+  if (!vistos.has(`${e.tipo}@${d.substituto}`)) return `substituto v${d.substituto} nao esta registrado`;
+  return null;
+}
+
 function gerarPacote(registro, esquemas) {
   const linhas = [
     '// GERADO por scripts/check-contratos.mjs. Nao edite a mao:',
@@ -121,6 +144,17 @@ function gerarPacote(registro, esquemas) {
     '  /** Formato da chave de negocio do publish (E015). Ver chaveNegocio.ts. */',
     '  chave_negocio?: string;',
     '  schema: string;',
+    '  /** Versao ainda aceita, com data para sair. Ver versionamento.ts. */',
+    '  descontinuado?: Descontinuacao;',
+    '}',
+    '',
+    'export interface Descontinuacao {',
+    '  /** AAAA-MM-DD: desde quando os receptores avisam (cabecalho Deprecation). */',
+    '  desde: string;',
+    '  /** AAAA-MM-DD: data prometida para a saida (cabecalho Sunset). */',
+    '  remover_apos: string;',
+    '  /** Versao do mesmo tipo que substitui esta. */',
+    '  substituto: number;',
     '}',
     '',
     'export interface Registro {',
@@ -201,6 +235,13 @@ export function verificar(raiz) {
     }
     esquemas[chave] = esquema;
     digitais[chave] = ordenar(digital);
+  }
+
+  // Versao descontinuada: data de saida e substituto registrado.
+  for (const e of registro.eventos ?? []) {
+    if (e.descontinuado === undefined) continue;
+    const motivo = motivoDaDescontinuacao(e, vistos);
+    if (motivo) problemas.push(`descontinuado_invalido ${e.tipo}@${e.versao}: ${motivo}`);
   }
 
   // Esquema no disco que ninguem registrou.

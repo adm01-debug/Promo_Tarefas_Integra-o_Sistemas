@@ -148,6 +148,7 @@ const RespostaDespachanteSchema = z.object({
   mortos: z.number().int().min(0),
   detalhes: z.array(z.object({
     evento_id: z.string(), destino: z.string(), status: z.string().nullable(), erro: z.string().optional(),
+    descontinuado: z.string().optional(),
   }).strict()),
 }).strict();
 const RespostaErroSimplesSchema = z.object({ erro: z.string().regex(/^[a-z_]+$/) }).strict();
