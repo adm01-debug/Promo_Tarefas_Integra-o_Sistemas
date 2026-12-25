@@ -281,13 +281,14 @@ $$;
 -- O grant e por assinatura de ENTRADA (sem o tipo de retorno): nao precisa mudar,
 -- mas a linha fica aqui para a reaplicacao conferir o que espera.
 revoke all on function public.eventos_publicar(text, text, jsonb, jsonb, text, int) from public, anon, authenticated;
--- O kit roda dentro de funcoes `security definer` disparadas por quem usa o app (o
--- robo do tarefas, por exemplo, publica o aviso na mesma transacao do gatilho). Sem
--- o EXECUTE para `authenticated`, o caminho inteiro morre em permission denied e o
--- robo fica em erro. Escrever na outbox continua sendo so por esta funcao: a tabela
--- segue sem GRANT para o app.
+-- 0.20.3: so service_role executa. Quem usa o app publica por funcao `security
+-- definer` do sistema (gatilho, robo do tarefas): a chamada interna roda com o papel
+-- do dono da funcao e nao precisa de EXECUTE para `authenticated`. Todas as funcoes
+-- do kit que publicam sao definer (tarefas_publicar_ponte, tarefas_varrer_atrasos,
+-- tarefas_robo_acao, eventos_republicar_sem_destino). O `revoke` acima tira o
+-- EXECUTE que a 0.19.30 a 0.20.2 davam a `authenticated`: basta reaplicar o modelo.
 grant execute on function public.eventos_publicar(text, text, jsonb, jsonb, text, int)
-  to authenticated, service_role;
+  to service_role;
 
 -- Reservar um lote para o despachante. SKIP LOCKED: dois despachantes ao mesmo
 -- tempo nunca pegam a mesma entrega; reserva parada há 5 min (despachante caiu)
@@ -442,6 +443,15 @@ grant execute on function public.eventos_receber(uuid, text, text, timestamptz, 
 -- tratador, `null` quando nao ha tratador para o tipo (evento fica guardado, sem
 -- erro) e `null` quando o evento ja estava processado. Falha do tratador grava
 -- `evento_inbox_erros` (upsert, com tentativas) e desfaz o que o tratador fez.
+--
+-- Tratador do SISTEMA (0.20.4). Sistema que ja tem regra propria de entrada (ex.:
+-- transformar um fato recebido em registro do dominio) declara
+-- `public.eventos_tratador_do_sistema(uuid) returns jsonb`. Existindo, ELE e o
+-- padrao da inbox - no recebimento, no gatilho e no reprocessamento - no lugar do
+-- `tarefas_processar_evento`; e ele que decide o que e do dominio e o que repassa
+-- ao kit de tarefas. Sem isso havia dois tratadores na mesma inbox: o do kit nao
+-- falha em tipo que desconhece, carimbava `processado_em` e escondia a falha do
+-- tratador do sistema. Sem a funcao, nada muda.
 create or replace function public.evento_inbox_processar(p_evento_id uuid, p_processar text default null)
 returns jsonb
 language plpgsql
@@ -450,7 +460,11 @@ set search_path = ''
 as $$
 declare
   i         public.evento_inbox%rowtype;
-  v_fn      text := coalesce(nullif(btrim(coalesce(p_processar, '')), ''), 'public.tarefas_processar_evento');
+  v_fn      text := coalesce(
+                 nullif(btrim(coalesce(p_processar, '')), ''),
+                 case when to_regprocedure('public.eventos_tratador_do_sistema(uuid)') is not null
+                      then 'public.eventos_tratador_do_sistema'
+                      else 'public.tarefas_processar_evento' end);
   v_ret     jsonb;
 begin
   select * into i from public.evento_inbox where evento_id = p_evento_id;

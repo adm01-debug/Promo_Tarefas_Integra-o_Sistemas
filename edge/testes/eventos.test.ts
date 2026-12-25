@@ -240,9 +240,24 @@ Deno.test('o app não lê a fila nem publica direto; destino só com segredo do 
   };
   await assertRejects(() => comoApp('select * from public.outbox'), Error, 'permission denied');
   // Publicar é do próprio barramento: o app publica por função `security definer`
-  // (o robô do tarefas, por exemplo), nunca direto pela tabela. A chave de negócio
-  // é obrigatória, então chamar direto aqui morre em chave_negocio_obrigatoria.
-  await assertRejects(() => comoApp(`select public.eventos_publicar('x.y', 'app')`), Error, 'chave_negocio_obrigatoria');
+  // (o robô do tarefas, por exemplo), nunca direto — nem pela tabela, nem pela função,
+  // com ou sem chave de negócio.
+  await assertRejects(() => comoApp(`select public.eventos_publicar('x.y', 'app')`), Error, 'permission denied');
+  await assertRejects(
+    () => comoApp(`select public.eventos_publicar('x.y', 'app', '{}'::jsonb, '{}'::jsonb, 'app:1')`),
+    Error, 'permission denied');
+  // ...e a função definer do sistema, chamada por quem usa o app, publica.
+  await origem.query(`
+    create or replace function public.teste_publica_por_definer() returns text
+    language sql security definer set search_path = '' as
+    $$ select public.eventos_publicar('x.y', 'app', '{}'::jsonb, '{}'::jsonb, 'app:definer:1') $$`);
+  await origem.query('grant execute on function public.teste_publica_por_definer() to authenticated');
+  try {
+    const r = await comoApp('select public.teste_publica_por_definer() as r');
+    assertEquals(typeof r.rows[0].r, 'string');
+  } finally {
+    await origem.query('drop function public.teste_publica_por_definer()');
+  }
   await assertRejects(() => comoApp('select public.eventos_reservar_lote(10)'), Error, 'permission denied');
   await assertRejects(
     () => origem.query(`insert into public.evento_destinos (nome, url, segredo_env) values ('x', 'http://x', 'SUPABASE_SERVICE_ROLE_KEY')`),
@@ -285,6 +300,60 @@ Deno.test('banco que vem de modelo antigo fica com UMA eventos_receber, e a cham
   assertEquals(r.rows[0].novo, true);
   const linha = (await destino.query('select processado_em from public.evento_inbox where evento_id = $1', [id])).rows[0];
   assert(linha?.processado_em, 'teste de rota recebido tem de entrar processado');
+});
+
+Deno.test('tratador do sistema vira o padrão da inbox: falha dele não é carimbada como processada', async () => {
+  // Finance (medido em 25/12/2026): regra própria de entrada + kit de tarefas no mesmo
+  // banco. O tratador do kit não falha em tipo que desconhece e carimbava processado_em.
+  await destino.query(`
+    create or replace function public.eventos_tratador_do_sistema(p_evento_id uuid)
+    returns jsonb language plpgsql security definer set search_path = '' as $$
+    declare i public.evento_inbox%rowtype;
+    begin
+      select * into i from public.evento_inbox where evento_id = p_evento_id;
+      if i.tipo = 'dominio.fato' then
+        if coalesce(i.dados->>'valor', '') = '' then raise exception 'dominio.fato sem valor'; end if;
+        return jsonb_build_object('dominio', true);
+      end if;
+      return public.tarefas_processar_evento(i.evento_id, i.tipo, i.origem, coalesce(i.ids, '{}'::jsonb) || coalesce(i.dados, '{}'::jsonb));
+    end $$`);
+  try {
+    const receber = async (tipo: string, dados: unknown) => {
+      const id = crypto.randomUUID();
+      await destino.query(
+        `select public.eventos_receber(p_evento_id => $1, p_tipo => $2, p_origem => 'supply',
+           p_ocorrido_em => now(), p_ids => '{}'::jsonb, p_dados => $3::jsonb)`, [id, tipo, JSON.stringify(dados)]);
+      return id;
+    };
+    const estado = async (id: string) => (await destino.query(
+      `select i.processado_em is not null as processado,
+              (select e.erro from public.evento_inbox_erros e where e.evento_id = i.evento_id and e.resolvido_em is null) as erro
+         from public.evento_inbox i where i.evento_id = $1`, [id])).rows[0];
+
+    const ruim = await receber('dominio.fato', {});
+    assertEquals(await estado(ruim), { processado: false, erro: 'dominio.fato sem valor' });
+
+    const bom = await receber('dominio.fato', { valor: '10' });
+    assertEquals(await estado(bom), { processado: true, erro: null });
+
+    // O que não é do domínio segue para o kit de tarefas pelo próprio tratador.
+    const outro = await receber('tipo.sem.regra', { x: 1 });
+    assertEquals(await estado(outro), { processado: true, erro: null });
+
+    // Carga por fora do eventos_receber (gatilho) usa o mesmo tratador.
+    const direto = crypto.randomUUID();
+    await destino.query(
+      `insert into public.evento_inbox (evento_id, tipo, origem, ocorrido_em, ids, dados)
+       values ($1, 'dominio.fato', 'supply', now(), '{}'::jsonb, '{}'::jsonb)`, [direto]);
+    assertEquals(await estado(direto), { processado: false, erro: 'dominio.fato sem valor' });
+
+    // Corrigido o dado, o reprocessamento do kit resolve pelo tratador do sistema.
+    await destino.query(`update public.evento_inbox set dados = '{"valor":"7"}'::jsonb where evento_id = $1`, [ruim]);
+    await destino.query('select public.evento_inbox_processar($1, null)', [ruim]);
+    assertEquals(await estado(ruim), { processado: true, erro: null });
+  } finally {
+    await destino.query('drop function if exists public.eventos_tratador_do_sistema(uuid)');
+  }
 });
 
 Deno.test({
