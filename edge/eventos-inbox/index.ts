@@ -2,7 +2,7 @@
 // Deploy com verify_jwt = false (a autenticação é a assinatura HMAC).
 // Segredo: PROMO_EVENTOS_WEBHOOK_SECRETS — texto (vários por vírgula = rotação) ou
 // chaves com nome: {"ativa":"...","proxima":"..."} / {"champions":{"ativa":"..."}}.
-// Contrato: PROMO_EVENTOS_CONTRATO = off (padrão) | avisar | exigir (contratos/registro.json).
+// Contrato: PROMO_EVENTOS_CONTRATO = off (padrão) | avisar | exigir (422 no formato único; contratos/registro.json).
 // Envelope: PROMO_EVENTOS_ENVELOPE = v1 (padrão) | v2 (cobra correlacao_id).
 // Assinatura: PROMO_EVENTOS_ASSINATURA = estrito (padrão, só HMAC com x-timestamp)
 //   | transicao (aceita também quem assina só o corpo cru, sem carimbo — sem

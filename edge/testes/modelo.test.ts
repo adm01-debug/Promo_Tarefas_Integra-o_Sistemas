@@ -214,10 +214,17 @@ Deno.test('inbox: pagamento.efetuado fecha a tarefa; o 2º efetuado não faz nad
   assert(t.concluida_em);
 });
 
-Deno.test('inbox: envelope inválido → 400', async () => {
+Deno.test('inbox: envelope inválido → 422 no formato único, e nada é criado', async () => {
   await zerar();
-  assertEquals((await postar(inbox, { evento_id: 'x', tipo: 'pagamento.solicitado' })).status, 400);
-  assertEquals((await postar(inbox, { evento_id: '30000000-0000-4000-8000-00000000000b', tipo: 'semponto' })).status, 400);
+  const semUuid = await postar(inbox, { evento_id: 'x', tipo: 'pagamento.solicitado' });
+  assertEquals(semUuid.status, 422);
+  assertEquals(semUuid.corpo.erro, 'evento_id_invalido');
+  assertEquals(semUuid.corpo.codigo, 'evento_id_invalido');
+  assertEquals(semUuid.corpo.campos, [{ campo: 'evento_id', motivo: 'formato_invalido', mensagem: 'formato inválido' }]);
+  const semPonto = await postar(inbox, { evento_id: '30000000-0000-4000-8000-00000000000b', tipo: 'semponto' });
+  assertEquals(semPonto.status, 422);
+  assertEquals(semPonto.corpo.erro, 'tipo_invalido');
+  assertEquals(await contarTarefas(), 0);
 });
 
 // =============================================================================
@@ -234,6 +241,9 @@ Deno.test('trava: tarefa "por evento" não fecha à mão, nem pelo dono, nem pel
   const travado = await postar(api, { acao: 'atualizar', tarefa_id: t.id, versao: r.corpo.versao, autor_id: P.ana.col, patch: { status: 'done' } });
   assertEquals(travado.status, 422);
   assertEquals(travado.corpo.erro, 'campo_travado'); // a regra travou `status`
+  assertEquals(travado.corpo.codigo, 'campo_travado');
+  assertEquals(travado.corpo.ok, false);
+  assertEquals(travado.corpo.campos.map((c: { campo: string; motivo: string }) => [c.campo, c.motivo]), [['patch.status', 'regra_de_negocio']]);
 });
 
 Deno.test('trava: item obrigatório do checklist pendente impede concluir à mão', async () => {
@@ -255,6 +265,8 @@ Deno.test('api: versão velha perde (409); campo fora da lista (422); listar dev
   assertEquals(velha.status, 409);
   const proibido = await postar(api, { acao: 'atualizar', tarefa_id: t.id, versao: 2, autor_id: P.ana.col, patch: { responsavel_id: P.bruno.col } });
   assertEquals(proibido.status, 422);
+  assertEquals(proibido.corpo.erro, 'campo_nao_permitido');
+  assertEquals(proibido.corpo.campos.map((c: { campo: string; motivo: string }) => [c.campo, c.motivo]), [['patch.responsavel_id', 'nao_previsto']]);
   const lista = await postar(api, { acao: 'listar', responsavel_id: P.ana.col, desde_seq: 0 });
   assertEquals(lista.status, 200);
   assertEquals(lista.corpo.tarefas.length, 1);

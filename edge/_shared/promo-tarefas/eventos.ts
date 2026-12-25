@@ -8,9 +8,10 @@
  */
 import { z, type ZodError } from 'https://deno.land/x/zod@v3.22.4/mod.ts';
 import { cabecalhosAssinados } from './assinatura.ts';
-import { validarContrato } from './contrato.ts';
+import { registroDo, tiposRegistrados, validarContrato } from './contrato.ts';
 import {
   CABECALHO_CONTRATO,
+  camposDaFaltaV2,
   chaveNomeada,
   conferirEnvelopeV2,
   correlacaoDe,
@@ -21,6 +22,7 @@ import {
 } from './envelope.ts';
 import type { ModoAssinatura } from './assinatura.ts';
 import { json, lerPostAssinado, type LogErro, motivoDoErro, registradorDe, UUID } from './http.ts';
+import { campo, camposDoZod, type CampoInvalido, respostaDeValidacao } from './validacao.ts';
 
 export interface Envelope {
   evento_id: string;
@@ -44,8 +46,8 @@ const NOME_ID = /^[a-z][a-z0-9]*(_[a-z0-9]+)*_id$/;
  * devolvido tem sempre os mesmos sete campos.
  */
 export const EnvelopeSchema = z.object({
-  evento_id: z.string().regex(UUID),
-  tipo: z.string().regex(TIPO),
+  evento_id: z.string().min(1).regex(UUID),
+  tipo: z.string().min(1).regex(TIPO),
   dados: z.unknown()
     .transform((v) => v ?? {})
     .pipe(z.record(z.unknown())),
@@ -54,13 +56,13 @@ export const EnvelopeSchema = z.object({
     .pipe(
       z.record(z.string()).superRefine((ids, ctx) => {
         for (const chave of Object.keys(ids)) {
-          if (!NOME_ID.test(chave)) ctx.addIssue({ code: z.ZodIssueCode.custom, message: chave });
+          if (!NOME_ID.test(chave)) ctx.addIssue({ code: z.ZodIssueCode.custom, message: chave, path: [chave] });
         }
       }),
     ),
   ocorrido_em: z.unknown()
     .transform((v) => v ?? null)
-    .pipe(z.union([z.null(), z.string().refine((s) => !Number.isNaN(Date.parse(s)))])),
+    .pipe(z.string().refine((s) => !Number.isNaN(Date.parse(s))).nullable()),
   versao: z.unknown().transform((v) => (typeof v === 'number' ? v : 1)),
   origem: z.unknown().transform((v) => (typeof v === 'string' ? v : null)),
   correlacao_id: z.unknown().transform((v) => (typeof v === 'string' && v.trim() ? v.trim() : undefined)),
@@ -82,11 +84,21 @@ function codigoDoErro(erro: ZodError): string {
   return 'envelope_invalido';
 }
 
-/** Valida o corpo recebido e devolve o envelope, ou o motivo da recusa. */
-export function lerEnvelope(corpo: Record<string, unknown>): { envelope: Envelope } | { erro: string } {
+/**
+ * Valida o corpo recebido e devolve o envelope, ou o motivo da recusa (código
+ * + campos no formato único de validacao.ts; a edge responde 422).
+ */
+export function lerEnvelope(
+  corpo: Record<string, unknown>,
+): { envelope: Envelope } | { erro: string; campos: CampoInvalido[] } {
   const validado = EnvelopeSchema.safeParse(corpo);
-  if (!validado.success) return { erro: codigoDoErro(validado.error) };
+  if (!validado.success) return { erro: codigoDoErro(validado.error), campos: camposDoZod(validado.error, corpo) };
   return { envelope: validado.data };
+}
+
+/** O 422 do envelope recusado, no formato único. */
+export function recusaDoEnvelope(r: { erro: string; campos: CampoInvalido[] }): Response {
+  return respostaDeValidacao(r.erro, r.campos);
 }
 
 // -----------------------------------------------------------------------------
@@ -173,8 +185,10 @@ export async function despacharLote(opts: {
         } else {
           // O CORPO da resposta é o motivo (ex.: {"erro":"assinatura_invalida"}).
           // Sem ele a fila para e o porquê fica só no log da edge, que ninguém lê.
+          // Até 980: cabe inteiro nos 1000 de `ultimo_erro` com o prefixo, e a recusa
+          // 422 no formato único (campos + detalhes) chega legível como JSON.
           const resposta = (await res.text().catch(() => '')).replace(/\s+/g, ' ').trim();
-          erro = resposta ? `http_${res.status}:${resposta.slice(0, 500)}` : `http_${res.status}`;
+          erro = resposta ? `http_${res.status}:${resposta.slice(0, 980)}` : `http_${res.status}`;
         }
       } catch (falha) {
         erro = `rede:${(falha as Error)?.message ?? String(falha)}`;
@@ -247,6 +261,45 @@ export function lerModoContrato(valor: string | undefined): ModoContrato {
   return valor === 'avisar' || valor === 'exigir' ? valor : 'off';
 }
 
+/**
+ * Confere o corpo do evento contra o contrato registrado de `tipo@versao`,
+ * no modo pedido. `null` = segue; Response = recusa 422 no formato único.
+ * `rotulo` é o nome da edge no log. Usada por `eventos-inbox` e `tarefas-inbox`.
+ */
+export function conferirContratoDoEnvelope(opts: {
+  envelope: Envelope;
+  modo: ModoContrato;
+  log: LogErro;
+  rotulo: string;
+}): Response | null {
+  const { envelope: e, modo, log, rotulo } = opts;
+  if (modo === 'off') return null;
+  const versao = e.versao ?? 1;
+  let conferencia: { ok: boolean; erros: string[]; falhas: CampoInvalido[] } | null = null;
+  try {
+    // A correlação é metadado do envelope, não id de negócio: fica fora da conferência.
+    conferencia = validarContrato(e.tipo, versao, { ids: idsSemCorrelacao(e.ids), dados: e.dados });
+  } catch {
+    // Tipo (ou versao) que ninguem registrou: em `exigir` nao entra calado.
+    if (modo === 'exigir') {
+      // O tipo existe com outra versao -> o campo errado e `versao`; senao e `tipo`.
+      const culpado = tiposRegistrados().includes(e.tipo) && !registroDo(e.tipo, versao)
+        ? campo('versao', 'valor_invalido', 'versao sem contrato registrado para este tipo')
+        : campo('tipo', 'valor_invalido', 'tipo sem contrato registrado');
+      return respostaDeValidacao('contrato_nao_registrado', [culpado], { tipo: e.tipo, versao });
+    }
+    log(`${rotulo}: contrato_nao_registrado`, e.tipo, versao, e.evento_id);
+    return null;
+  }
+  if (conferencia.ok) return null;
+  if (modo === 'exigir') {
+    // `detalhes` (texto) fica ao lado de `campos`: quem ja lia o texto nao muda nada.
+    return respostaDeValidacao('contrato_invalido', conferencia.falhas, { tipo: e.tipo, versao, detalhes: conferencia.erros });
+  }
+  log(`${rotulo}: contrato_invalido`, e.tipo, e.evento_id, conferencia.erros.join(' | '));
+  return null;
+}
+
 export function criarHandlerRecebedor(opts: {
   segredos: string[];
   caixa: CaixaDeEntrada;
@@ -261,35 +314,21 @@ export function criarHandlerRecebedor(opts: {
     const lido = await lerPostAssinado(req, opts.segredos, opts.agoraMs?.(), opts.modoAssinatura);
     if ('resposta' in lido) return lido.resposta;
     const r = lerEnvelope(lido.corpo);
-    if ('erro' in r) return json({ erro: r.erro }, 400);
+    if ('erro' in r) return recusaDoEnvelope(r);
     // Apelidos: aceita o nome curto do contrato antigo e grava o universal.
     r.envelope.ids = normalizarIds(r.envelope.ids);
     const correlacao = correlacaoDe(r.envelope);
     if ((opts.modoEnvelope ?? 'v1') === 'v2') {
       const falta = conferirEnvelopeV2({ corpo: lido.corpo, ids: r.envelope.ids, correlacao_id: correlacao });
-      if (falta) return json({ erro: falta }, 422);
+      if (falta) return respostaDeValidacao(falta, camposDaFaltaV2(falta, lido.corpo, correlacao));
     }
-    // A correlação é metadado do envelope, não id de negócio: fica fora da
-    // conferência do contrato e entra em `ids` só na hora de gravar.
-    const modo = opts.modoContrato ?? 'off';
-    if (modo !== 'off') {
-      const log = registradorDe(opts.logErro);
-      const e = r.envelope;
-      let conferencia: { ok: boolean; erros: string[] } | null = null;
-      try {
-        conferencia = validarContrato(e.tipo, e.versao ?? 1, { ids: idsSemCorrelacao(e.ids), dados: e.dados });
-      } catch {
-        // Tipo (ou versao) que ninguem registrou: em `exigir` nao entra calado.
-        if (modo === 'exigir') return json({ erro: 'contrato_nao_registrado', tipo: e.tipo, versao: e.versao ?? 1 }, 422);
-        log('eventos-inbox: contrato_nao_registrado', e.tipo, e.versao ?? 1, e.evento_id);
-      }
-      if (conferencia && !conferencia.ok) {
-        if (modo === 'exigir') {
-          return json({ erro: 'contrato_invalido', tipo: e.tipo, versao: e.versao ?? 1, detalhes: conferencia.erros }, 422);
-        }
-        log('eventos-inbox: contrato_invalido', e.tipo, e.evento_id, conferencia.erros.join(' | '));
-      }
-    }
+    const recusa = conferirContratoDoEnvelope({
+      envelope: r.envelope,
+      modo: opts.modoContrato ?? 'off',
+      log: registradorDe(opts.logErro),
+      rotulo: 'eventos-inbox',
+    });
+    if (recusa) return recusa;
     if (correlacao) r.envelope.ids = { ...r.envelope.ids, correlacao_id: correlacao };
     try {
       const novo = await opts.caixa.receber(r.envelope);
