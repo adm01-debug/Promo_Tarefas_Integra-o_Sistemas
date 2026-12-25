@@ -209,7 +209,7 @@
     },
     "edge/_shared/promo-tarefas": {
       "destino": "supabase/functions/_shared/promo-tarefas",
-      "hash": "eaaf64c12d82b4a043940a6211190f33c612053252bf3db0f5c32fe08c0700f2",
+      "hash": "f8a5e850eb946eca63b59ac7a7b24d844411419b29552fb450a18186fe746d4c",
       "arquivos": {
         "api.ts": "60edcf34dee299e17a14acacc8612a6bc2e4f68586ec76f93e45b78513376576",
         "assinatura.compativel.test.ts": "c8c9b11787eb89cd1a0a6feb87b350ccb90a23fc435779f4de732d221048c3b2",
@@ -219,9 +219,9 @@
         "chaveNegocio.test.ts": "d7fb4c481a0b736f21a9baf229d94d96e4f816b64b2b2857c172bceec20ff3d8",
         "chaveNegocio.ts": "696d0a9ef4aaedf6bf8a5da00de4c1654d15e71fe15935dec85887b70a08b265",
         "contrato.receptor.test.ts": "7d93391eb3fc518a9779ea91e0e274bec13b3dc0a80268521e1c02a6b2b3e45b",
-        "contrato.test.ts": "3c572f32bafe1642231f755cb1d37448fc1cdaa67f8c2a1a83e550855a880222",
+        "contrato.test.ts": "7ea4a6d87a324a042c31b02fc53fd3ecd206385b7c85871e9421bbfee0775781",
         "contrato.ts": "f52d0dfd9690a2d84f14df96e36586a0cd40723f55901d7d1c46abb66b54609f",
-        "contratos.gerado.ts": "c15896a0d841678837c0ba824ebb08e82de8fc8f6daf3c16a487f73cc1b15732",
+        "contratos.gerado.ts": "4d730308a651713ba2ff0c8b4e4c006f34702fdebe25fe6173966518b555a885",
         "despachante-cron.test.ts": "8378ee55af43f21ff3bb9ac916294ec80285aee2c443fc2c6bb77340403d60f8",
         "despachante-segredo-destino.test.ts": "3c46b068ba3ad076a6796f868671815fbcfe6510078d255f95bfdc0bb0494f3a",
         "envelope.test.ts": "b53629c48dbcc72606cf2a4726680ac5a221a9295394dfc99d5efa59ae76e6f1",
@@ -265,11 +265,11 @@
     },
     "sql": {
       "destino": "supabase/promo-tarefas",
-      "hash": "84613292d2363b317017b4ae61c7ccb1fdb18f128cab260d061b12d3741469c7",
+      "hash": "d703d455dead1e71f2503367fba57ea77e7ed5da6fd5a574dca6591bfd25a3fc",
       "arquivos": {
         "modelo_chaves_mestras.sql": "570d3b0b5b7eb859dd02c9f1ffbba5b45fc5461227b6da109231db16f451e988",
         "promo_acessos_modelo.sql": "889e91463074b08d80ae76ecd72644e047400e56b2521b81f44930daf6efd2d8",
-        "promo_eventos_modelo.sql": "916979105163a517bed3a8fc85b81e53a7d33ecf0c0721530935156ff373f5e8",
+        "promo_eventos_modelo.sql": "d5759b35f97d25218f3bdf5d81afb110959c215a29ce438a061d908cfb6252da",
         "promo_tarefas_modelo.sql": "5118bc5a52710d5496db4bad104a3789aa55af7d32895e1ac06a4cf829c8b8e1"
       }
     }
