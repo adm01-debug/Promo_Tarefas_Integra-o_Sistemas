@@ -356,6 +356,66 @@ Deno.test('tratador do sistema vira o padrão da inbox: falha dele não é carim
   }
 });
 
+Deno.test('adoção em banco antigo: tipo de retorno trocado, visão protegida e evento que falhou volta', async () => {
+  // Finance (medido em 25/12/2026): eventos_reenfileirar devolvia text e as visões
+  // tinham security_invoker; o modelo abortava no meio e zerava a opção da visão.
+  const modelo = await Deno.readTextFile(new URL('../../sql/promo_eventos_modelo.sql', import.meta.url));
+  await destino.query(`drop function public.eventos_reenfileirar(uuid, text)`);
+  await destino.query(`create function public.eventos_reenfileirar(p_evento_id uuid, p_destino text default null)
+    returns text language sql as $$ select 'antigo'::text $$`);
+  await destino.query(modelo);
+  const tipo = (await destino.query(
+    `select prorettype::regtype::text as t from pg_proc where oid = 'public.eventos_reenfileirar(uuid,text)'::regprocedure`)).rows[0].t;
+  assertEquals(tipo, 'integer');
+  const app = (await destino.query(
+    `select has_function_privilege('authenticated', 'public.eventos_reenfileirar(uuid,text)', 'execute') as p`)).rows[0].p;
+  assertEquals(app, false);
+
+  // As quatro visões seguem lendo com o direito de quem consulta, mesmo reaplicando.
+  const visoes = async () => (await destino.query(
+    `select c.relname from pg_class c
+      where c.relnamespace = 'public'::regnamespace and c.relkind = 'v'
+        and c.relname in ('evento_fila_saude','evento_fila_motivos','evento_rota_saude','evento_rota_entrada')
+        and coalesce(c.reloptions, '{}') @> array['security_invoker=true'] order by 1`)).rows.map((r: { relname: string }) => r.relname);
+  const quatro = ['evento_fila_motivos', 'evento_fila_saude', 'evento_rota_entrada', 'evento_rota_saude'];
+  assertEquals(await visoes(), quatro);
+  await destino.query(modelo);
+  assertEquals(await visoes(), quatro);
+
+  // Evento cujo tratador falhou (sem processado_em) volta pelo RPC do operador.
+  await destino.query(`
+    create or replace function public.eventos_tratador_do_sistema(p_evento_id uuid)
+    returns jsonb language plpgsql security definer set search_path = '' as $$
+    declare i public.evento_inbox%rowtype;
+    begin
+      select * into i from public.evento_inbox where evento_id = p_evento_id;
+      if coalesce(i.dados->>'valor', '') = '' then raise exception 'sem valor'; end if;
+      return jsonb_build_object('ok', true);
+    end $$`);
+  try {
+    const id = crypto.randomUUID();
+    await destino.query(
+      `select public.eventos_receber(p_evento_id => $1, p_tipo => 'dominio.fato', p_origem => 'supply',
+         p_ocorrido_em => now(), p_ids => '{}'::jsonb, p_dados => '{}'::jsonb)`, [id]);
+    const estado = async () => (await destino.query(
+      `select i.processado_em is not null as processado,
+              (select count(*)::int from public.evento_inbox_erros e where e.evento_id = i.evento_id and e.resolvido_em is null) as erros
+         from public.evento_inbox i where i.evento_id = $1`, [id])).rows[0];
+    assertEquals(await estado(), { processado: false, erros: 1 });
+    const rpc = async (ev: string) => (await destino.query(`select public.eventos_reprocessar_entrada($1) as r`, [ev])).rows[0].r;
+    // Ainda quebrado: o RPC tenta, o erro continua aberto e nada é carimbado.
+    assertEquals(await rpc(id), true);
+    assertEquals(await estado(), { processado: false, erros: 1 });
+    await destino.query(`update public.evento_inbox set dados = '{"valor":"7"}'::jsonb where evento_id = $1`, [id]);
+    assertEquals(await rpc(id), true);
+    assertEquals(await estado(), { processado: true, erros: 0 });
+    // Evento que não está na inbox: nada a fazer.
+    assertEquals(await rpc(crypto.randomUUID()), false);
+  } finally {
+    await destino.query('drop function if exists public.eventos_tratador_do_sistema(uuid)');
+  }
+});
+
 Deno.test({
   name: 'fim: fecha conexões e servidor',
   fn: async () => { await servidor.shutdown(); await origem.end(); await destino.end(); },

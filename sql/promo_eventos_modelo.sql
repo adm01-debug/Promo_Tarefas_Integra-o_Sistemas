@@ -539,6 +539,9 @@ create trigger trg_evento_inbox_processar
 -- -----------------------------------------------------------------------------
 -- Linha morta (ou com erro) volta para a fila com as tentativas zeradas. Sem
 -- p_destino, vale para todos os destinos daquele evento. Devolve quantas voltaram.
+-- O tipo de retorno já foi text em banco antigo; `create or replace` não troca
+-- tipo de retorno, então a função sai antes (os grants voltam logo abaixo).
+drop function if exists public.eventos_reenfileirar(uuid, text);
 create or replace function public.eventos_reenfileirar(
   p_evento_id uuid,
   p_destino text default null
@@ -566,8 +569,10 @@ $$;
 revoke all on function public.eventos_reenfileirar(uuid, text) from public, anon, authenticated;
 grant execute on function public.eventos_reenfileirar(uuid, text) to service_role;
 
--- Evento já recebido volta a ser processado pelo gatilho da inbox (correção de
--- regra, bug no processador). Não re-recebe nada: só limpa o processado_em.
+-- Evento já recebido volta a ser processado (correção de regra, bug no
+-- processador, ou tratador que falhou e ficou em evento_inbox_erros). Não
+-- re-recebe nada: limpa o processado_em, se houver, e processa de novo.
+-- Devolve false só quando o evento não está na inbox.
 create or replace function public.eventos_reprocessar_entrada(p_evento_id uuid)
 returns boolean
 language plpgsql
@@ -575,12 +580,11 @@ security definer
 set search_path = ''
 as $$
 begin
-  if not exists (select 1 from public.evento_inbox i
-                  where i.evento_id = p_evento_id and i.processado_em is not null) then
+  if not exists (select 1 from public.evento_inbox i where i.evento_id = p_evento_id) then
     return false;
   end if;
   update public.evento_inbox i set processado_em = null
-   where i.evento_id = p_evento_id;
+   where i.evento_id = p_evento_id and i.processado_em is not null;
   -- Processa na hora; se o tratador falhar de novo, o erro volta para
   -- evento_inbox_erros com a tentativa somada e o evento fica sem processado_em.
   perform public.evento_inbox_processar(p_evento_id, null);
@@ -832,7 +836,7 @@ grant execute on function public.eventos_destino_ativar(text, boolean) to servic
 --     definição, então o número repete em todas as linhas de propósito.
 --     `idade_minutos` é a idade da mensagem mais velha ainda por entregar.
 -- -----------------------------------------------------------------------------
-create or replace view public.evento_fila_saude as
+create or replace view public.evento_fila_saude with (security_invoker = true) as
 select d.nome                                                           as destino,
        d.ativo,
        count(*) filter (where e.status = 'pendente')                    as pendentes,
@@ -855,7 +859,7 @@ grant select on public.evento_fila_saude to service_role;
 --       uma linha por motivo, entao o filtro vale e o painel distingue
 --       publicacao sem destino, entrega com erro/morta e inbox parada com erro.
 --       `destino` nulo = o problema nao e de um destino so.
-create or replace view public.evento_fila_motivos as
+create or replace view public.evento_fila_motivos with (security_invoker = true) as
 select 'sem_destino'::text                              as motivo,
        null::text                                       as destino,
        count(*)::bigint                                 as quantidade,
@@ -966,7 +970,7 @@ grant execute on function public.eventos_rota_testar(text, text) to service_role
 -- 'falhando' (ultimo teste com erro ou morto; o motivo esta em
 -- `ultimo_teste_erro`), 'aguardando' (na fila, ainda sem tentativa com erro),
 -- 'sem_teste' (nunca testada) e 'desligado' (destino inativo).
-create or replace view public.evento_rota_saude as
+create or replace view public.evento_rota_saude with (security_invoker = true) as
 select d.nome                                                   as destino,
        d.ativo,
        case when not d.ativo then 'desligado'
@@ -998,7 +1002,7 @@ revoke all on public.evento_rota_saude from public, anon, authenticated;
 grant select on public.evento_rota_saude to service_role;
 
 -- O mesmo, do lado de quem RECEBE: de quais sistemas chegou teste e quando.
-create or replace view public.evento_rota_entrada as
+create or replace view public.evento_rota_entrada with (security_invoker = true) as
 select i.origem,
        max(i.recebido_em) as ultimo_teste_recebido_em,
        count(*)::bigint   as testes_recebidos
