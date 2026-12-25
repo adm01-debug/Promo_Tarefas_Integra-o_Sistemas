@@ -10,16 +10,24 @@
  *   1. `tarefa_inbox.evento_id` único → o mesmo evento reenviado responde 200 e não faz nada;
  *   2. `tarefas.chave_idempotencia` única (`regra:chave_de_negocio`) → dois eventos do mesmo fato, uma tarefa;
  *   3. conclusão por evento só mexe em tarefa aberta → o segundo "efetuado" não reabre nem duplica.
+ *
+ * Validação: envelope fora do contrato (EnvelopeSchema) → 422 no formato único
+ * de validacao.ts. `modoContrato` (padrão `off`, nada muda) confere também o
+ * corpo contra contratos/registro.json, como o `eventos-inbox`: `avisar` só
+ * registra, `exigir` recusa com 422.
  */
 import type { BancoTarefas } from './banco.ts';
 import type { ModoAssinatura } from './assinatura.ts';
 import { json, lerPostAssinado, type LogErro, motivoDoErro, registradorDe } from './http.ts';
-import { lerEnvelope } from './eventos.ts';
+import { normalizarIds } from './envelope.ts';
+import { conferirContratoDoEnvelope, lerEnvelope, type ModoContrato, recusaDoEnvelope } from './eventos.ts';
 
 export function criarHandlerInbox(opts: {
   segredos: string[];
   /** 'transicao' aceita também o dialeto sem carimbo (ver assinatura.ts); padrão 'estrito'. */
   modoAssinatura?: ModoAssinatura;
+  /** Quanto cobra do contrato registrado: `off` (padrão) | `avisar` | `exigir`. */
+  modoContrato?: ModoContrato;
   banco: BancoTarefas;
   agoraMs?: () => number;
   logErro?: LogErro;
@@ -28,7 +36,16 @@ export function criarHandlerInbox(opts: {
     const lido = await lerPostAssinado(req, opts.segredos, opts.agoraMs?.(), opts.modoAssinatura);
     if ('resposta' in lido) return lido.resposta;
     const lidoEnvelope = lerEnvelope(lido.corpo);
-    if ('erro' in lidoEnvelope) return json({ erro: lidoEnvelope.erro }, 400);
+    if ('erro' in lidoEnvelope) return recusaDoEnvelope(lidoEnvelope);
+    // O contrato descreve ids universais: confere com os apelidos já trocados,
+    // sem mudar o que vai para as regras (elas recebem os ids como vieram).
+    const recusa = conferirContratoDoEnvelope({
+      envelope: { ...lidoEnvelope.envelope, ids: normalizarIds(lidoEnvelope.envelope.ids) },
+      modo: opts.modoContrato ?? 'off',
+      log: registradorDe(opts.logErro),
+      rotulo: 'tarefas-inbox',
+    });
+    if (recusa) return recusa;
     const { evento_id, tipo, origem, ids, dados } = lidoEnvelope.envelope;
     try {
       const resultado = await opts.banco.processarEvento({
