@@ -1,0 +1,73 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "promo-tarefas/contratos/eventos/lead.atribuido/v1",
+  "title": "O lead ganhou um vendedor",
+  "description": "Regra 4 do manual: abre \"Primeiro contato\" para o vendedor (1 hora util) e fecha \"Distribuir lead\" (regra 3). A carteira do Singu vence: sem dono la, vale o rodizio ou a escolha do coordenador.",
+  "type": "object",
+  "required": [
+    "ids",
+    "dados"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "ids": {
+      "type": "object",
+      "required": [
+        "singu_lead_id",
+        "dp_colaborador_id"
+      ],
+      "properties": {
+        "singu_lead_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "dp_colaborador_id": {
+          "type": "string",
+          "minLength": 1,
+          "description": "vendedor que recebeu"
+        },
+        "singu_contato_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "singu_empresa_id": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "additionalProperties": false
+    },
+    "dados": {
+      "type": "object",
+      "required": [
+        "atribuicao_id",
+        "atribuido_em",
+        "criterio"
+      ],
+      "properties": {
+        "atribuicao_id": {
+          "type": "string",
+          "minLength": 1,
+          "description": "id desta atribuicao; trocar de vendedor e outra atribuicao"
+        },
+        "atribuido_em": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "criterio": {
+          "type": "string",
+          "enum": [
+            "carteira",
+            "rodizio",
+            "coordenador"
+          ]
+        },
+        "empresa_nome": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "additionalProperties": false
+    }
+  }
+}

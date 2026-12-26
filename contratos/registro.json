@@ -1,6 +1,6 @@
 {
   "versao_registro": 1,
-  "atualizado_em": "2026-12-24",
+  "atualizado_em": "2026-12-26",
   "eventos": [
     {
       "tipo": "acesso.provisionar",
@@ -99,7 +99,8 @@
       "dono": "Promo_Supply_V2",
       "destinos": [
         "Promo_Champions_V2.1",
-        "Estoki_V2"
+        "Estoki_V2",
+        "Loggi_Flow_V2"
       ],
       "schema": "contratos/eventos/compra.emitida/v1.json"
     },
@@ -111,7 +112,8 @@
       "destinos": [
         "Promo_Champions_V2.1",
         "Estoki_V2",
-        "Singu_V2"
+        "Singu_V2",
+        "Loggi_Flow_V2"
       ],
       "schema": "contratos/eventos/compra.emitida/v2.json",
       "chave_negocio": "compra:{supply_pedido_compra_id}:emitida"
@@ -175,7 +177,8 @@
       "dono": "Fast_Gravacoes_V2",
       "destinos": [
         "Promo_Champions_V2.1",
-        "Estoki_V2"
+        "Estoki_V2",
+        "Fast_Gravacoes_V2 (quadro Manuseio do componente promo-tarefas)"
       ],
       "schema": "contratos/eventos/gravacao.concluida/v1.json"
     },
@@ -198,7 +201,8 @@
       "dono": "Fast_Gravacoes_V2",
       "destinos": [
         "Estoki_V2",
-        "Promo_Champions_V2.1"
+        "Promo_Champions_V2.1",
+        "Loggi_Flow_V2"
       ],
       "schema": "contratos/eventos/manuseio.concluido/v1.json"
     },
@@ -293,7 +297,8 @@
         "Fast_Gravacoes_V2",
         "Estoki_V2",
         "Loggi_Flow_V2",
-        "Lalamove_V2"
+        "Lalamove_V2",
+        "Promo_Finance_V2"
       ],
       "schema": "contratos/eventos/pedido.alterado/v1.json"
     },
@@ -309,7 +314,8 @@
         "Estoki_V2",
         "Loggi_Flow_V2",
         "Lalamove_V2",
-        "Fator_X_V2"
+        "Fator_X_V2",
+        "Promo_Finance_V2"
       ],
       "schema": "contratos/eventos/pedido.cancelado/v1.json"
     },
@@ -328,7 +334,13 @@
         "Promo_Gifts_V4"
       ],
       "chave_negocio": "venda:{id}",
-      "schema": "contratos/eventos/pedido.criado/v1.json"
+      "schema": "contratos/eventos/pedido.criado/v1.json",
+      "descontinuado": {
+        "desde": "2026-12-26",
+        "remover_apos": "2027-06-30",
+        "substituto": 2,
+        "substituto_tipo": "pedido.formalizado"
+      }
     },
     {
       "tipo": "pedido.despachado",
@@ -542,7 +554,12 @@
         "Singu_V2",
         "Fator_X_V2"
       ],
-      "schema": "contratos/eventos/pedido.formalizado/v1.json"
+      "schema": "contratos/eventos/pedido.formalizado/v1.json",
+      "descontinuado": {
+        "desde": "2026-12-26",
+        "remover_apos": "2027-06-30",
+        "substituto": 2
+      }
     },
     {
       "tipo": "calendario.feriado.alterado",
@@ -652,7 +669,8 @@
       "dono": "Estoki_V2",
       "destinos": [
         "Promo_Finance_V2",
-        "Promo_Supply_V2"
+        "Promo_Supply_V2",
+        "Estoki_V2 (quadro Triagem do componente promo-tarefas)"
       ],
       "chave_negocio": "recebimento:{estoki_recebimento_id}:conferido",
       "schema": "contratos/eventos/recebimento.conferido/v1.json"
@@ -754,6 +772,403 @@
       ],
       "chave_negocio": "rota:{destino}:{rota_teste_id}",
       "schema": "contratos/eventos/kit.rota.teste/v1.json"
+    },
+    {
+      "tipo": "lead.captado",
+      "versao": 1,
+      "evento_matriz": 1,
+      "dono": "cada porta de entrada publica o que captou: Zapp_Web_V2, Hello_V3, Fuxico_V2, Promo_Brindes_V1, Promo_Brindes_Premium_V1 e Promo_Lux_V2",
+      "destinos": [
+        "Singu_V2"
+      ],
+      "chave_negocio": "lead:{lead_captado_id}:captado",
+      "schema": "contratos/eventos/lead.captado/v1.json"
+    },
+    {
+      "tipo": "lead.criado",
+      "versao": 1,
+      "evento_matriz": 1,
+      "dono": "Singu_V2",
+      "destinos": [
+        "Promo_Champions_V2.1"
+      ],
+      "chave_negocio": "lead:{singu_lead_id}:criado",
+      "schema": "contratos/eventos/lead.criado/v1.json"
+    },
+    {
+      "tipo": "lead.atribuido",
+      "versao": 1,
+      "evento_matriz": 0,
+      "dono": "Promo_Champions_V2.1",
+      "destinos": [
+        "Promo_Champions_V2.1 (quadro Leads do componente promo-tarefas)",
+        "Singu_V2",
+        "Zapp_Web_V2"
+      ],
+      "chave_negocio": "lead:{singu_lead_id}:atribuicao:{atribuicao_id}",
+      "schema": "contratos/eventos/lead.atribuido/v1.json"
+    },
+    {
+      "tipo": "interacao.registrada",
+      "versao": 1,
+      "evento_matriz": 35,
+      "dono": "Zapp_Web_V2 (WhatsApp, ligacao de WhatsApp e SMS), Fuxico_V2 (e-mail) e Hello_V3 (SMS)",
+      "destinos": [
+        "Singu_V2"
+      ],
+      "chave_negocio": "interacao:{origem_sistema}:{interacao_origem_id}",
+      "schema": "contratos/eventos/interacao.registrada/v1.json"
+    },
+    {
+      "tipo": "mensagem.status",
+      "versao": 1,
+      "evento_matriz": 34,
+      "dono": "Zapp_Web_V2 (WhatsApp e SMS) e Fuxico_V2 (e-mail)",
+      "destinos": [
+        "o sistema que pediu o envio (Promo_Champions_V2.1, Promo_Gifts_V4, Promo_Supply_V2, Promo_Finance_V2, Loggi_Flow_V2, Lalamove_V2)",
+        "Singu_V2 (so situacao descadastro)"
+      ],
+      "chave_negocio": "mensagem:{mensagem_id}:{situacao}",
+      "schema": "contratos/eventos/mensagem.status/v1.json"
+    },
+    {
+      "tipo": "singu.consentimento.alterado",
+      "versao": 1,
+      "evento_matriz": 41,
+      "dono": "Singu_V2",
+      "destinos": [
+        "Zapp_Web_V2",
+        "Promo_Champions_V2.1",
+        "Promo_Finance_V2",
+        "Fuxico_V2"
+      ],
+      "chave_negocio": "consentimento:{singu_contato_id}:{canal}:{epoch}",
+      "schema": "contratos/eventos/singu.consentimento.alterado/v1.json"
+    },
+    {
+      "tipo": "credito.solicitado",
+      "versao": 1,
+      "evento_matriz": 10,
+      "dono": "Promo_Champions_V2.1",
+      "destinos": [
+        "Promo_Finance_V2"
+      ],
+      "chave_negocio": "credito:{champions_credito_id}:solicitado",
+      "schema": "contratos/eventos/credito.solicitado/v1.json"
+    },
+    {
+      "tipo": "credito.decidido",
+      "versao": 1,
+      "evento_matriz": 11,
+      "dono": "Promo_Finance_V2",
+      "destinos": [
+        "Promo_Champions_V2.1"
+      ],
+      "chave_negocio": "credito:{champions_credito_id}:decidido",
+      "schema": "contratos/eventos/credito.decidido/v1.json"
+    },
+    {
+      "tipo": "pedido.decisao_solicitada",
+      "versao": 1,
+      "evento_matriz": 33,
+      "dono": "Promo_Champions_V2.1",
+      "destinos": [
+        "Promo_Supply_V2",
+        "Promo_Design_V2",
+        "Fast_Gravacoes_V2",
+        "Estoki_V2",
+        "Loggi_Flow_V2",
+        "Promo_Finance_V2"
+      ],
+      "chave_negocio": "pedido:{champions_pedido_id}:decisao:{champions_decisao_id}:solicitada",
+      "schema": "contratos/eventos/pedido.decisao_solicitada/v1.json"
+    },
+    {
+      "tipo": "pedido.decisao_tomada",
+      "versao": 1,
+      "evento_matriz": 33,
+      "dono": "Promo_Champions_V2.1",
+      "destinos": [
+        "Promo_Supply_V2",
+        "Promo_Design_V2",
+        "Fast_Gravacoes_V2",
+        "Estoki_V2",
+        "Loggi_Flow_V2",
+        "Promo_Finance_V2"
+      ],
+      "chave_negocio": "pedido:{champions_pedido_id}:decisao:{champions_decisao_id}:tomada",
+      "schema": "contratos/eventos/pedido.decisao_tomada/v1.json"
+    },
+    {
+      "tipo": "pedido.dados_incompletos",
+      "versao": 1,
+      "evento_matriz": 9,
+      "dono": "Promo_Champions_V2.1",
+      "destinos": [
+        "Promo_Champions_V2.1 (quadro Pedidos do componente promo-tarefas)"
+      ],
+      "chave_negocio": "pedido:{champions_pedido_id}:dados_incompletos:{epoch}",
+      "schema": "contratos/eventos/pedido.dados_incompletos/v1.json"
+    },
+    {
+      "tipo": "pedido.formalizado",
+      "versao": 2,
+      "evento_matriz": 9,
+      "dono": "Promo_Champions_V2.1",
+      "destinos": [
+        "Promo_Finance_V2",
+        "Promo_Supply_V2",
+        "Promo_Design_V2",
+        "Loggi_Flow_V2",
+        "Estoki_V2",
+        "Singu_V2",
+        "Fator_X_V2",
+        "Promo_Gifts_V4",
+        "Zapp_Web_V2"
+      ],
+      "chave_negocio": "pedido:{champions_pedido_id}:formalizado",
+      "schema": "contratos/eventos/pedido.formalizado/v2.json"
+    },
+    {
+      "tipo": "pedido.completo",
+      "versao": 1,
+      "evento_matriz": 0,
+      "dono": "Estoki_V2",
+      "destinos": [
+        "Promo_Finance_V2",
+        "Loggi_Flow_V2",
+        "Promo_Champions_V2.1"
+      ],
+      "chave_negocio": "pedido:{champions_pedido_id}:completo:{remessa_id}",
+      "schema": "contratos/eventos/pedido.completo/v1.json"
+    },
+    {
+      "tipo": "pedido_portal.criado",
+      "versao": 1,
+      "evento_matriz": 38,
+      "dono": "Brindes_Sicoob_V2",
+      "destinos": [
+        "Promo_Champions_V2.1"
+      ],
+      "chave_negocio": "pedido_portal:{portal_pedido_id}:criado",
+      "schema": "contratos/eventos/pedido_portal.criado/v1.json"
+    },
+    {
+      "tipo": "layout.solicitado",
+      "versao": 1,
+      "evento_matriz": 5,
+      "dono": "Promo_Gifts_V4 e Promo_Champions_V2.1 (quem pede)",
+      "destinos": [
+        "Promo_Design_V2"
+      ],
+      "chave_negocio": "layout:{layout_id}:solicitado",
+      "schema": "contratos/eventos/layout.solicitado/v1.json"
+    },
+    {
+      "tipo": "layout.entregue",
+      "versao": 1,
+      "evento_matriz": 6,
+      "dono": "Promo_Design_V2",
+      "destinos": [
+        "Promo_Design_V2 (quadro Criacao do componente promo-tarefas)",
+        "Promo_Champions_V2.1",
+        "Promo_Gifts_V4"
+      ],
+      "chave_negocio": "layout:{layout_id}:{situacao}:v{ciclo}",
+      "schema": "contratos/eventos/layout.entregue/v1.json"
+    },
+    {
+      "tipo": "primeira_peca.registrada",
+      "versao": 1,
+      "evento_matriz": 23,
+      "dono": "Fast_Gravacoes_V2 (gravacao interna) e Promo_Supply_V2 (fornecedor ou gravadora)",
+      "destinos": [
+        "Promo_Champions_V2.1",
+        "Promo_Design_V2"
+      ],
+      "chave_negocio": "primeira_peca:{primeira_peca_id}:registrada",
+      "schema": "contratos/eventos/primeira_peca.registrada/v1.json"
+    },
+    {
+      "tipo": "primeira_peca.decidida",
+      "versao": 1,
+      "evento_matriz": 23,
+      "dono": "Promo_Champions_V2.1 (vendedor e cliente), Promo_Design_V2 (criacao); Fast_Gravacoes_V2 e Promo_Supply_V2 publicam o resultado do lote",
+      "destinos": [
+        "Fast_Gravacoes_V2",
+        "Promo_Supply_V2",
+        "Promo_Champions_V2.1",
+        "Promo_Design_V2"
+      ],
+      "chave_negocio": "primeira_peca:{primeira_peca_id}:{aprovador}",
+      "schema": "contratos/eventos/primeira_peca.decidida/v1.json"
+    },
+    {
+      "tipo": "titulo.pago",
+      "versao": 1,
+      "evento_matriz": 31,
+      "dono": "Promo_Finance_V2",
+      "destinos": [
+        "Promo_Finance_V2 (quadro Contas a Receber do componente promo-tarefas)",
+        "Promo_Champions_V2.1"
+      ],
+      "chave_negocio": "titulo:{finance_titulo_id}:pago:{pagamento_id}",
+      "schema": "contratos/eventos/titulo.pago/v1.json"
+    },
+    {
+      "tipo": "aviso.financeiro.boleto",
+      "versao": 1,
+      "evento_matriz": 45,
+      "dono": "Promo_Finance_V2",
+      "destinos": [
+        "Promo_Finance_V2 (quadro Contas a Receber do componente promo-tarefas)",
+        "Zapp_Web_V2"
+      ],
+      "chave_negocio": "aviso_boleto:{finance_titulo_id}:{dia}",
+      "schema": "contratos/eventos/aviso.financeiro.boleto/v1.json"
+    },
+    {
+      "tipo": "pagamento.estornado",
+      "versao": 1,
+      "evento_matriz": 16,
+      "dono": "Promo_Finance_V2",
+      "destinos": [
+        "Promo_Supply_V2"
+      ],
+      "chave_negocio": "compra:{oc}:parcela:{k}:pagamento:{pagamento_id}:estornado",
+      "schema": "contratos/eventos/pagamento.estornado/v1.json"
+    },
+    {
+      "tipo": "comissao.apurada",
+      "versao": 1,
+      "evento_matriz": 32,
+      "dono": "Promo_Champions_V2.1",
+      "destinos": [
+        "Departamento_Pessoal_V3",
+        "Promo_Finance_V2"
+      ],
+      "chave_negocio": "comissao:{champions_comissao_id}:{situacao}",
+      "schema": "contratos/eventos/comissao.apurada/v1.json"
+    },
+    {
+      "tipo": "corrida.solicitada",
+      "versao": 1,
+      "evento_matriz": 19,
+      "dono": "Loggi_Flow_V2",
+      "destinos": [
+        "Lalamove_V2"
+      ],
+      "chave_negocio": "corrida:{loggi_corrida_id}:solicitada",
+      "schema": "contratos/eventos/corrida.solicitada/v1.json"
+    },
+    {
+      "tipo": "corrida.status",
+      "versao": 1,
+      "evento_matriz": 19,
+      "dono": "Lalamove_V2",
+      "destinos": [
+        "Loggi_Flow_V2",
+        "Promo_Champions_V2.1"
+      ],
+      "chave_negocio": "lalamove:corrida:{lalamove_corrida_id}:{status}",
+      "schema": "contratos/eventos/corrida.status/v1.json"
+    },
+    {
+      "tipo": "devolucao.solicitada",
+      "versao": 1,
+      "evento_matriz": 0,
+      "dono": "Promo_Champions_V2.1",
+      "destinos": [
+        "Estoki_V2",
+        "Loggi_Flow_V2",
+        "Promo_Supply_V2",
+        "Promo_Finance_V2"
+      ],
+      "chave_negocio": "devolucao:{champions_devolucao_id}:solicitada",
+      "schema": "contratos/eventos/devolucao.solicitada/v1.json"
+    },
+    {
+      "tipo": "devolucao.recebida",
+      "versao": 1,
+      "evento_matriz": 0,
+      "dono": "Estoki_V2",
+      "destinos": [
+        "Promo_Champions_V2.1",
+        "Promo_Finance_V2",
+        "Promo_Supply_V2"
+      ],
+      "chave_negocio": "devolucao:{champions_devolucao_id}:recebida:{estoki_recebimento_id}",
+      "schema": "contratos/eventos/devolucao.recebida/v1.json"
+    },
+    {
+      "tipo": "colaborador.cargo.alterado",
+      "versao": 1,
+      "evento_matriz": 39,
+      "dono": "Departamento_Pessoal_V3",
+      "destinos": [
+        "sistemas que guardam cadastro de pessoa (acesso, responsavel de tarefa, organograma)"
+      ],
+      "schema": "contratos/eventos/colaborador.cargo.alterado/v1.json"
+    },
+    {
+      "tipo": "ferias.solicitada",
+      "versao": 1,
+      "evento_matriz": 39,
+      "dono": "Departamento_Pessoal_V3",
+      "destinos": [
+        "sistemas com responsavel de tarefa ou carteira (componente promo-tarefas, espelho tarefa_ferias)"
+      ],
+      "schema": "contratos/eventos/ferias.solicitada/v1.json"
+    },
+    {
+      "tipo": "ferias.aprovada",
+      "versao": 1,
+      "evento_matriz": 39,
+      "dono": "Departamento_Pessoal_V3",
+      "destinos": [
+        "sistemas com responsavel de tarefa ou carteira (componente promo-tarefas, espelho tarefa_ferias)"
+      ],
+      "schema": "contratos/eventos/ferias.aprovada/v1.json"
+    },
+    {
+      "tipo": "ferias.iniciada",
+      "versao": 1,
+      "evento_matriz": 39,
+      "dono": "Departamento_Pessoal_V3",
+      "destinos": [
+        "sistemas com responsavel de tarefa ou carteira (componente promo-tarefas, espelho tarefa_ferias)"
+      ],
+      "schema": "contratos/eventos/ferias.iniciada/v1.json"
+    },
+    {
+      "tipo": "ferias.concluida",
+      "versao": 1,
+      "evento_matriz": 39,
+      "dono": "Departamento_Pessoal_V3",
+      "destinos": [
+        "sistemas com responsavel de tarefa ou carteira (componente promo-tarefas, espelho tarefa_ferias)"
+      ],
+      "schema": "contratos/eventos/ferias.concluida/v1.json"
+    },
+    {
+      "tipo": "ferias.cancelada",
+      "versao": 1,
+      "evento_matriz": 39,
+      "dono": "Departamento_Pessoal_V3",
+      "destinos": [
+        "sistemas com responsavel de tarefa ou carteira (componente promo-tarefas, espelho tarefa_ferias)"
+      ],
+      "schema": "contratos/eventos/ferias.cancelada/v1.json"
+    },
+    {
+      "tipo": "ferias.alterada",
+      "versao": 1,
+      "evento_matriz": 39,
+      "dono": "Departamento_Pessoal_V3",
+      "destinos": [
+        "sistemas com responsavel de tarefa ou carteira (componente promo-tarefas, espelho tarefa_ferias)"
+      ],
+      "schema": "contratos/eventos/ferias.alterada/v1.json"
     }
   ]
 }

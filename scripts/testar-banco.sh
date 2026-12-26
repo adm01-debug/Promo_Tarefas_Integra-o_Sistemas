@@ -21,7 +21,7 @@ aplicar_modelos() {   # $1 = psql base (array em string), $2 = nome do banco
   for vez in 1 2; do
     # promo_acessos_modelo.sql vem PRIMEIRO: é o dono de acesso_usuario/acesso_papeis
     # e o modelo de tarefas aborta sem ele (ERRO acesso_usuario_ausente).
-    for arquivo in sql/promo_acessos_modelo.sql sql/promo_eventos_modelo.sql sql/promo_tarefas_modelo.sql sql/modelo_chaves_mestras.sql; do
+    for arquivo in sql/promo_acessos_modelo.sql sql/promo_eventos_modelo.sql sql/promo_tarefas_modelo.sql sql/promo_tarefas_regras_semente.sql sql/modelo_chaves_mestras.sql; do
       $base -d "$banco" -v ON_ERROR_STOP=1 -q -o /dev/null \
         -c "set client_min_messages = warning" -f "$arquivo"
     done
@@ -30,6 +30,11 @@ aplicar_modelos() {   # $1 = psql base (array em string), $2 = nome do banco
 }
 
 rodar_testes() {      # $1 = url do banco de origem, $2 = url do banco de destino
+  # Outro comando sobre os mesmos dois bancos descartáveis (ex.: npm run test:cruzada).
+  if [ -n "${PROMO_TAREFAS_COMANDO:-}" ]; then
+    CRUZADA_PROD="$1" CRUZADA_CONS="$2" bash -c "$PROMO_TAREFAS_COMANDO"
+    return
+  fi
   PROMO_EVENTOS_TESTE_DB_ORIGEM="$1" PROMO_TAREFAS_TESTE_DB="$2" \
     deno test --node-modules-dir=none --allow-net --allow-env --allow-read edge/testes/
   # edge/testes/bancada-malha.ts não termina em .test.ts, então `deno test` não a

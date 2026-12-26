@@ -90,6 +90,11 @@
             },
             "additionalProperties": true
           }
+        },
+        "pedido_numero": {
+          "type": "string",
+          "minLength": 1,
+          "description": "numero do pedido como as pessoas falam, para o titulo da tarefa"
         }
       },
       "additionalProperties": true

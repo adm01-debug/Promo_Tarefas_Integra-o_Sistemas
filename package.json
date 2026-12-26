@@ -1,7 +1,7 @@
 {
   "name": "promo-tarefas",
   "private": true,
-  "version": "0.22.0",
+  "version": "0.23.0",
   "type": "module",
   "description": "Fonte única de tarefas, kanban, calendário e robôs do ecossistema Promo (cópia versionada em src/vendor/promo-tarefas/).",
   "scripts": {
@@ -14,7 +14,8 @@
     "vendor-sync": "node scripts/vendor-sync.mjs",
     "check:versao": "node scripts/check-versao.mjs",
     "verificar": "npm run check:isolamento && npm run check:contratos && npm run check:manifesto && npm run check:versao && npm run typecheck && npm run test:scripts && npm test",
-    "test:banco": "scripts/testar-banco.sh"
+    "test:banco": "scripts/testar-banco.sh",
+    "test:cruzada": "PROMO_TAREFAS_COMANDO='node scripts/cruzar-versoes.mjs' scripts/testar-banco.sh"
   },
   "devDependencies": {
     "@hello-pangea/dnd": "18.0.1",

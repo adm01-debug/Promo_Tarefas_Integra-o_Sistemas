@@ -1,0 +1,93 @@
+# Subir para a 0.23.0
+
+Todos sobem **uma vez**, direto da versão em que estão. Ninguém espera ninguém: a versão nova conversa com as antigas nos dois sentidos (`npm run test:cruzada`).
+
+## Três regras
+
+1. **Deixe `PROMO_EVENTOS_CONTRATO` em `off` ou `avisar`** até os sistemas que enviam para você terem subido. Em `exigir`, cópia antiga recusa `pedido.formalizado@2` e os contratos novos.
+2. **Copiar arquivo não depende do banco.** As funções novas funcionam com o banco antigo (provado da 0.15.5 à 0.22.0). O banco pode vir depois, no ritmo de cada um.
+3. **A semente de regras não liga nada.** Regra se liga uma a uma, com prova, depois do banco.
+
+## Parte A: cópia de arquivo (Copilot)
+
+Igual para todos. Uma entrega por sistema, sem migration:
+
+```bash
+# no kit, na main com VERSION 0.23.0
+node scripts/vendor-sync.mjs <worktree do sistema> --pastas=<as mesmas do .promo-tarefas.lock dele>
+# no sistema
+node scripts/check-promo-tarefas.mjs --kit <pasta do kit>      # tem de sair 0
+```
+
+Publique só as funções que o sistema já publica. **Prova:** aviso assinado e malformado responde **422**; sem assinatura, 401.
+
+| Sistema | Está em | Pastas | Cuidado |
+|---|---|---|---|
+| Design | 0.22.0 | `_shared`, `eventos-inbox`, `eventos-despachante`, `sql` | nenhum |
+| Estoki | 0.20.7 | todas | nenhum |
+| Finance | 0.20.7 | `_shared`, `eventos-inbox`, `eventos-despachante`, `sql` | `tarefas-inbox` e `tarefas-api` são publicadas fora da trava: incluir as duas pastas |
+| Supply | 0.20.1 | `src`, `_shared`, `tarefas-inbox`, `tarefas-api`, `sql` | **não** copiar `eventos-inbox` nem `eventos-despachante`: são versões próprias |
+| Loggi | 0.20.1 | `_shared` | depois da cópia, rodar `scripts/promo-tarefas-overlay.mjs` do Loggi |
+| Lalamove | 0.20.1 | `_shared`, `eventos-inbox`, `sql` | acrescentar `edge/eventos-despachante`: hoje ele não tem como enviar |
+| Departamento Pessoal | 0.20.1 | `_shared`, `eventos-inbox`, `eventos-despachante`, `sql` | nenhum |
+| Fast | 0.20.1 | idem | nenhum |
+| Hello | 0.19.28 | `_shared`, `eventos-despachante`, `sql` | acrescentar `edge/eventos-inbox` só quando for receber |
+| Gifts | 0.19.28 | `_shared`, `eventos-despachante`, `eventos-inbox`, `sql` | não aplicar a migration `20261226143000` |
+| Zapp | 0.19.26 | todas | telas mudam (3 arquivos desde a 0.19.26): conferir o quadro de tarefas |
+| Singu | 0.15.5 | `_shared`, `eventos-inbox`, `eventos-despachante`, `sql` | entrega #1031 trazia a 0.20.1: trocar pela 0.23.0 |
+
+Não é cópia simples, é Claude: **Champions** (funções da 0.15.1 com quatro arquivos alterados e sem trava), **Fator X** (fila própria incompatível), **Promo 360** e **Task Gifts** (entrada própria; o Task Gifts precisa aceitar `kit.rota.teste`).
+
+## Parte B: banco (Claude, com ensaio em banco descartável)
+
+Migration nova em cada sistema, na ordem **acessos, eventos, tarefas, semente**, só os que ele já usa. O modelo é reaplicável. Quem não tem tarefas aplica só eventos.
+
+| Sistema | O que muda no banco | O que confirmar |
+|---|---|---|
+| Design, Loggi, Lalamove, Departamento Pessoal, Fast | eventos | `evento_inbox_sem_tratador` passa a mostrar o que chega e ninguém trata |
+| Hello, Gifts | eventos (o Gifts tem também tarefas) | publicar passa a devolver texto: quem guarda em `uuid` quebra |
+| Estoki, Finance, Supply | acessos, eventos, tarefas, semente | manter o `eventos_tratador_do_sistema` do Estoki e do Finance; o Supply tem entrada própria |
+| Zapp | acessos, eventos, tarefas, semente **na mesma transação** | declarar `eventos_tratador_do_sistema` chamando os tratadores de colaborador e de pedido |
+| Singu | eventos inteiro | nomes do kit que ele já usa (`trg_evento_inbox_processar`, `eventos_destino_salvar`, `eventos_destino_ativar`): renomear antes, como na #1031; declarar o tratador do sistema |
+| Champions | eventos; para receber as regras, também acessos, tarefas e semente | o tratador próprio só conhece `ligacao.registrada` |
+| Fator X | trocar a fila própria | ler vendedor em `dp_colaborador_id` e `dp_sdr_colaborador_id` |
+
+**Prova, igual para todos:** migration aplicada duas vezes no banco descartável; depois, no real, `eventos_rota_testar('<sistema>')` com `evento_rota_saude` = `ok`, e `evento_fila_motivos` sem linha ou só com `sem_tratador` explicado.
+
+## Parte C: quem publica o quê (depois da parte B)
+
+| Sistema | Passar a publicar | Observação |
+|---|---|---|
+| Champions | `pedido.formalizado` **v2** no lugar da v1 e do `pedido.criado`; `pedido.dados_incompletos` quando faltar dado; `os.aberta`, `lead.atribuido`, `credito.solicitado`, `pedido.decisao_*`, `comissao.apurada`, `devolucao.solicitada` | faltam no banco dele o vendedor no DP, o endereço de entrega e os ids do Gifts por item. **Não** reenviar o acumulado |
+| Singu | `lead.criado`, `singu.consentimento.alterado`, `singu.carteira.transferida` | receber `lead.captado` e `interacao.registrada` |
+| Hello | `lead.captado` no lugar de `contato.criado` | contato é do Singu |
+| Zapp, Fuxico | `interacao.registrada`, `mensagem.status`, `lead.captado` | |
+| Gifts | `layout.solicitado`; exceção com `tipo` `desconto` e `pedido_minimo` | |
+| Design | `os.fechada` com `execucao`; `layout.entregue`, `primeira_peca.decidida` | |
+| Supply | `primeira_peca.registrada` (fornecedor); trocar a R-16 antiga (`pedido.criado`) pela da semente | uma por vez, senão o item é cotado em dobro |
+| Fast | `gravacao.concluida`, `manuseio.concluido`, `primeira_peca.*` pelo kit, com ids do pedido e do item | hoje saem por webhook próprio |
+| Estoki | `pedido.completo`, `romaneio.pronto`, `devolucao.recebida` | |
+| Finance | `credito.decidido`, `nf.autorizada` com `remessa_id`, `titulo.pago`, `aviso.financeiro.boleto`, `pagamento.estornado` | |
+| Loggi | `corrida.solicitada`; ouvir `pedido.formalizado` no lugar de `pedido.aprovado`, que não existe | ligar a entrada do pedido espera o dono (também no Estoki) |
+| Lalamove | já escreve `corrida.status` no formato do contrato; falta acrescentar os ids do Loggi e o custo | |
+| Departamento Pessoal | já publica cargo e férias; falta o telefone corporativo no recorte | defeito dele: `ferias.iniciada` nunca sai, porque espera `em_andamento` e o banco usa `em_gozo`. O kit já cobre por `ferias.alterada` |
+| Sicoob | `pedido_portal.criado` | entra no kit já nesta versão |
+
+## Regras de tarefa por sistema
+
+`select public.tarefas_regras_semear('<sistema>');` e, para cada regra, ler `antes_de_ligar` em `select public.tarefas_regras_semente('<sistema>');`.
+
+| Sistema | Regras |
+|---|---|
+| champions | R-03, 04, 06b, 07, 08, 10, 11, 12, 19a, 19c, 30a |
+| finance | R-01 (4 linhas, já ligada lá), 09, 13, 28, 30b, 31 |
+| supply | R-02, 17, 22 (já ligadas lá), 16 |
+| design | R-05, 06a, 15, 19b |
+| estoki | R-21, 23, 27b, 29a |
+| loggi | R-14, 20, 27a, 29b |
+| fast | R-18, 25, 26 |
+
+- A regra 24 (saldo do fabricado) é a própria R-01 "aguardando gatilho".
+- Em 18 regras o aviso que abre ou fecha a tarefa sai do próprio sistema dono dela: nesses casos, cadastrar um destino do sistema para a **própria** `tarefas-inbox`.
+- Papel usado nas regras (`coordenador_comercial`, `coordenador_criacao`, `coordenador_arte_final`, `coordenador_gravacao`, `analista_credito`, `analista_financeiro`, `diretora_financeira`) precisa de ocupante em `acesso_papeis`; sem ocupante, a tarefa fica na fila do time e o coordenador é avisado.
+- Volta: `tarefas_regras_ligar('<sistema>', array['R-20'], false)`.

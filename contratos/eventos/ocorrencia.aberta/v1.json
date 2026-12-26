@@ -59,6 +59,11 @@
         "aberta_em": {
           "type": "string",
           "format": "date-time"
+        },
+        "compra_numero": {
+          "type": "string",
+          "minLength": 1,
+          "description": "numero da compra (OC) como as pessoas falam, para o titulo da tarefa"
         }
       },
       "additionalProperties": true

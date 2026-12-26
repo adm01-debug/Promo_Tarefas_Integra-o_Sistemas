@@ -18,8 +18,12 @@
  *   - o pacote `edge/_shared/promo-tarefas/contratos.gerado.ts` esta velho em
  *     relacao a `contratos/` (a edge nao le disco; ela usa esse pacote);
  *   - uma versao marcada `descontinuado` nao diz quando sai nem por qual versao
- *     registrada do mesmo tipo e trocada (`descontinuado_invalido`). A versao
- *     descontinuada continua aceita: so os receptores avisam (versionamento.ts).
+ *     registrada e trocada (`descontinuado_invalido`): versao maior do mesmo tipo
+ *     ou, com `substituto_tipo`, versao de OUTRO tipo que cobre o mesmo fato. A
+ *     versao descontinuada continua aceita: so os receptores avisam (versionamento.ts);
+ *   - contrato sem exemplo valido e invalido em `contratos/exemplos/` que nao
+ *     esteja na lista (que so encolhe) `sem-exemplo.json`. Quem confere o exemplo
+ *     contra o esquema e `scripts/exemplos-contrato.test.mjs`.
  *
  * Uso:
  *   node scripts/check-contratos.mjs              # confere
@@ -119,11 +123,16 @@ function dataValida(texto) {
 function motivoDaDescontinuacao(e, vistos) {
   const d = e.descontinuado;
   if (d === null || typeof d !== 'object' || Array.isArray(d)) return 'tem de ser objeto { desde, remover_apos, substituto }';
-  const sobra = Object.keys(d).filter((k) => !['desde', 'remover_apos', 'substituto'].includes(k));
+  const sobra = Object.keys(d).filter((k) => !['desde', 'remover_apos', 'substituto', 'substituto_tipo'].includes(k));
   if (sobra.length) return `campo desconhecido '${sobra[0]}'`;
   if (!dataValida(d.desde)) return "'desde' tem de ser data AAAA-MM-DD";
   if (!dataValida(d.remover_apos)) return "'remover_apos' tem de ser data AAAA-MM-DD";
   if (d.remover_apos <= d.desde) return "'remover_apos' tem de ser depois de 'desde'";
+  if (d.substituto_tipo !== undefined) {
+    if (typeof d.substituto_tipo !== 'string' || d.substituto_tipo === e.tipo) return "'substituto_tipo' tem de ser outro tipo";
+    if (!vistos.has(`${d.substituto_tipo}@${d.substituto}`)) return `substituto ${d.substituto_tipo} v${d.substituto} nao esta registrado`;
+    return null;
+  }
   if (!Number.isInteger(d.substituto) || d.substituto <= e.versao) return "'substituto' tem de ser versao maior que a descontinuada";
   if (!vistos.has(`${e.tipo}@${d.substituto}`)) return `substituto v${d.substituto} nao esta registrado`;
   return null;
@@ -153,8 +162,10 @@ function gerarPacote(registro, esquemas) {
     '  desde: string;',
     '  /** AAAA-MM-DD: data prometida para a saida (cabecalho Sunset). */',
     '  remover_apos: string;',
-    '  /** Versao do mesmo tipo que substitui esta. */',
+    '  /** Versao que substitui esta: do mesmo tipo ou, com `substituto_tipo`, do outro. */',
     '  substituto: number;',
+    '  /** Outro tipo que passou a cobrir o mesmo fato (ex.: pedido.criado -> pedido.formalizado). */',
+    '  substituto_tipo?: string;',
     '}',
     '',
     'export interface Registro {',
@@ -252,6 +263,27 @@ export function verificar(raiz) {
         const m = /^v(\d+)\.json$/.exec(arquivo);
         if (!m) { problemas.push(`arquivo_fora_do_padrao contratos/eventos/${tipo}/${arquivo}`); continue; }
         if (!vistos.has(`${tipo}@${Number(m[1])}`)) problemas.push(`schema_sem_registro ${tipo} v${m[1]}`);
+      }
+    }
+  }
+
+  // Exemplo valido e invalido por contrato (0.23.0). Quem ainda nao tem esta na lista.
+  const dirExemplos = path.join(dirContratos, 'exemplos');
+  if (fs.existsSync(dirExemplos)) {
+    const caminhoLista = path.join(dirExemplos, 'sem-exemplo.json');
+    const semExemplo = new Set(fs.existsSync(caminhoLista) ? JSON.parse(fs.readFileSync(caminhoLista, 'utf8')).contratos : []);
+    for (const chave of vistos) {
+      const [tipo, versao] = chave.split('@');
+      const tem = fs.existsSync(path.join(dirExemplos, tipo, `v${versao}.json`));
+      if (!tem && !semExemplo.has(chave)) problemas.push(`sem_exemplo ${chave} (crie contratos/exemplos/${tipo}/v${versao}.json)`);
+      if (tem && semExemplo.has(chave)) problemas.push(`exemplo_ja_existe ${chave} (tire de contratos/exemplos/sem-exemplo.json)`);
+    }
+    for (const chave of semExemplo) if (!vistos.has(chave)) problemas.push(`sem_exemplo_desconhecido ${chave}`);
+    for (const tipo of fs.readdirSync(dirExemplos)) {
+      if (tipo === 'sem-exemplo.json') continue;
+      for (const arquivo of fs.readdirSync(path.join(dirExemplos, tipo))) {
+        const m = /^v(\d+)\.json$/.exec(arquivo);
+        if (!m || !vistos.has(`${tipo}@${m[1]}`)) problemas.push(`exemplo_sem_registro contratos/exemplos/${tipo}/${arquivo}`);
       }
     }
   }

@@ -336,9 +336,11 @@ Deno.test('tratador do sistema vira o padrão da inbox: falha dele não é carim
     const bom = await receber('dominio.fato', { valor: '10' });
     assertEquals(await estado(bom), { processado: true, erro: null });
 
-    // O que não é do domínio segue para o kit de tarefas pelo próprio tratador.
+    // O que não é do domínio segue para o kit de tarefas pelo próprio tratador. Tipo que
+    // ninguém usa não é erro nem processado: fica guardado com motivo (0.23.0).
     const outro = await receber('tipo.sem.regra', { x: 1 });
-    assertEquals(await estado(outro), { processado: true, erro: null });
+    assertEquals(await estado(outro), { processado: false, erro: null });
+    assertEquals((await destino.query('select motivo from public.evento_inbox where evento_id = $1', [outro])).rows[0].motivo, 'sem_tratador');
 
     // Carga por fora do eventos_receber (gatilho) usa o mesmo tratador.
     const direto = crypto.randomUUID();

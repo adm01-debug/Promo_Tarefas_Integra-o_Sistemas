@@ -61,6 +61,11 @@
           "minLength": 10,
           "format": "date",
           "description": "primeiro dia em que o material pode ser coletado no fornecedor, em AAAA-MM-DD"
+        },
+        "compra_numero": {
+          "type": "string",
+          "minLength": 1,
+          "description": "numero da compra (OC) como as pessoas falam, para o titulo da tarefa"
         }
       },
       "additionalProperties": false
