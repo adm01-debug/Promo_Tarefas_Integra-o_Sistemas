@@ -8,13 +8,19 @@
     },
     "dados": {
       "pedido_numero": "C1-597",
-      "assunto": "alteracao",
-      "decisao": "recusada",
+      "assunto": "envio_parcial",
+      "decisao": "aprovada",
       "tomada_em": "2027-01-11T13:00:00Z",
+      "itens": [
+        {
+          "champions_item_id": "00000006-0000-4000-8000-000000000000",
+          "quantidade": 200
+        }
+      ],
       "decisoes": [
         {
-          "area": "compras",
-          "aprovou": false,
+          "area": "comercial",
+          "aprovou": true,
           "decidida_em": "2027-01-11T13:00:00Z"
         }
       ]

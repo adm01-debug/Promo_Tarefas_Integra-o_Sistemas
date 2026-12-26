@@ -27,10 +27,10 @@ function caminhoSchema(dir, tipo) {
   return path.join(dir, `contratos/eventos/${tipo}/v1.json`);
 }
 
-test('o repo está coerente: nenhum problema e 97 contratos (64 até a 0.22.0 + 33 da 0.23.0, cada um com exemplo)', () => {
+test('o repo está coerente: nenhum problema e 98 contratos (64 até a 0.22.0, 33 da 0.23.0 e 1 da 0.23.1, cada um com exemplo)', () => {
   const r = verificar(RAIZ);
   assert.deepEqual(r.problemas, []);
-  assert.equal(r.tipos, 97);
+  assert.equal(r.tipos, 98);
 });
 
 test('ponte de tarefas: 4 contratos novos para o Task Gifts e o Zapp, com chave; v1 intocada', () => {
@@ -153,6 +153,22 @@ test('campo obrigatório novo na mesma versão é incompatível', () => {
   );
 });
 
+test('obrigatório dentro de lista nova: passa se a lista é opcional, reprova se ela é obrigatória', () => {
+  const dir = copia();
+  const alvo = caminhoSchema(dir, 'compra.emitida');
+  const schema = JSON.parse(fs.readFileSync(alvo, 'utf8'));
+  schema.properties.dados.properties.volumes = {
+    type: 'array',
+    items: { type: 'object', required: ['peso'], properties: { peso: { type: 'number' } }, additionalProperties: false },
+  };
+  fs.writeFileSync(alvo, JSON.stringify(schema, null, 2));
+  assert.deepEqual(verificar(dir).problemas.filter((p) => p.startsWith('incompativel')), []);
+
+  schema.properties.dados.required.push('volumes');
+  fs.writeFileSync(alvo, JSON.stringify(schema, null, 2));
+  assert.ok(verificar(dir).problemas.some((p) => p.startsWith('incompativel compra.emitida@1') && p.includes('volumes')));
+});
+
 test('propriedade que desaparece na mesma versão é incompatível', () => {
   const dir = copia();
   const alvo = caminhoSchema(dir, 'pedido.entregue');
@@ -206,7 +222,7 @@ test('propriedade opcional nova na mesma versão é compatível', () => {
 test('o script sai 0 no repo e 1 com o tipo no stderr quando falta o schema', () => {
   const ok = spawnSync(process.execPath, ['scripts/check-contratos.mjs'], { cwd: RAIZ, encoding: 'utf8' });
   assert.equal(ok.status, 0, ok.stderr);
-  assert.match(ok.stdout, /97 contrato\(s\) conferido\(s\)/);
+  assert.match(ok.stdout, /98 contrato\(s\) conferido\(s\)/);
 
   const dir = copia();
   fs.cpSync(path.join(RAIZ, 'scripts'), path.join(dir, 'scripts'), { recursive: true });

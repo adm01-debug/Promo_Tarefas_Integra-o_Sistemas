@@ -295,8 +295,13 @@ export function verificar(raiz) {
     for (const [chave, antes] of Object.entries(lock)) {
       const agora = digitais[chave];
       if (!agora) { problemas.push(`contrato_removido ${chave} (remover tipo exige subir versao)`); continue; }
+      // Obrigatorio DENTRO de uma propriedade nova e opcional nao quebra ninguem: quem
+      // emitia antes nao manda a propriedade. Se a propria propriedade for obrigatoria, quebra.
+      const emOpcionalNova = (campo) => agora.propriedades.some((p) =>
+        (campo.startsWith(`${p}.`) || campo.startsWith(`${p}[]`)) &&
+        !antes.propriedades.includes(p) && !agora.obrigatorios.includes(p));
       for (const campo of agora.obrigatorios) {
-        if (!antes.obrigatorios.includes(campo)) {
+        if (!antes.obrigatorios.includes(campo) && !emOpcionalNova(campo)) {
           problemas.push(`incompativel ${chave}: obrigatorio novo '${campo}' na mesma versao`);
         }
       }

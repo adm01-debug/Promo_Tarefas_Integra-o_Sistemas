@@ -1051,6 +1051,17 @@
       "schema": "contratos/eventos/comissao.apurada/v1.json"
     },
     {
+      "tipo": "comissao.percentual.definido",
+      "versao": 1,
+      "evento_matriz": 0,
+      "dono": "Departamento_Pessoal_V3",
+      "destinos": [
+        "Promo_Champions_V2.1"
+      ],
+      "chave_negocio": "colaborador:{dp_colaborador_id}:comissao:{definido_em}",
+      "schema": "contratos/eventos/comissao.percentual.definido/v1.json"
+    },
+    {
       "tipo": "corrida.solicitada",
       "versao": 1,
       "evento_matriz": 19,
