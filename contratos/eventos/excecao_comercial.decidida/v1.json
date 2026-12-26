@@ -47,8 +47,11 @@
           "type": "string",
           "enum": [
             "frete",
-            "prazo"
-          ]
+            "prazo",
+            "desconto",
+            "pedido_minimo"
+          ],
+          "description": "desconto acima da alcada do vendedor e orcamento abaixo do pedido minimo entraram na 0.23.0"
         },
         "decisao": {
           "type": "string",
@@ -69,6 +72,15 @@
           "type": "string",
           "minLength": 1,
           "description": "codigo do motivo da decisao (nunca texto livre)"
+        },
+        "percentual_aprovado": {
+          "type": "number",
+          "minimum": 0,
+          "description": "percentual, quando tipo = desconto"
+        },
+        "orcamento_numero": {
+          "type": "string",
+          "minLength": 1
         }
       },
       "additionalProperties": false

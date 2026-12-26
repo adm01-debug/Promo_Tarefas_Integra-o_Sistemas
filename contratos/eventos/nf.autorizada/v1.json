@@ -77,6 +77,15 @@
         "modo_fiscal": {
           "type": "string",
           "minLength": 1
+        },
+        "despacho_limite": {
+          "type": "string",
+          "format": "date",
+          "description": "data-limite de despacho do pedido, quando o Finance ja a recebeu; vira o prazo das tarefas de despacho e transporte (regra 29)"
+        },
+        "pedido_numero": {
+          "type": "string",
+          "minLength": 1
         }
       },
       "additionalProperties": true

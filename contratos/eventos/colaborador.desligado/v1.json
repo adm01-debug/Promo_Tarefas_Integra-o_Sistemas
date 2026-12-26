@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "promo-tarefas/contratos/eventos/colaborador.desligado/v1",
   "title": "DP V3 desligou (ou removeu) um colaborador (evento #39)",
-  "description": "Dono: Departamento_Pessoal_V3. Sai em dois casos: status virou 'desligado' (chave dp:colaborador:<id>:desligado:<data>) ou a linha foi apagada (chave dp:colaborador:<id>:removido, com ativo=false e motivo='removido'). Gancho de negocio: quem consome revoga acesso e fecha tarefa aberta do colaborador. Conferido contra o produtor em producao: Departamento_Pessoal_V3/supabase/migrations/20261207130100_colaborador_eventos_e_leitura.sql — recorte publico em :70-94 (colaborador_contrato) e publicacao em :162 (eventos_publicar). Nulabilidade lida no DDL do mesmo repositorio (20250102000000_dp_production.sql e os ALTER TABLE posteriores). O recorte NAO leva CPF, salario, endereco, telefone, conta nem PIX. NULABILIDADE: `required` neste kit significa NAO-NULO (edge/_shared/promo-tarefas/contrato.ts:82-85), por isso so entram aqui os campos que o DDL garante nao-nulos; os outros vem na mesma chave com valor nulo.",
+  "description": "Dono: Departamento_Pessoal_V3. Sai em dois casos: status virou 'desligado' (chave dp:colaborador:<id>:desligado:<data>) ou a linha foi apagada (chave dp:colaborador:<id>:removido, com ativo=false e motivo='removido'). Gancho de negocio: quem consome revoga acesso e fecha tarefa aberta do colaborador. Conferido contra o produtor em producao: Departamento_Pessoal_V3/supabase/migrations/20261207130100_colaborador_eventos_e_leitura.sql — recorte publico em :70-94 (colaborador_contrato) e publicacao em :162 (eventos_publicar). Nulabilidade lida no DDL do mesmo repositorio (20250102000000_dp_production.sql e os ALTER TABLE posteriores). O recorte NAO leva CPF, salario, endereco, telefone pessoal, conta nem PIX. NULABILIDADE: `required` neste kit significa NAO-NULO (edge/_shared/promo-tarefas/contrato.ts:82-85), por isso so entram aqui os campos que o DDL garante nao-nulos; os outros vem na mesma chave com valor nulo.",
   "type": "object",
   "required": [
     "ids",
@@ -45,7 +45,6 @@
         "atualizado_em",
         "cargo",
         "colaborador_id",
-        "data_admissao",
         "departamento"
       ],
       "additionalProperties": true,
@@ -100,9 +99,10 @@
             "ferias",
             "afastado",
             "desligado",
-            "admissao"
+            "admissao",
+            "pendente"
           ],
-          "description": "colaboradores.status; mesmo dominio do CHECK da coluna. Nullable porque a coluna tem DEFAULT e nao NOT NULL."
+          "description": "colaboradores.status. 'pendente' = cadastro que o RH ainda vai completar; a pessoa ja trabalha e vem com ativo = true (DP 20261225130000)."
         },
         "ativo": {
           "type": [
@@ -119,9 +119,12 @@
           "description": "colaboradores.tipo_contrato; coluna nullable."
         },
         "data_admissao": {
-          "type": "string",
+          "type": [
+            "string",
+            "null"
+          ],
           "minLength": 10,
-          "description": "AAAA-MM-DD. Coluna NOT NULL, por isso nunca nulo (o validador do kit so confere uuid e date-time)."
+          "description": "AAAA-MM-DD; nulo enquanto o cadastro esta incompleto (a coluna deixou de ser NOT NULL no DP em 20261225130000)."
         },
         "data_desligamento": {
           "type": [
@@ -195,6 +198,14 @@
             "minLength": 1
           },
           "description": "Chaves do recorte publico cujo valor mudou, em ordem alfabetica. So existe quando o evento veio de um UPDATE."
+        },
+        "telefone": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "minLength": 10,
+          "description": "Telefone CORPORATIVO, so digitos, nunca o pessoal (dono, 15/12/2026: o DP e a fonte). Ausente ate o DP passar a mandar."
         }
       }
     }
