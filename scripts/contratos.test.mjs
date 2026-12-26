@@ -27,10 +27,10 @@ function caminhoSchema(dir, tipo) {
   return path.join(dir, `contratos/eventos/${tipo}/v1.json`);
 }
 
-test('o repo está coerente: nenhum problema e 64 contratos (35 v1 de antes + 4 da ponte de tarefas + compra.emitida v2 + singu.carteira.transferida + tarefa.aviso e tarefa.solicitada dos robôs + orcamento.enviado e pedido.formalizado + calendario.feriado.alterado e cliente.sinalizou_fechamento + frete_final.apurado + pedido.prazo_iniciado, despacho.data_confirmada e excecao_comercial.solicitada/decidida + cliente.respondeu + compra.coleta_autorizada e recebimento.conferido + ocorrencia.resolvida + empresa.criada/atualizada, responsavel.alterado e contato.criado/atualizado do Singu + ligacao.registrada do Hello + conversa.aberta do Zapp + kit.rota.teste)', () => {
+test('o repo está coerente: nenhum problema e 97 contratos (64 até a 0.22.0 + 33 da 0.23.0, cada um com exemplo)', () => {
   const r = verificar(RAIZ);
   assert.deepEqual(r.problemas, []);
-  assert.equal(r.tipos, 64);
+  assert.equal(r.tipos, 97);
 });
 
 test('ponte de tarefas: 4 contratos novos para o Task Gifts e o Zapp, com chave; v1 intocada', () => {
@@ -206,7 +206,7 @@ test('propriedade opcional nova na mesma versão é compatível', () => {
 test('o script sai 0 no repo e 1 com o tipo no stderr quando falta o schema', () => {
   const ok = spawnSync(process.execPath, ['scripts/check-contratos.mjs'], { cwd: RAIZ, encoding: 'utf8' });
   assert.equal(ok.status, 0, ok.stderr);
-  assert.match(ok.stdout, /64 contrato\(s\) conferido\(s\)/);
+  assert.match(ok.stdout, /97 contrato\(s\) conferido\(s\)/);
 
   const dir = copia();
   fs.cpSync(path.join(RAIZ, 'scripts'), path.join(dir, 'scripts'), { recursive: true });
@@ -263,4 +263,26 @@ test('a versao mais nova de um tipo nao pode ser descontinuada sem substituta re
   marcar(dir, 'tarefa.concluida', 2, { desde: '2026-12-01', remover_apos: '2027-06-30', substituto: 3 });
   const r = verificar(dir);
   assert.ok(r.problemas.some((p) => p.includes('descontinuado_invalido tarefa.concluida@2')), r.problemas.join(' | '));
+});
+
+test('substituto de outro tipo: aceito quando registrado, recusado quando nao existe ou e o proprio tipo', () => {
+  const marca = (substituto_tipo, substituto) => ({ desde: '2026-12-01', remover_apos: '2027-06-30', substituto, substituto_tipo });
+  const problemas = (m) => {
+    const dir = copia();
+    marcar(dir, 'os.aberta', 1, m);
+    return verificar(dir).problemas.filter((p) => p.startsWith('descontinuado_invalido'));
+  };
+  assert.deepEqual(problemas(marca('pedido.formalizado', 2)), []);
+  assert.match(problemas(marca('pedido.formalizado', 9))[0], /substituto pedido\.formalizado v9 nao esta registrado/);
+  assert.match(problemas(marca('os.aberta', 1))[0], /'substituto_tipo' tem de ser outro tipo/);
+});
+
+test('contrato sem exemplo e reprovado, e a lista de quem falta so encolhe', () => {
+  const dir = copia();
+  fs.rmSync(path.join(dir, 'contratos/exemplos/lead.criado'), { recursive: true });
+  assert.ok(verificar(dir).problemas.some((p) => p.startsWith('sem_exemplo lead.criado@1')));
+  const lista = path.join(dir, 'contratos/exemplos/sem-exemplo.json');
+  const atual = JSON.parse(fs.readFileSync(lista, 'utf8'));
+  fs.writeFileSync(lista, JSON.stringify({ ...atual, contratos: [...atual.contratos, 'lead.atribuido@1'] }));
+  assert.ok(verificar(dir).problemas.some((p) => p.startsWith('exemplo_ja_existe lead.atribuido@1')));
 });

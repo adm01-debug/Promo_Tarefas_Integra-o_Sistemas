@@ -133,7 +133,6 @@
       "colaborador.atualizado.dados.campos_alterados",
       "colaborador.atualizado.dados.cargo",
       "colaborador.atualizado.dados.colaborador_id",
-      "colaborador.atualizado.dados.data_admissao",
       "colaborador.atualizado.dados.departamento",
       "colaborador.atualizado.ids",
       "colaborador.atualizado.ids.dp_colaborador_id"
@@ -159,6 +158,7 @@
       "colaborador.atualizado.dados.nome",
       "colaborador.atualizado.dados.nome_social",
       "colaborador.atualizado.dados.status",
+      "colaborador.atualizado.dados.telefone",
       "colaborador.atualizado.dados.tipo_contrato",
       "colaborador.atualizado.ids",
       "colaborador.atualizado.ids.dp_cargo_id",
@@ -172,7 +172,8 @@
         "afastado",
         "ativo",
         "desligado",
-        "ferias"
+        "ferias",
+        "pendente"
       ]
     }
   },
@@ -182,7 +183,6 @@
       "colaborador.criado.dados.atualizado_em",
       "colaborador.criado.dados.cargo",
       "colaborador.criado.dados.colaborador_id",
-      "colaborador.criado.dados.data_admissao",
       "colaborador.criado.dados.departamento",
       "colaborador.criado.ids",
       "colaborador.criado.ids.dp_colaborador_id"
@@ -207,6 +207,7 @@
       "colaborador.criado.dados.nome",
       "colaborador.criado.dados.nome_social",
       "colaborador.criado.dados.status",
+      "colaborador.criado.dados.telefone",
       "colaborador.criado.dados.tipo_contrato",
       "colaborador.criado.ids",
       "colaborador.criado.ids.dp_cargo_id",
@@ -220,7 +221,8 @@
         "afastado",
         "ativo",
         "desligado",
-        "ferias"
+        "ferias",
+        "pendente"
       ]
     }
   },
@@ -230,7 +232,6 @@
       "colaborador.desligado.dados.atualizado_em",
       "colaborador.desligado.dados.cargo",
       "colaborador.desligado.dados.colaborador_id",
-      "colaborador.desligado.dados.data_admissao",
       "colaborador.desligado.dados.departamento",
       "colaborador.desligado.ids",
       "colaborador.desligado.ids.dp_colaborador_id"
@@ -257,6 +258,7 @@
       "colaborador.desligado.dados.nome",
       "colaborador.desligado.dados.nome_social",
       "colaborador.desligado.dados.status",
+      "colaborador.desligado.dados.telefone",
       "colaborador.desligado.dados.tipo_contrato",
       "colaborador.desligado.ids",
       "colaborador.desligado.ids.dp_cargo_id",
@@ -273,7 +275,8 @@
         "afastado",
         "ativo",
         "desligado",
-        "ferias"
+        "ferias",
+        "pendente"
       ]
     }
   },
@@ -292,6 +295,7 @@
     "propriedades": [
       "coleta.realizada.dados",
       "coleta.realizada.dados.coletado_em",
+      "coleta.realizada.dados.compra_numero",
       "coleta.realizada.dados.itens",
       "coleta.realizada.dados.itens[].champions_item_id",
       "coleta.realizada.dados.itens[].peso_kg",
@@ -651,6 +655,8 @@
     "propriedades": [
       "gravacao.concluida.dados",
       "gravacao.concluida.dados.concluido_em",
+      "gravacao.concluida.dados.item_nome",
+      "gravacao.concluida.dados.pedido_numero",
       "gravacao.concluida.dados.quantidade",
       "gravacao.concluida.dados.refugo",
       "gravacao.concluida.ids",
@@ -726,6 +732,8 @@
     "propriedades": [
       "manuseio.concluido.dados",
       "manuseio.concluido.dados.concluido_em",
+      "manuseio.concluido.dados.item_nome",
+      "manuseio.concluido.dados.pedido_numero",
       "manuseio.concluido.dados.quantidade",
       "manuseio.concluido.dados.volumes",
       "manuseio.concluido.ids",
@@ -753,8 +761,11 @@
       "nf.autorizada.dados.autorizada_em",
       "nf.autorizada.dados.chave",
       "nf.autorizada.dados.danfe_url",
+      "nf.autorizada.dados.despacho_limite",
       "nf.autorizada.dados.modo_fiscal",
       "nf.autorizada.dados.numero",
+      "nf.autorizada.dados.pedido_numero",
+      "nf.autorizada.dados.remessa_id",
       "nf.autorizada.dados.serie",
       "nf.autorizada.dados.valor_total",
       "nf.autorizada.ids",
@@ -779,6 +790,7 @@
     "propriedades": [
       "ocorrencia.aberta.dados",
       "ocorrencia.aberta.dados.aberta_em",
+      "ocorrencia.aberta.dados.compra_numero",
       "ocorrencia.aberta.dados.motivo",
       "ocorrencia.aberta.dados.ocorrencia_id",
       "ocorrencia.aberta.dados.quantidade_divergente",
@@ -831,7 +843,9 @@
     ],
     "propriedades": [
       "os.aberta.dados",
+      "os.aberta.dados.item_nome",
       "os.aberta.dados.observacoes",
+      "os.aberta.dados.pedido_numero",
       "os.aberta.dados.prazo",
       "os.aberta.dados.tecnica",
       "os.aberta.ids",
@@ -860,6 +874,7 @@
       "os.fechada.dados.aprovado_em",
       "os.fechada.dados.arte_url",
       "os.fechada.dados.cores",
+      "os.fechada.dados.execucao",
       "os.fechada.dados.mockup_url",
       "os.fechada.dados.pedido_numero",
       "os.fechada.ids",
@@ -869,7 +884,12 @@
       "os.fechada.ids.fast_ordem_id",
       "os.fechada.ids.gifts_area_id"
     ],
-    "enums": {}
+    "enums": {
+      "os.fechada.dados.execucao": [
+        "externa",
+        "interna"
+      ]
+    }
   },
   "pagamento.efetuado@1": {
     "obrigatorios": [
@@ -884,6 +904,7 @@
     "propriedades": [
       "pagamento.efetuado.dados",
       "pagamento.efetuado.dados.chave_pix_id",
+      "pagamento.efetuado.dados.compra_numero",
       "pagamento.efetuado.dados.comprovante",
       "pagamento.efetuado.dados.pagamento_id",
       "pagamento.efetuado.dados.pago_em",
@@ -1116,6 +1137,7 @@
       "pedido.despachado.dados.itens",
       "pedido.despachado.dados.itens[].champions_item_id",
       "pedido.despachado.dados.itens[].quantidade",
+      "pedido.despachado.dados.pedido_numero",
       "pedido.despachado.dados.rastreio",
       "pedido.despachado.dados.remessa_id",
       "pedido.despachado.dados.transportadora",
@@ -1150,6 +1172,7 @@
       "pedido.entregue.dados.itens",
       "pedido.entregue.dados.itens[].champions_item_id",
       "pedido.entregue.dados.itens[].quantidade",
+      "pedido.entregue.dados.pedido_numero",
       "pedido.entregue.dados.recebido_por",
       "pedido.entregue.dados.remessa_id",
       "pedido.entregue.ids",
@@ -1576,7 +1599,10 @@
     "propriedades": [
       "triagem.ok.dados",
       "triagem.ok.dados.aprovado_em",
+      "triagem.ok.dados.compra_numero",
+      "triagem.ok.dados.item_nome",
       "triagem.ok.dados.lote",
+      "triagem.ok.dados.pedido_numero",
       "triagem.ok.dados.quantidade_aprovada",
       "triagem.ok.dados.quantidade_recebida",
       "triagem.ok.ids",
@@ -1802,6 +1828,8 @@
     "propriedades": [
       "excecao_comercial.solicitada.dados",
       "excecao_comercial.solicitada.dados.motivo_codigo",
+      "excecao_comercial.solicitada.dados.orcamento_numero",
+      "excecao_comercial.solicitada.dados.percentual_solicitado",
       "excecao_comercial.solicitada.dados.solicitado_em",
       "excecao_comercial.solicitada.dados.tipo",
       "excecao_comercial.solicitada.dados.valor_solicitado",
@@ -1812,7 +1840,9 @@
     ],
     "enums": {
       "excecao_comercial.solicitada.dados.tipo": [
+        "desconto",
         "frete",
+        "pedido_minimo",
         "prazo"
       ]
     }
@@ -1833,6 +1863,8 @@
       "excecao_comercial.decidida.dados.decidido_em",
       "excecao_comercial.decidida.dados.decisao",
       "excecao_comercial.decidida.dados.motivo_codigo",
+      "excecao_comercial.decidida.dados.orcamento_numero",
+      "excecao_comercial.decidida.dados.percentual_aprovado",
       "excecao_comercial.decidida.dados.tipo",
       "excecao_comercial.decidida.dados.valor_aprovado",
       "excecao_comercial.decidida.ids",
@@ -1846,7 +1878,9 @@
         "recusada"
       ],
       "excecao_comercial.decidida.dados.tipo": [
+        "desconto",
         "frete",
+        "pedido_minimo",
         "prazo"
       ]
     }
@@ -1883,6 +1917,7 @@
     "propriedades": [
       "compra.coleta_autorizada.dados",
       "compra.coleta_autorizada.dados.autorizada_em",
+      "compra.coleta_autorizada.dados.compra_numero",
       "compra.coleta_autorizada.dados.disponivel_a_partir_de",
       "compra.coleta_autorizada.dados.peso_kg",
       "compra.coleta_autorizada.dados.tipo_coleta",
@@ -1911,6 +1946,7 @@
     "propriedades": [
       "recebimento.conferido.dados",
       "recebimento.conferido.dados.com_divergencia",
+      "recebimento.conferido.dados.compra_numero",
       "recebimento.conferido.dados.conferido_em",
       "recebimento.conferido.dados.quantidade_recebida",
       "recebimento.conferido.dados.volumes_recebidos",
@@ -2153,5 +2189,1599 @@
       "kit.rota.teste.ids.rota_teste_id"
     ],
     "enums": {}
+  },
+  "lead.captado@1": {
+    "obrigatorios": [
+      "lead.captado.dados",
+      "lead.captado.dados.canal",
+      "lead.captado.dados.captado_em",
+      "lead.captado.dados.origem_sistema",
+      "lead.captado.ids",
+      "lead.captado.ids.lead_captado_id"
+    ],
+    "propriedades": [
+      "lead.captado.dados",
+      "lead.captado.dados.aceita_contato",
+      "lead.captado.dados.campanha",
+      "lead.captado.dados.canal",
+      "lead.captado.dados.captado_em",
+      "lead.captado.dados.cidade",
+      "lead.captado.dados.cnpj",
+      "lead.captado.dados.email",
+      "lead.captado.dados.empresa",
+      "lead.captado.dados.nome",
+      "lead.captado.dados.origem_sistema",
+      "lead.captado.dados.telefone",
+      "lead.captado.dados.uf",
+      "lead.captado.ids",
+      "lead.captado.ids.hello_call_session_id",
+      "lead.captado.ids.lead_captado_id",
+      "lead.captado.ids.singu_contato_id",
+      "lead.captado.ids.singu_empresa_id",
+      "lead.captado.ids.zapp_conversa_id"
+    ],
+    "enums": {
+      "lead.captado.dados.canal": [
+        "email",
+        "formulario",
+        "indicacao",
+        "rede_social",
+        "telefone",
+        "whatsapp"
+      ],
+      "lead.captado.dados.origem_sistema": [
+        "fuxico",
+        "hello",
+        "lux",
+        "site",
+        "site_premium",
+        "zapp"
+      ]
+    }
+  },
+  "lead.criado@1": {
+    "obrigatorios": [
+      "lead.criado.dados",
+      "lead.criado.dados.canal",
+      "lead.criado.dados.criado_em",
+      "lead.criado.dados.origem_sistema",
+      "lead.criado.ids",
+      "lead.criado.ids.singu_contato_id",
+      "lead.criado.ids.singu_lead_id"
+    ],
+    "propriedades": [
+      "lead.criado.dados",
+      "lead.criado.dados.campanha",
+      "lead.criado.dados.canal",
+      "lead.criado.dados.cliente_novo",
+      "lead.criado.dados.criado_em",
+      "lead.criado.dados.empresa_nome",
+      "lead.criado.dados.origem_sistema",
+      "lead.criado.ids",
+      "lead.criado.ids.dp_colaborador_id",
+      "lead.criado.ids.lead_captado_id",
+      "lead.criado.ids.singu_contato_id",
+      "lead.criado.ids.singu_empresa_id",
+      "lead.criado.ids.singu_lead_id"
+    ],
+    "enums": {
+      "lead.criado.dados.canal": [
+        "email",
+        "formulario",
+        "indicacao",
+        "rede_social",
+        "telefone",
+        "whatsapp"
+      ],
+      "lead.criado.dados.origem_sistema": [
+        "fuxico",
+        "hello",
+        "lux",
+        "site",
+        "site_premium",
+        "zapp"
+      ]
+    }
+  },
+  "lead.atribuido@1": {
+    "obrigatorios": [
+      "lead.atribuido.dados",
+      "lead.atribuido.dados.atribuicao_id",
+      "lead.atribuido.dados.atribuido_em",
+      "lead.atribuido.dados.criterio",
+      "lead.atribuido.ids",
+      "lead.atribuido.ids.dp_colaborador_id",
+      "lead.atribuido.ids.singu_lead_id"
+    ],
+    "propriedades": [
+      "lead.atribuido.dados",
+      "lead.atribuido.dados.atribuicao_id",
+      "lead.atribuido.dados.atribuido_em",
+      "lead.atribuido.dados.criterio",
+      "lead.atribuido.dados.empresa_nome",
+      "lead.atribuido.ids",
+      "lead.atribuido.ids.dp_colaborador_id",
+      "lead.atribuido.ids.singu_contato_id",
+      "lead.atribuido.ids.singu_empresa_id",
+      "lead.atribuido.ids.singu_lead_id"
+    ],
+    "enums": {
+      "lead.atribuido.dados.criterio": [
+        "carteira",
+        "coordenador",
+        "rodizio"
+      ]
+    }
+  },
+  "interacao.registrada@1": {
+    "obrigatorios": [
+      "interacao.registrada.dados",
+      "interacao.registrada.dados.canal",
+      "interacao.registrada.dados.direcao",
+      "interacao.registrada.dados.ocorrida_em",
+      "interacao.registrada.dados.origem_sistema",
+      "interacao.registrada.ids",
+      "interacao.registrada.ids.interacao_origem_id"
+    ],
+    "propriedades": [
+      "interacao.registrada.dados",
+      "interacao.registrada.dados.assunto",
+      "interacao.registrada.dados.automatica",
+      "interacao.registrada.dados.canal",
+      "interacao.registrada.dados.com_anexo",
+      "interacao.registrada.dados.direcao",
+      "interacao.registrada.dados.duracao_segundos",
+      "interacao.registrada.dados.email",
+      "interacao.registrada.dados.ocorrida_em",
+      "interacao.registrada.dados.origem_sistema",
+      "interacao.registrada.dados.resumo",
+      "interacao.registrada.dados.telefone",
+      "interacao.registrada.ids",
+      "interacao.registrada.ids.champions_pedido_id",
+      "interacao.registrada.ids.conversa_origem_id",
+      "interacao.registrada.ids.dp_colaborador_id",
+      "interacao.registrada.ids.gifts_orcamento_id",
+      "interacao.registrada.ids.interacao_origem_id",
+      "interacao.registrada.ids.singu_contato_id",
+      "interacao.registrada.ids.singu_empresa_id",
+      "interacao.registrada.ids.supply_pedido_compra_id"
+    ],
+    "enums": {
+      "interacao.registrada.dados.canal": [
+        "email",
+        "sms",
+        "whatsapp",
+        "whatsapp_ligacao"
+      ],
+      "interacao.registrada.dados.direcao": [
+        "enviada",
+        "recebida"
+      ],
+      "interacao.registrada.dados.origem_sistema": [
+        "fuxico",
+        "hello",
+        "zapp"
+      ]
+    }
+  },
+  "mensagem.status@1": {
+    "obrigatorios": [
+      "mensagem.status.dados",
+      "mensagem.status.dados.canal",
+      "mensagem.status.dados.ocorrida_em",
+      "mensagem.status.dados.origem_sistema",
+      "mensagem.status.dados.situacao",
+      "mensagem.status.ids",
+      "mensagem.status.ids.mensagem_id"
+    ],
+    "propriedades": [
+      "mensagem.status.dados",
+      "mensagem.status.dados.canal",
+      "mensagem.status.dados.canal_alternativo",
+      "mensagem.status.dados.motivo_codigo",
+      "mensagem.status.dados.ocorrida_em",
+      "mensagem.status.dados.origem_sistema",
+      "mensagem.status.dados.situacao",
+      "mensagem.status.dados.tentativa",
+      "mensagem.status.ids",
+      "mensagem.status.ids.champions_cadencia_id",
+      "mensagem.status.ids.champions_pedido_id",
+      "mensagem.status.ids.gifts_orcamento_id",
+      "mensagem.status.ids.mensagem_id",
+      "mensagem.status.ids.origem_registro_id",
+      "mensagem.status.ids.singu_contato_id",
+      "mensagem.status.ids.singu_empresa_id",
+      "mensagem.status.ids.supply_pedido_compra_id"
+    ],
+    "enums": {
+      "mensagem.status.dados.canal": [
+        "email",
+        "sms",
+        "whatsapp"
+      ],
+      "mensagem.status.dados.canal_alternativo": [
+        "email",
+        "sms",
+        "whatsapp"
+      ],
+      "mensagem.status.dados.motivo_codigo": [
+        "bloqueado",
+        "caixa_cheia",
+        "canal_desligado",
+        "destino_invalido",
+        "erro_do_provedor",
+        "sem_consentimento"
+      ],
+      "mensagem.status.dados.origem_sistema": [
+        "champions",
+        "design",
+        "dp",
+        "estoki",
+        "finance",
+        "fuxico",
+        "gifts",
+        "lalamove",
+        "loggi",
+        "singu",
+        "supply",
+        "zapp"
+      ],
+      "mensagem.status.dados.situacao": [
+        "aberta",
+        "clicada",
+        "descadastro",
+        "entregue",
+        "enviada",
+        "falhou",
+        "respondida"
+      ]
+    }
+  },
+  "singu.consentimento.alterado@1": {
+    "obrigatorios": [
+      "singu.consentimento.alterado.dados",
+      "singu.consentimento.alterado.dados.alterado_em",
+      "singu.consentimento.alterado.dados.canal",
+      "singu.consentimento.alterado.dados.finalidade",
+      "singu.consentimento.alterado.dados.situacao",
+      "singu.consentimento.alterado.ids",
+      "singu.consentimento.alterado.ids.singu_contato_id"
+    ],
+    "propriedades": [
+      "singu.consentimento.alterado.dados",
+      "singu.consentimento.alterado.dados.alterado_em",
+      "singu.consentimento.alterado.dados.canal",
+      "singu.consentimento.alterado.dados.finalidade",
+      "singu.consentimento.alterado.dados.origem",
+      "singu.consentimento.alterado.dados.situacao",
+      "singu.consentimento.alterado.dados.versao_registro",
+      "singu.consentimento.alterado.ids",
+      "singu.consentimento.alterado.ids.singu_contato_id",
+      "singu.consentimento.alterado.ids.singu_empresa_id"
+    ],
+    "enums": {
+      "singu.consentimento.alterado.dados.canal": [
+        "email",
+        "sms",
+        "telefone",
+        "todos",
+        "whatsapp"
+      ],
+      "singu.consentimento.alterado.dados.finalidade": [
+        "marketing",
+        "todas"
+      ],
+      "singu.consentimento.alterado.dados.origem": [
+        "cliente",
+        "colaborador",
+        "descadastro"
+      ],
+      "singu.consentimento.alterado.dados.situacao": [
+        "autorizado",
+        "recusado"
+      ]
+    }
+  },
+  "credito.solicitado@1": {
+    "obrigatorios": [
+      "credito.solicitado.dados",
+      "credito.solicitado.dados.pedido_numero",
+      "credito.solicitado.dados.solicitado_em",
+      "credito.solicitado.dados.valor_total",
+      "credito.solicitado.ids",
+      "credito.solicitado.ids.champions_credito_id",
+      "credito.solicitado.ids.champions_pedido_id",
+      "credito.solicitado.ids.singu_empresa_id"
+    ],
+    "propriedades": [
+      "credito.solicitado.dados",
+      "credito.solicitado.dados.cnpj",
+      "credito.solicitado.dados.condicao_pretendida",
+      "credito.solicitado.dados.pedido_numero",
+      "credito.solicitado.dados.primeira_compra",
+      "credito.solicitado.dados.razao_social",
+      "credito.solicitado.dados.solicitado_em",
+      "credito.solicitado.dados.valor_total",
+      "credito.solicitado.ids",
+      "credito.solicitado.ids.champions_credito_id",
+      "credito.solicitado.ids.champions_pedido_id",
+      "credito.solicitado.ids.dp_colaborador_id",
+      "credito.solicitado.ids.singu_empresa_id"
+    ],
+    "enums": {}
+  },
+  "credito.decidido@1": {
+    "obrigatorios": [
+      "credito.decidido.dados",
+      "credito.decidido.dados.decidido_em",
+      "credito.decidido.dados.decisao",
+      "credito.decidido.ids",
+      "credito.decidido.ids.champions_credito_id",
+      "credito.decidido.ids.champions_pedido_id",
+      "credito.decidido.ids.finance_analise_id"
+    ],
+    "propriedades": [
+      "credito.decidido.dados",
+      "credito.decidido.dados.decidido_em",
+      "credito.decidido.dados.decisao",
+      "credito.decidido.dados.limite_aprovado",
+      "credito.decidido.dados.modo_fiscal",
+      "credito.decidido.dados.motivo_codigo",
+      "credito.decidido.dados.parcelas_max",
+      "credito.decidido.dados.pedido_numero",
+      "credito.decidido.dados.sinal_percentual",
+      "credito.decidido.dados.valido_ate",
+      "credito.decidido.ids",
+      "credito.decidido.ids.champions_credito_id",
+      "credito.decidido.ids.champions_pedido_id",
+      "credito.decidido.ids.dp_colaborador_id",
+      "credito.decidido.ids.finance_analise_id",
+      "credito.decidido.ids.singu_empresa_id"
+    ],
+    "enums": {
+      "credito.decidido.dados.decisao": [
+        "aprovado",
+        "reprovado"
+      ]
+    }
+  },
+  "pedido.decisao_solicitada@1": {
+    "obrigatorios": [
+      "pedido.decisao_solicitada.dados",
+      "pedido.decisao_solicitada.dados.assunto",
+      "pedido.decisao_solicitada.dados.pedido_numero",
+      "pedido.decisao_solicitada.dados.solicitada_em",
+      "pedido.decisao_solicitada.dados.suspende",
+      "pedido.decisao_solicitada.ids",
+      "pedido.decisao_solicitada.ids.champions_decisao_id",
+      "pedido.decisao_solicitada.ids.champions_pedido_id"
+    ],
+    "propriedades": [
+      "pedido.decisao_solicitada.dados",
+      "pedido.decisao_solicitada.dados.aprovadores",
+      "pedido.decisao_solicitada.dados.assunto",
+      "pedido.decisao_solicitada.dados.decidir_ate",
+      "pedido.decisao_solicitada.dados.motivo_codigo",
+      "pedido.decisao_solicitada.dados.pedido_numero",
+      "pedido.decisao_solicitada.dados.solicitada_em",
+      "pedido.decisao_solicitada.dados.suspende",
+      "pedido.decisao_solicitada.dados.valor_anterior",
+      "pedido.decisao_solicitada.dados.valor_novo",
+      "pedido.decisao_solicitada.ids",
+      "pedido.decisao_solicitada.ids.champions_decisao_id",
+      "pedido.decisao_solicitada.ids.champions_item_id",
+      "pedido.decisao_solicitada.ids.champions_pedido_id",
+      "pedido.decisao_solicitada.ids.dp_colaborador_id",
+      "pedido.decisao_solicitada.ids.supply_pedido_compra_id"
+    ],
+    "enums": {
+      "pedido.decisao_solicitada.dados.aprovadores[]": [
+        "arte_final",
+        "cliente",
+        "comercial",
+        "compras",
+        "direcao",
+        "financeiro"
+      ],
+      "pedido.decisao_solicitada.dados.assunto": [
+        "alteracao",
+        "cancelamento",
+        "envio_parcial"
+      ]
+    }
+  },
+  "pedido.decisao_tomada@1": {
+    "obrigatorios": [
+      "pedido.decisao_tomada.dados",
+      "pedido.decisao_tomada.dados.assunto",
+      "pedido.decisao_tomada.dados.decisao",
+      "pedido.decisao_tomada.dados.decisoes[].aprovou",
+      "pedido.decisao_tomada.dados.decisoes[].area",
+      "pedido.decisao_tomada.dados.decisoes[].decidida_em",
+      "pedido.decisao_tomada.dados.pedido_numero",
+      "pedido.decisao_tomada.dados.tomada_em",
+      "pedido.decisao_tomada.ids",
+      "pedido.decisao_tomada.ids.champions_decisao_id",
+      "pedido.decisao_tomada.ids.champions_pedido_id"
+    ],
+    "propriedades": [
+      "pedido.decisao_tomada.dados",
+      "pedido.decisao_tomada.dados.assunto",
+      "pedido.decisao_tomada.dados.decisao",
+      "pedido.decisao_tomada.dados.decisoes",
+      "pedido.decisao_tomada.dados.decisoes[].aprovou",
+      "pedido.decisao_tomada.dados.decisoes[].area",
+      "pedido.decisao_tomada.dados.decisoes[].decidida_em",
+      "pedido.decisao_tomada.dados.motivo_codigo",
+      "pedido.decisao_tomada.dados.pedido_numero",
+      "pedido.decisao_tomada.dados.tomada_em",
+      "pedido.decisao_tomada.ids",
+      "pedido.decisao_tomada.ids.champions_decisao_id",
+      "pedido.decisao_tomada.ids.champions_item_id",
+      "pedido.decisao_tomada.ids.champions_pedido_id",
+      "pedido.decisao_tomada.ids.dp_colaborador_id",
+      "pedido.decisao_tomada.ids.supply_pedido_compra_id"
+    ],
+    "enums": {
+      "pedido.decisao_tomada.dados.assunto": [
+        "alteracao",
+        "cancelamento",
+        "envio_parcial"
+      ],
+      "pedido.decisao_tomada.dados.decisao": [
+        "aprovada",
+        "desistida",
+        "recusada"
+      ],
+      "pedido.decisao_tomada.dados.decisoes[].area": [
+        "arte_final",
+        "cliente",
+        "comercial",
+        "compras",
+        "direcao",
+        "financeiro"
+      ]
+    }
+  },
+  "pedido.dados_incompletos@1": {
+    "obrigatorios": [
+      "pedido.dados_incompletos.dados",
+      "pedido.dados_incompletos.dados.faltas",
+      "pedido.dados_incompletos.dados.pedido_numero",
+      "pedido.dados_incompletos.dados.verificado_em",
+      "pedido.dados_incompletos.ids",
+      "pedido.dados_incompletos.ids.champions_pedido_id"
+    ],
+    "propriedades": [
+      "pedido.dados_incompletos.dados",
+      "pedido.dados_incompletos.dados.faltas",
+      "pedido.dados_incompletos.dados.pedido_numero",
+      "pedido.dados_incompletos.dados.verificado_em",
+      "pedido.dados_incompletos.ids",
+      "pedido.dados_incompletos.ids.champions_pedido_id",
+      "pedido.dados_incompletos.ids.dp_colaborador_id",
+      "pedido.dados_incompletos.ids.gifts_orcamento_id",
+      "pedido.dados_incompletos.ids.singu_empresa_id"
+    ],
+    "enums": {
+      "pedido.dados_incompletos.dados.faltas[]": [
+        "cnpj",
+        "contato",
+        "endereco_cobranca",
+        "endereco_entrega",
+        "inscricao_estadual",
+        "item_sem_produto",
+        "modo_fiscal",
+        "prazo",
+        "prova_do_aceite",
+        "vendedor"
+      ]
+    }
+  },
+  "pedido.formalizado@2": {
+    "obrigatorios": [
+      "pedido.formalizado.dados",
+      "pedido.formalizado.dados.cliente",
+      "pedido.formalizado.dados.cliente.cnpj",
+      "pedido.formalizado.dados.cliente.cobranca.bairro",
+      "pedido.formalizado.dados.cliente.cobranca.cep",
+      "pedido.formalizado.dados.cliente.cobranca.cidade",
+      "pedido.formalizado.dados.cliente.cobranca.logradouro",
+      "pedido.formalizado.dados.cliente.cobranca.numero",
+      "pedido.formalizado.dados.cliente.cobranca.uf",
+      "pedido.formalizado.dados.cliente.razao_social",
+      "pedido.formalizado.dados.entregas",
+      "pedido.formalizado.dados.entregas[].bairro",
+      "pedido.formalizado.dados.entregas[].cep",
+      "pedido.formalizado.dados.entregas[].cidade",
+      "pedido.formalizado.dados.entregas[].entrega_ref",
+      "pedido.formalizado.dados.entregas[].itens[].champions_item_id",
+      "pedido.formalizado.dados.entregas[].itens[].quantidade",
+      "pedido.formalizado.dados.entregas[].logradouro",
+      "pedido.formalizado.dados.entregas[].numero",
+      "pedido.formalizado.dados.entregas[].uf",
+      "pedido.formalizado.dados.formalizado_em",
+      "pedido.formalizado.dados.itens",
+      "pedido.formalizado.dados.itens[].champions_item_id",
+      "pedido.formalizado.dados.itens[].fornecimento",
+      "pedido.formalizado.dados.itens[].gifts_produto_id",
+      "pedido.formalizado.dados.itens[].nome",
+      "pedido.formalizado.dados.itens[].personalizacoes[].local",
+      "pedido.formalizado.dados.itens[].personalizacoes[].tecnica",
+      "pedido.formalizado.dados.itens[].quantidade",
+      "pedido.formalizado.dados.itens[].valor_unitario",
+      "pedido.formalizado.dados.meio",
+      "pedido.formalizado.dados.numero",
+      "pedido.formalizado.dados.pagamento.condicao",
+      "pedido.formalizado.dados.pagamento.parcelas[].numero",
+      "pedido.formalizado.dados.pagamento.parcelas[].valor",
+      "pedido.formalizado.dados.prazo",
+      "pedido.formalizado.dados.prazo.entrega_prometida_ate",
+      "pedido.formalizado.dados.prazo.prioridade",
+      "pedido.formalizado.dados.tipo",
+      "pedido.formalizado.dados.valor_total",
+      "pedido.formalizado.ids",
+      "pedido.formalizado.ids.champions_pedido_id",
+      "pedido.formalizado.ids.dp_colaborador_id",
+      "pedido.formalizado.ids.singu_contato_id",
+      "pedido.formalizado.ids.singu_empresa_id"
+    ],
+    "propriedades": [
+      "pedido.formalizado.dados",
+      "pedido.formalizado.dados.cliente",
+      "pedido.formalizado.dados.cliente.cnpj",
+      "pedido.formalizado.dados.cliente.cobranca",
+      "pedido.formalizado.dados.cliente.cobranca.bairro",
+      "pedido.formalizado.dados.cliente.cobranca.cep",
+      "pedido.formalizado.dados.cliente.cobranca.cidade",
+      "pedido.formalizado.dados.cliente.cobranca.complemento",
+      "pedido.formalizado.dados.cliente.cobranca.logradouro",
+      "pedido.formalizado.dados.cliente.cobranca.municipio_ibge",
+      "pedido.formalizado.dados.cliente.cobranca.numero",
+      "pedido.formalizado.dados.cliente.cobranca.uf",
+      "pedido.formalizado.dados.cliente.inscricao_estadual",
+      "pedido.formalizado.dados.cliente.nome_fantasia",
+      "pedido.formalizado.dados.cliente.razao_social",
+      "pedido.formalizado.dados.email_corporativo",
+      "pedido.formalizado.dados.entregas",
+      "pedido.formalizado.dados.entregas[].bairro",
+      "pedido.formalizado.dados.entregas[].cep",
+      "pedido.formalizado.dados.entregas[].cidade",
+      "pedido.formalizado.dados.entregas[].cnpj",
+      "pedido.formalizado.dados.entregas[].complemento",
+      "pedido.formalizado.dados.entregas[].entrega_ref",
+      "pedido.formalizado.dados.entregas[].itens",
+      "pedido.formalizado.dados.entregas[].itens[].champions_item_id",
+      "pedido.formalizado.dados.entregas[].itens[].quantidade",
+      "pedido.formalizado.dados.entregas[].logradouro",
+      "pedido.formalizado.dados.entregas[].municipio_ibge",
+      "pedido.formalizado.dados.entregas[].numero",
+      "pedido.formalizado.dados.entregas[].razao_social",
+      "pedido.formalizado.dados.entregas[].singu_endereco_id",
+      "pedido.formalizado.dados.entregas[].uf",
+      "pedido.formalizado.dados.formalizado_em",
+      "pedido.formalizado.dados.gifts_orcamento_id",
+      "pedido.formalizado.dados.itens",
+      "pedido.formalizado.dados.itens[].champions_item_id",
+      "pedido.formalizado.dados.itens[].cliente_aprova_primeira_peca",
+      "pedido.formalizado.dados.itens[].cor",
+      "pedido.formalizado.dados.itens[].design_layout_id",
+      "pedido.formalizado.dados.itens[].fornecimento",
+      "pedido.formalizado.dados.itens[].gifts_item_id",
+      "pedido.formalizado.dados.itens[].gifts_produto_id",
+      "pedido.formalizado.dados.itens[].gifts_variante_id",
+      "pedido.formalizado.dados.itens[].gravacao_externa",
+      "pedido.formalizado.dados.itens[].ncm",
+      "pedido.formalizado.dados.itens[].nome",
+      "pedido.formalizado.dados.itens[].personalizacoes",
+      "pedido.formalizado.dados.itens[].personalizacoes[].cores",
+      "pedido.formalizado.dados.itens[].personalizacoes[].gifts_area_id",
+      "pedido.formalizado.dados.itens[].personalizacoes[].gifts_tecnica_id",
+      "pedido.formalizado.dados.itens[].personalizacoes[].local",
+      "pedido.formalizado.dados.itens[].personalizacoes[].quantidade",
+      "pedido.formalizado.dados.itens[].personalizacoes[].tecnica",
+      "pedido.formalizado.dados.itens[].quantidade",
+      "pedido.formalizado.dados.itens[].singu_fornecedor_id",
+      "pedido.formalizado.dados.itens[].sku",
+      "pedido.formalizado.dados.itens[].tamanho",
+      "pedido.formalizado.dados.itens[].valor_total",
+      "pedido.formalizado.dados.itens[].valor_unitario",
+      "pedido.formalizado.dados.meio",
+      "pedido.formalizado.dados.modo_fiscal",
+      "pedido.formalizado.dados.numero",
+      "pedido.formalizado.dados.pagamento",
+      "pedido.formalizado.dados.pagamento.condicao",
+      "pedido.formalizado.dados.pagamento.forma",
+      "pedido.formalizado.dados.pagamento.parcelas",
+      "pedido.formalizado.dados.pagamento.parcelas[].dias_apos_formalizacao",
+      "pedido.formalizado.dados.pagamento.parcelas[].numero",
+      "pedido.formalizado.dados.pagamento.parcelas[].valor",
+      "pedido.formalizado.dados.pagamento.parcelas[].vencimento",
+      "pedido.formalizado.dados.pagamento.sinal_percentual",
+      "pedido.formalizado.dados.prazo",
+      "pedido.formalizado.dados.prazo.data_evento",
+      "pedido.formalizado.dados.prazo.despacho_limite_sugerido",
+      "pedido.formalizado.dados.prazo.dias_uteis_prometidos",
+      "pedido.formalizado.dados.prazo.entrega_prometida_ate",
+      "pedido.formalizado.dados.prazo.prioridade",
+      "pedido.formalizado.dados.tipo",
+      "pedido.formalizado.dados.valor_desconto",
+      "pedido.formalizado.dados.valor_frete",
+      "pedido.formalizado.dados.valor_produtos",
+      "pedido.formalizado.dados.valor_total",
+      "pedido.formalizado.ids",
+      "pedido.formalizado.ids.champions_frete_avaliacao_id",
+      "pedido.formalizado.ids.champions_pedido_id",
+      "pedido.formalizado.ids.champions_pedido_origem_id",
+      "pedido.formalizado.ids.champions_prazo_avaliacao_id",
+      "pedido.formalizado.ids.dp_colaborador_id",
+      "pedido.formalizado.ids.dp_sdr_colaborador_id",
+      "pedido.formalizado.ids.finance_analise_id",
+      "pedido.formalizado.ids.gifts_orcamento_id",
+      "pedido.formalizado.ids.singu_contato_id",
+      "pedido.formalizado.ids.singu_empresa_id"
+    ],
+    "enums": {
+      "pedido.formalizado.dados.itens[].fornecimento": [
+        "fabricado",
+        "liso"
+      ],
+      "pedido.formalizado.dados.meio": [
+        "email_anexado",
+        "email_link",
+        "email_resposta"
+      ],
+      "pedido.formalizado.dados.pagamento.forma": [
+        "boleto",
+        "cartao",
+        "pix",
+        "transferencia"
+      ],
+      "pedido.formalizado.dados.prazo.prioridade": [
+        "normal",
+        "prioridade",
+        "urgente"
+      ],
+      "pedido.formalizado.dados.tipo": [
+        "amostra",
+        "evento",
+        "padrao",
+        "reposicao",
+        "urgente"
+      ]
+    }
+  },
+  "pedido.completo@1": {
+    "obrigatorios": [
+      "pedido.completo.dados",
+      "pedido.completo.dados.completo_em",
+      "pedido.completo.dados.entrega_total",
+      "pedido.completo.dados.itens",
+      "pedido.completo.dados.itens[].champions_item_id",
+      "pedido.completo.dados.itens[].quantidade",
+      "pedido.completo.dados.remessa_id",
+      "pedido.completo.ids",
+      "pedido.completo.ids.champions_pedido_id"
+    ],
+    "propriedades": [
+      "pedido.completo.dados",
+      "pedido.completo.dados.completo_em",
+      "pedido.completo.dados.entrega_total",
+      "pedido.completo.dados.itens",
+      "pedido.completo.dados.itens[].champions_item_id",
+      "pedido.completo.dados.itens[].quantidade",
+      "pedido.completo.dados.pedido_numero",
+      "pedido.completo.dados.peso_total_kg",
+      "pedido.completo.dados.remessa_id",
+      "pedido.completo.dados.volumes",
+      "pedido.completo.ids",
+      "pedido.completo.ids.champions_pedido_id",
+      "pedido.completo.ids.estoki_expedicao_id",
+      "pedido.completo.ids.singu_empresa_id"
+    ],
+    "enums": {}
+  },
+  "pedido_portal.criado@1": {
+    "obrigatorios": [
+      "pedido_portal.criado.dados",
+      "pedido_portal.criado.dados.cooperativa",
+      "pedido_portal.criado.dados.cooperativa.cnpj",
+      "pedido_portal.criado.dados.cooperativa.razao_social",
+      "pedido_portal.criado.dados.criado_em",
+      "pedido_portal.criado.dados.entrega.bairro",
+      "pedido_portal.criado.dados.entrega.cep",
+      "pedido_portal.criado.dados.entrega.cidade",
+      "pedido_portal.criado.dados.entrega.logradouro",
+      "pedido_portal.criado.dados.entrega.numero",
+      "pedido_portal.criado.dados.entrega.uf",
+      "pedido_portal.criado.dados.itens",
+      "pedido_portal.criado.dados.itens[].nome",
+      "pedido_portal.criado.dados.itens[].portal_item_id",
+      "pedido_portal.criado.dados.itens[].quantidade",
+      "pedido_portal.criado.dados.itens[].sku",
+      "pedido_portal.criado.dados.itens[].valor_unitario",
+      "pedido_portal.criado.dados.numero",
+      "pedido_portal.criado.dados.portal",
+      "pedido_portal.criado.dados.valor_total",
+      "pedido_portal.criado.ids",
+      "pedido_portal.criado.ids.portal_pedido_id"
+    ],
+    "propriedades": [
+      "pedido_portal.criado.dados",
+      "pedido_portal.criado.dados.aprovado_em",
+      "pedido_portal.criado.dados.cooperativa",
+      "pedido_portal.criado.dados.cooperativa.cnpj",
+      "pedido_portal.criado.dados.cooperativa.razao_social",
+      "pedido_portal.criado.dados.cooperativa.unidade",
+      "pedido_portal.criado.dados.criado_em",
+      "pedido_portal.criado.dados.entrega",
+      "pedido_portal.criado.dados.entrega.bairro",
+      "pedido_portal.criado.dados.entrega.cep",
+      "pedido_portal.criado.dados.entrega.cidade",
+      "pedido_portal.criado.dados.entrega.complemento",
+      "pedido_portal.criado.dados.entrega.logradouro",
+      "pedido_portal.criado.dados.entrega.municipio_ibge",
+      "pedido_portal.criado.dados.entrega.numero",
+      "pedido_portal.criado.dados.entrega.uf",
+      "pedido_portal.criado.dados.exige_arte",
+      "pedido_portal.criado.dados.itens",
+      "pedido_portal.criado.dados.itens[].cor",
+      "pedido_portal.criado.dados.itens[].gifts_produto_id",
+      "pedido_portal.criado.dados.itens[].gifts_variante_id",
+      "pedido_portal.criado.dados.itens[].nome",
+      "pedido_portal.criado.dados.itens[].portal_item_id",
+      "pedido_portal.criado.dados.itens[].quantidade",
+      "pedido_portal.criado.dados.itens[].sku",
+      "pedido_portal.criado.dados.itens[].tamanho",
+      "pedido_portal.criado.dados.itens[].valor_personalizacao",
+      "pedido_portal.criado.dados.itens[].valor_unitario",
+      "pedido_portal.criado.dados.numero",
+      "pedido_portal.criado.dados.portal",
+      "pedido_portal.criado.dados.prazo_desejado",
+      "pedido_portal.criado.dados.valor_desconto",
+      "pedido_portal.criado.dados.valor_frete",
+      "pedido_portal.criado.dados.valor_total",
+      "pedido_portal.criado.ids",
+      "pedido_portal.criado.ids.portal_pedido_id",
+      "pedido_portal.criado.ids.singu_contato_id",
+      "pedido_portal.criado.ids.singu_empresa_id"
+    ],
+    "enums": {
+      "pedido_portal.criado.dados.portal": [
+        "sicoob"
+      ]
+    }
+  },
+  "layout.solicitado@1": {
+    "obrigatorios": [
+      "layout.solicitado.dados",
+      "layout.solicitado.dados.personalizacoes[].local",
+      "layout.solicitado.dados.personalizacoes[].tecnica",
+      "layout.solicitado.dados.produto_nome",
+      "layout.solicitado.dados.solicitado_em",
+      "layout.solicitado.ids",
+      "layout.solicitado.ids.layout_id"
+    ],
+    "propriedades": [
+      "layout.solicitado.dados",
+      "layout.solicitado.dados.instrucoes",
+      "layout.solicitado.dados.orcamento_numero",
+      "layout.solicitado.dados.personalizacoes",
+      "layout.solicitado.dados.personalizacoes[].cores",
+      "layout.solicitado.dados.personalizacoes[].gifts_area_id",
+      "layout.solicitado.dados.personalizacoes[].gifts_tecnica_id",
+      "layout.solicitado.dados.personalizacoes[].local",
+      "layout.solicitado.dados.personalizacoes[].quantidade",
+      "layout.solicitado.dados.personalizacoes[].tecnica",
+      "layout.solicitado.dados.prioridade",
+      "layout.solicitado.dados.produto_nome",
+      "layout.solicitado.dados.quantidade",
+      "layout.solicitado.dados.solicitado_em",
+      "layout.solicitado.ids",
+      "layout.solicitado.ids.champions_item_id",
+      "layout.solicitado.ids.champions_pedido_id",
+      "layout.solicitado.ids.design_layout_id",
+      "layout.solicitado.ids.dp_colaborador_id",
+      "layout.solicitado.ids.gifts_orcamento_id",
+      "layout.solicitado.ids.gifts_produto_id",
+      "layout.solicitado.ids.layout_id",
+      "layout.solicitado.ids.singu_empresa_id"
+    ],
+    "enums": {
+      "layout.solicitado.dados.prioridade": [
+        "normal",
+        "prioridade",
+        "urgente"
+      ]
+    }
+  },
+  "layout.entregue@1": {
+    "obrigatorios": [
+      "layout.entregue.dados",
+      "layout.entregue.dados.ciclo",
+      "layout.entregue.dados.entregue_em",
+      "layout.entregue.dados.situacao",
+      "layout.entregue.ids",
+      "layout.entregue.ids.layout_id"
+    ],
+    "propriedades": [
+      "layout.entregue.dados",
+      "layout.entregue.dados.ciclo",
+      "layout.entregue.dados.entregue_em",
+      "layout.entregue.dados.mockup_url",
+      "layout.entregue.dados.orcamento_numero",
+      "layout.entregue.dados.produto_nome",
+      "layout.entregue.dados.situacao",
+      "layout.entregue.ids",
+      "layout.entregue.ids.champions_item_id",
+      "layout.entregue.ids.champions_pedido_id",
+      "layout.entregue.ids.design_layout_id",
+      "layout.entregue.ids.dp_colaborador_id",
+      "layout.entregue.ids.gifts_orcamento_id",
+      "layout.entregue.ids.gifts_produto_id",
+      "layout.entregue.ids.layout_id",
+      "layout.entregue.ids.singu_empresa_id"
+    ],
+    "enums": {
+      "layout.entregue.dados.situacao": [
+        "aguardando_revisao",
+        "revisado"
+      ]
+    }
+  },
+  "primeira_peca.registrada@1": {
+    "obrigatorios": [
+      "primeira_peca.registrada.dados",
+      "primeira_peca.registrada.dados.fotos",
+      "primeira_peca.registrada.dados.origem",
+      "primeira_peca.registrada.dados.registrada_em",
+      "primeira_peca.registrada.ids",
+      "primeira_peca.registrada.ids.champions_item_id",
+      "primeira_peca.registrada.ids.champions_pedido_id",
+      "primeira_peca.registrada.ids.primeira_peca_id"
+    ],
+    "propriedades": [
+      "primeira_peca.registrada.dados",
+      "primeira_peca.registrada.dados.exige_cliente",
+      "primeira_peca.registrada.dados.fotos",
+      "primeira_peca.registrada.dados.item_nome",
+      "primeira_peca.registrada.dados.origem",
+      "primeira_peca.registrada.dados.pedido_numero",
+      "primeira_peca.registrada.dados.registrada_em",
+      "primeira_peca.registrada.ids",
+      "primeira_peca.registrada.ids.champions_item_id",
+      "primeira_peca.registrada.ids.champions_pedido_id",
+      "primeira_peca.registrada.ids.design_os_id",
+      "primeira_peca.registrada.ids.dp_colaborador_id",
+      "primeira_peca.registrada.ids.fast_ordem_id",
+      "primeira_peca.registrada.ids.primeira_peca_id",
+      "primeira_peca.registrada.ids.supply_pedido_compra_id"
+    ],
+    "enums": {
+      "primeira_peca.registrada.dados.origem": [
+        "fornecedor",
+        "gravacao"
+      ]
+    }
+  },
+  "primeira_peca.decidida@1": {
+    "obrigatorios": [
+      "primeira_peca.decidida.dados",
+      "primeira_peca.decidida.dados.aprovador",
+      "primeira_peca.decidida.dados.decidida_em",
+      "primeira_peca.decidida.dados.decisao",
+      "primeira_peca.decidida.ids",
+      "primeira_peca.decidida.ids.champions_item_id",
+      "primeira_peca.decidida.ids.champions_pedido_id",
+      "primeira_peca.decidida.ids.primeira_peca_id"
+    ],
+    "propriedades": [
+      "primeira_peca.decidida.dados",
+      "primeira_peca.decidida.dados.aprovador",
+      "primeira_peca.decidida.dados.decidida_em",
+      "primeira_peca.decidida.dados.decisao",
+      "primeira_peca.decidida.dados.motivo",
+      "primeira_peca.decidida.dados.motivo_codigo",
+      "primeira_peca.decidida.ids",
+      "primeira_peca.decidida.ids.champions_item_id",
+      "primeira_peca.decidida.ids.champions_pedido_id",
+      "primeira_peca.decidida.ids.design_os_id",
+      "primeira_peca.decidida.ids.dp_colaborador_id",
+      "primeira_peca.decidida.ids.fast_ordem_id",
+      "primeira_peca.decidida.ids.primeira_peca_id",
+      "primeira_peca.decidida.ids.supply_pedido_compra_id"
+    ],
+    "enums": {
+      "primeira_peca.decidida.dados.aprovador": [
+        "cliente",
+        "design",
+        "lote",
+        "vendedor"
+      ],
+      "primeira_peca.decidida.dados.decisao": [
+        "aprovada",
+        "reprovada"
+      ]
+    }
+  },
+  "titulo.pago@1": {
+    "obrigatorios": [
+      "titulo.pago.dados",
+      "titulo.pago.dados.natureza",
+      "titulo.pago.dados.numero",
+      "titulo.pago.dados.pagamento_id",
+      "titulo.pago.dados.pago_em",
+      "titulo.pago.dados.quitado",
+      "titulo.pago.dados.valor",
+      "titulo.pago.ids",
+      "titulo.pago.ids.finance_titulo_id"
+    ],
+    "propriedades": [
+      "titulo.pago.dados",
+      "titulo.pago.dados.natureza",
+      "titulo.pago.dados.numero",
+      "titulo.pago.dados.pagamento_id",
+      "titulo.pago.dados.pago_em",
+      "titulo.pago.dados.parcela_numero",
+      "titulo.pago.dados.quitado",
+      "titulo.pago.dados.total_parcelas",
+      "titulo.pago.dados.valor",
+      "titulo.pago.ids",
+      "titulo.pago.ids.champions_pedido_id",
+      "titulo.pago.ids.finance_nf_id",
+      "titulo.pago.ids.finance_titulo_id",
+      "titulo.pago.ids.singu_empresa_id"
+    ],
+    "enums": {
+      "titulo.pago.dados.natureza": [
+        "a_vista",
+        "parcela",
+        "saldo",
+        "sinal"
+      ]
+    }
+  },
+  "aviso.financeiro.boleto@1": {
+    "obrigatorios": [
+      "aviso.financeiro.boleto.dados",
+      "aviso.financeiro.boleto.dados.dia",
+      "aviso.financeiro.boleto.dados.momento",
+      "aviso.financeiro.boleto.dados.numero",
+      "aviso.financeiro.boleto.dados.valor",
+      "aviso.financeiro.boleto.dados.vencimento",
+      "aviso.financeiro.boleto.ids",
+      "aviso.financeiro.boleto.ids.finance_titulo_id"
+    ],
+    "propriedades": [
+      "aviso.financeiro.boleto.dados",
+      "aviso.financeiro.boleto.dados.cliente_nome",
+      "aviso.financeiro.boleto.dados.dia",
+      "aviso.financeiro.boleto.dados.dias_atraso",
+      "aviso.financeiro.boleto.dados.momento",
+      "aviso.financeiro.boleto.dados.numero",
+      "aviso.financeiro.boleto.dados.parcela_numero",
+      "aviso.financeiro.boleto.dados.valor",
+      "aviso.financeiro.boleto.dados.vencimento",
+      "aviso.financeiro.boleto.ids",
+      "aviso.financeiro.boleto.ids.champions_pedido_id",
+      "aviso.financeiro.boleto.ids.dp_colaborador_id",
+      "aviso.financeiro.boleto.ids.finance_titulo_id",
+      "aviso.financeiro.boleto.ids.singu_contato_id",
+      "aviso.financeiro.boleto.ids.singu_empresa_id"
+    ],
+    "enums": {
+      "aviso.financeiro.boleto.dados.momento": [
+        "atrasado",
+        "no_dia",
+        "vespera"
+      ]
+    }
+  },
+  "pagamento.estornado@1": {
+    "obrigatorios": [
+      "pagamento.estornado.dados",
+      "pagamento.estornado.dados.estornado_em",
+      "pagamento.estornado.dados.pagamento_id",
+      "pagamento.estornado.dados.parcela_numero",
+      "pagamento.estornado.dados.valor",
+      "pagamento.estornado.ids",
+      "pagamento.estornado.ids.supply_pedido_compra_id"
+    ],
+    "propriedades": [
+      "pagamento.estornado.dados",
+      "pagamento.estornado.dados.estornado_em",
+      "pagamento.estornado.dados.motivo_codigo",
+      "pagamento.estornado.dados.pagamento_id",
+      "pagamento.estornado.dados.parcela_numero",
+      "pagamento.estornado.dados.valor",
+      "pagamento.estornado.ids",
+      "pagamento.estornado.ids.finance_titulo_id",
+      "pagamento.estornado.ids.singu_fornecedor_id",
+      "pagamento.estornado.ids.supply_pedido_compra_id"
+    ],
+    "enums": {}
+  },
+  "comissao.apurada@1": {
+    "obrigatorios": [
+      "comissao.apurada.dados",
+      "comissao.apurada.dados.apurada_em",
+      "comissao.apurada.dados.base_calculo",
+      "comissao.apurada.dados.papel",
+      "comissao.apurada.dados.percentual",
+      "comissao.apurada.dados.situacao",
+      "comissao.apurada.dados.valor",
+      "comissao.apurada.ids",
+      "comissao.apurada.ids.champions_comissao_id",
+      "comissao.apurada.ids.champions_pedido_id",
+      "comissao.apurada.ids.dp_colaborador_id"
+    ],
+    "propriedades": [
+      "comissao.apurada.dados",
+      "comissao.apurada.dados.apurada_em",
+      "comissao.apurada.dados.base_calculo",
+      "comissao.apurada.dados.firme_em",
+      "comissao.apurada.dados.motivo_codigo",
+      "comissao.apurada.dados.papel",
+      "comissao.apurada.dados.pedido_numero",
+      "comissao.apurada.dados.percentual",
+      "comissao.apurada.dados.primeira_compra",
+      "comissao.apurada.dados.situacao",
+      "comissao.apurada.dados.valor",
+      "comissao.apurada.ids",
+      "comissao.apurada.ids.champions_comissao_id",
+      "comissao.apurada.ids.champions_pedido_id",
+      "comissao.apurada.ids.dp_colaborador_id"
+    ],
+    "enums": {
+      "comissao.apurada.dados.papel": [
+        "closer",
+        "sdr"
+      ],
+      "comissao.apurada.dados.situacao": [
+        "estornada",
+        "firme",
+        "provisoria"
+      ]
+    }
+  },
+  "corrida.solicitada@1": {
+    "obrigatorios": [
+      "corrida.solicitada.dados",
+      "corrida.solicitada.dados.paradas",
+      "corrida.solicitada.dados.paradas[].bairro",
+      "corrida.solicitada.dados.paradas[].cep",
+      "corrida.solicitada.dados.paradas[].cidade",
+      "corrida.solicitada.dados.paradas[].local_nome",
+      "corrida.solicitada.dados.paradas[].logradouro",
+      "corrida.solicitada.dados.paradas[].numero",
+      "corrida.solicitada.dados.paradas[].ordem",
+      "corrida.solicitada.dados.paradas[].papel",
+      "corrida.solicitada.dados.paradas[].uf",
+      "corrida.solicitada.dados.solicitada_em",
+      "corrida.solicitada.dados.tipo",
+      "corrida.solicitada.ids",
+      "corrida.solicitada.ids.loggi_corrida_id"
+    ],
+    "propriedades": [
+      "corrida.solicitada.dados",
+      "corrida.solicitada.dados.concluir_ate",
+      "corrida.solicitada.dados.paradas",
+      "corrida.solicitada.dados.paradas[].bairro",
+      "corrida.solicitada.dados.paradas[].cep",
+      "corrida.solicitada.dados.paradas[].cidade",
+      "corrida.solicitada.dados.paradas[].complemento",
+      "corrida.solicitada.dados.paradas[].contato_nome",
+      "corrida.solicitada.dados.paradas[].contato_telefone",
+      "corrida.solicitada.dados.paradas[].latitude",
+      "corrida.solicitada.dados.paradas[].local_nome",
+      "corrida.solicitada.dados.paradas[].logradouro",
+      "corrida.solicitada.dados.paradas[].longitude",
+      "corrida.solicitada.dados.paradas[].municipio_ibge",
+      "corrida.solicitada.dados.paradas[].numero",
+      "corrida.solicitada.dados.paradas[].ordem",
+      "corrida.solicitada.dados.paradas[].papel",
+      "corrida.solicitada.dados.paradas[].uf",
+      "corrida.solicitada.dados.peso_kg",
+      "corrida.solicitada.dados.retirar_a_partir_de",
+      "corrida.solicitada.dados.solicitada_em",
+      "corrida.solicitada.dados.tipo",
+      "corrida.solicitada.dados.valor_declarado",
+      "corrida.solicitada.dados.valor_maximo",
+      "corrida.solicitada.dados.veiculo",
+      "corrida.solicitada.dados.volumes",
+      "corrida.solicitada.ids",
+      "corrida.solicitada.ids.champions_devolucao_id",
+      "corrida.solicitada.ids.champions_pedido_id",
+      "corrida.solicitada.ids.loggi_coleta_id",
+      "corrida.solicitada.ids.loggi_corrida_id",
+      "corrida.solicitada.ids.loggi_entrega_id",
+      "corrida.solicitada.ids.supply_pedido_compra_id"
+    ],
+    "enums": {
+      "corrida.solicitada.dados.paradas[].papel": [
+        "coleta",
+        "entrega"
+      ],
+      "corrida.solicitada.dados.tipo": [
+        "coleta",
+        "devolucao",
+        "entrega",
+        "transferencia"
+      ],
+      "corrida.solicitada.dados.veiculo": [
+        "caminhao",
+        "carro",
+        "moto",
+        "utilitario",
+        "van"
+      ]
+    }
+  },
+  "corrida.status@1": {
+    "obrigatorios": [
+      "corrida.status.dados",
+      "corrida.status.dados.atualizado_em",
+      "corrida.status.dados.corrida_id",
+      "corrida.status.dados.status",
+      "corrida.status.ids",
+      "corrida.status.ids.lalamove_corrida_id"
+    ],
+    "propriedades": [
+      "corrida.status.dados",
+      "corrida.status.dados.atualizado_em",
+      "corrida.status.dados.corrida_id",
+      "corrida.status.dados.custo",
+      "corrida.status.dados.lalamove_id",
+      "corrida.status.dados.motivo",
+      "corrida.status.dados.motorista_id",
+      "corrida.status.dados.motorista_primeiro_nome",
+      "corrida.status.dados.pedido_origem_id",
+      "corrida.status.dados.status",
+      "corrida.status.dados.status_anterior",
+      "corrida.status.dados.veiculo_placa",
+      "corrida.status.ids",
+      "corrida.status.ids.champions_devolucao_id",
+      "corrida.status.ids.champions_pedido_id",
+      "corrida.status.ids.lalamove_corrida_id",
+      "corrida.status.ids.lalamove_order_id",
+      "corrida.status.ids.loggi_coleta_id",
+      "corrida.status.ids.loggi_corrida_id",
+      "corrida.status.ids.loggi_entrega_id",
+      "corrida.status.ids.supply_pedido_compra_id"
+    ],
+    "enums": {
+      "corrida.status.dados.status": [
+        "ASSIGNING_DRIVER",
+        "CANCELED",
+        "CANCELLED",
+        "COMPLETED",
+        "EXPIRED",
+        "ON_GOING",
+        "PICKED_UP",
+        "REJECTED"
+      ]
+    }
+  },
+  "devolucao.solicitada@1": {
+    "obrigatorios": [
+      "devolucao.solicitada.dados",
+      "devolucao.solicitada.dados.coleta.bairro",
+      "devolucao.solicitada.dados.coleta.cep",
+      "devolucao.solicitada.dados.coleta.cidade",
+      "devolucao.solicitada.dados.coleta.logradouro",
+      "devolucao.solicitada.dados.coleta.numero",
+      "devolucao.solicitada.dados.coleta.uf",
+      "devolucao.solicitada.dados.itens",
+      "devolucao.solicitada.dados.itens[].champions_item_id",
+      "devolucao.solicitada.dados.itens[].quantidade",
+      "devolucao.solicitada.dados.motivo_codigo",
+      "devolucao.solicitada.dados.pedido_numero",
+      "devolucao.solicitada.dados.solicitada_em",
+      "devolucao.solicitada.dados.total",
+      "devolucao.solicitada.ids",
+      "devolucao.solicitada.ids.champions_devolucao_id",
+      "devolucao.solicitada.ids.champions_pedido_id"
+    ],
+    "propriedades": [
+      "devolucao.solicitada.dados",
+      "devolucao.solicitada.dados.coleta",
+      "devolucao.solicitada.dados.coleta.bairro",
+      "devolucao.solicitada.dados.coleta.cep",
+      "devolucao.solicitada.dados.coleta.cidade",
+      "devolucao.solicitada.dados.coleta.complemento",
+      "devolucao.solicitada.dados.coleta.logradouro",
+      "devolucao.solicitada.dados.coleta.municipio_ibge",
+      "devolucao.solicitada.dados.coleta.numero",
+      "devolucao.solicitada.dados.coleta.uf",
+      "devolucao.solicitada.dados.coletar",
+      "devolucao.solicitada.dados.desfecho_pedido",
+      "devolucao.solicitada.dados.itens",
+      "devolucao.solicitada.dados.itens[].champions_item_id",
+      "devolucao.solicitada.dados.itens[].quantidade",
+      "devolucao.solicitada.dados.motivo_codigo",
+      "devolucao.solicitada.dados.pedido_numero",
+      "devolucao.solicitada.dados.solicitada_em",
+      "devolucao.solicitada.dados.total",
+      "devolucao.solicitada.ids",
+      "devolucao.solicitada.ids.champions_devolucao_id",
+      "devolucao.solicitada.ids.champions_pedido_id",
+      "devolucao.solicitada.ids.finance_nf_id",
+      "devolucao.solicitada.ids.loggi_entrega_id",
+      "devolucao.solicitada.ids.singu_empresa_id"
+    ],
+    "enums": {
+      "devolucao.solicitada.dados.desfecho_pedido": [
+        "conserto",
+        "credito",
+        "reembolso",
+        "reposicao"
+      ],
+      "devolucao.solicitada.dados.motivo_codigo": [
+        "atraso",
+        "avaria_transporte",
+        "defeito_fabricacao",
+        "desistencia",
+        "erro_gravacao",
+        "item_errado",
+        "outro",
+        "quantidade_errada"
+      ]
+    }
+  },
+  "devolucao.recebida@1": {
+    "obrigatorios": [
+      "devolucao.recebida.dados",
+      "devolucao.recebida.dados.completa",
+      "devolucao.recebida.dados.itens",
+      "devolucao.recebida.dados.itens[].champions_item_id",
+      "devolucao.recebida.dados.itens[].condicao",
+      "devolucao.recebida.dados.itens[].quantidade_recebida",
+      "devolucao.recebida.dados.recebida_em",
+      "devolucao.recebida.ids",
+      "devolucao.recebida.ids.champions_devolucao_id",
+      "devolucao.recebida.ids.champions_pedido_id",
+      "devolucao.recebida.ids.estoki_recebimento_id"
+    ],
+    "propriedades": [
+      "devolucao.recebida.dados",
+      "devolucao.recebida.dados.completa",
+      "devolucao.recebida.dados.itens",
+      "devolucao.recebida.dados.itens[].champions_item_id",
+      "devolucao.recebida.dados.itens[].condicao",
+      "devolucao.recebida.dados.itens[].quantidade_aproveitavel",
+      "devolucao.recebida.dados.itens[].quantidade_recebida",
+      "devolucao.recebida.dados.recebida_em",
+      "devolucao.recebida.ids",
+      "devolucao.recebida.ids.champions_devolucao_id",
+      "devolucao.recebida.ids.champions_pedido_id",
+      "devolucao.recebida.ids.estoki_recebimento_id"
+    ],
+    "enums": {
+      "devolucao.recebida.dados.itens[].condicao": [
+        "avaria",
+        "boa",
+        "defeito_fabricacao",
+        "erro_gravacao"
+      ]
+    }
+  },
+  "colaborador.cargo.alterado@1": {
+    "obrigatorios": [
+      "colaborador.cargo.alterado.dados",
+      "colaborador.cargo.alterado.dados.atualizado_em",
+      "colaborador.cargo.alterado.dados.campos_alterados",
+      "colaborador.cargo.alterado.dados.cargo",
+      "colaborador.cargo.alterado.dados.colaborador_id",
+      "colaborador.cargo.alterado.dados.departamento",
+      "colaborador.cargo.alterado.ids",
+      "colaborador.cargo.alterado.ids.dp_colaborador_id"
+    ],
+    "propriedades": [
+      "colaborador.cargo.alterado.dados",
+      "colaborador.cargo.alterado.dados.ativo",
+      "colaborador.cargo.alterado.dados.atualizado_em",
+      "colaborador.cargo.alterado.dados.campos_alterados",
+      "colaborador.cargo.alterado.dados.cargo",
+      "colaborador.cargo.alterado.dados.cargo_anterior",
+      "colaborador.cargo.alterado.dados.cargo_cbo",
+      "colaborador.cargo.alterado.dados.cargo_id",
+      "colaborador.cargo.alterado.dados.cargo_id_anterior",
+      "colaborador.cargo.alterado.dados.cargo_nivel",
+      "colaborador.cargo.alterado.dados.chefe_id",
+      "colaborador.cargo.alterado.dados.colaborador_id",
+      "colaborador.cargo.alterado.dados.data_admissao",
+      "colaborador.cargo.alterado.dados.data_desligamento",
+      "colaborador.cargo.alterado.dados.departamento",
+      "colaborador.cargo.alterado.dados.departamento_anterior",
+      "colaborador.cargo.alterado.dados.departamento_id",
+      "colaborador.cargo.alterado.dados.departamento_id_anterior",
+      "colaborador.cargo.alterado.dados.email_corporativo",
+      "colaborador.cargo.alterado.dados.empresa_id",
+      "colaborador.cargo.alterado.dados.matricula",
+      "colaborador.cargo.alterado.dados.nome",
+      "colaborador.cargo.alterado.dados.nome_social",
+      "colaborador.cargo.alterado.dados.status",
+      "colaborador.cargo.alterado.dados.telefone",
+      "colaborador.cargo.alterado.dados.tipo_contrato",
+      "colaborador.cargo.alterado.ids",
+      "colaborador.cargo.alterado.ids.dp_cargo_id",
+      "colaborador.cargo.alterado.ids.dp_colaborador_id",
+      "colaborador.cargo.alterado.ids.dp_departamento_id",
+      "colaborador.cargo.alterado.ids.dp_empresa_id"
+    ],
+    "enums": {
+      "colaborador.cargo.alterado.dados.status": [
+        "admissao",
+        "afastado",
+        "ativo",
+        "desligado",
+        "ferias",
+        "pendente"
+      ]
+    }
+  },
+  "ferias.solicitada@1": {
+    "obrigatorios": [
+      "ferias.solicitada.dados",
+      "ferias.solicitada.dados.colaborador_id",
+      "ferias.solicitada.dados.data_fim",
+      "ferias.solicitada.dados.data_inicio",
+      "ferias.solicitada.dados.ferias_id",
+      "ferias.solicitada.dados.ocorrido_em",
+      "ferias.solicitada.ids",
+      "ferias.solicitada.ids.dp_colaborador_id",
+      "ferias.solicitada.ids.dp_ferias_id"
+    ],
+    "propriedades": [
+      "ferias.solicitada.dados",
+      "ferias.solicitada.dados.cancelado",
+      "ferias.solicitada.dados.colaborador_id",
+      "ferias.solicitada.dados.data_fim",
+      "ferias.solicitada.dados.data_inicio",
+      "ferias.solicitada.dados.dias_gozo",
+      "ferias.solicitada.dados.ferias_id",
+      "ferias.solicitada.dados.ocorrido_em",
+      "ferias.solicitada.dados.status",
+      "ferias.solicitada.ids",
+      "ferias.solicitada.ids.dp_colaborador_id",
+      "ferias.solicitada.ids.dp_empresa_id",
+      "ferias.solicitada.ids.dp_ferias_id",
+      "ferias.solicitada.ids.dp_periodo_aquisitivo_id"
+    ],
+    "enums": {
+      "ferias.solicitada.dados.status": [
+        "agendada",
+        "aprovada",
+        "cancelada",
+        "concluida",
+        "em_analise",
+        "em_andamento",
+        "em_gozo",
+        "pendente_aprovacao",
+        "rejeitada",
+        "solicitada",
+        "vencida"
+      ]
+    }
+  },
+  "ferias.aprovada@1": {
+    "obrigatorios": [
+      "ferias.aprovada.dados",
+      "ferias.aprovada.dados.colaborador_id",
+      "ferias.aprovada.dados.data_fim",
+      "ferias.aprovada.dados.data_inicio",
+      "ferias.aprovada.dados.ferias_id",
+      "ferias.aprovada.dados.ocorrido_em",
+      "ferias.aprovada.ids",
+      "ferias.aprovada.ids.dp_colaborador_id",
+      "ferias.aprovada.ids.dp_ferias_id"
+    ],
+    "propriedades": [
+      "ferias.aprovada.dados",
+      "ferias.aprovada.dados.cancelado",
+      "ferias.aprovada.dados.colaborador_id",
+      "ferias.aprovada.dados.data_fim",
+      "ferias.aprovada.dados.data_inicio",
+      "ferias.aprovada.dados.dias_gozo",
+      "ferias.aprovada.dados.ferias_id",
+      "ferias.aprovada.dados.ocorrido_em",
+      "ferias.aprovada.dados.status",
+      "ferias.aprovada.ids",
+      "ferias.aprovada.ids.dp_colaborador_id",
+      "ferias.aprovada.ids.dp_empresa_id",
+      "ferias.aprovada.ids.dp_ferias_id",
+      "ferias.aprovada.ids.dp_periodo_aquisitivo_id"
+    ],
+    "enums": {
+      "ferias.aprovada.dados.status": [
+        "agendada",
+        "aprovada",
+        "cancelada",
+        "concluida",
+        "em_analise",
+        "em_andamento",
+        "em_gozo",
+        "pendente_aprovacao",
+        "rejeitada",
+        "solicitada",
+        "vencida"
+      ]
+    }
+  },
+  "ferias.iniciada@1": {
+    "obrigatorios": [
+      "ferias.iniciada.dados",
+      "ferias.iniciada.dados.colaborador_id",
+      "ferias.iniciada.dados.data_fim",
+      "ferias.iniciada.dados.data_inicio",
+      "ferias.iniciada.dados.ferias_id",
+      "ferias.iniciada.dados.ocorrido_em",
+      "ferias.iniciada.ids",
+      "ferias.iniciada.ids.dp_colaborador_id",
+      "ferias.iniciada.ids.dp_ferias_id"
+    ],
+    "propriedades": [
+      "ferias.iniciada.dados",
+      "ferias.iniciada.dados.cancelado",
+      "ferias.iniciada.dados.colaborador_id",
+      "ferias.iniciada.dados.data_fim",
+      "ferias.iniciada.dados.data_inicio",
+      "ferias.iniciada.dados.dias_gozo",
+      "ferias.iniciada.dados.ferias_id",
+      "ferias.iniciada.dados.ocorrido_em",
+      "ferias.iniciada.dados.status",
+      "ferias.iniciada.ids",
+      "ferias.iniciada.ids.dp_colaborador_id",
+      "ferias.iniciada.ids.dp_empresa_id",
+      "ferias.iniciada.ids.dp_ferias_id",
+      "ferias.iniciada.ids.dp_periodo_aquisitivo_id"
+    ],
+    "enums": {
+      "ferias.iniciada.dados.status": [
+        "agendada",
+        "aprovada",
+        "cancelada",
+        "concluida",
+        "em_analise",
+        "em_andamento",
+        "em_gozo",
+        "pendente_aprovacao",
+        "rejeitada",
+        "solicitada",
+        "vencida"
+      ]
+    }
+  },
+  "ferias.concluida@1": {
+    "obrigatorios": [
+      "ferias.concluida.dados",
+      "ferias.concluida.dados.colaborador_id",
+      "ferias.concluida.dados.data_fim",
+      "ferias.concluida.dados.data_inicio",
+      "ferias.concluida.dados.ferias_id",
+      "ferias.concluida.dados.ocorrido_em",
+      "ferias.concluida.ids",
+      "ferias.concluida.ids.dp_colaborador_id",
+      "ferias.concluida.ids.dp_ferias_id"
+    ],
+    "propriedades": [
+      "ferias.concluida.dados",
+      "ferias.concluida.dados.cancelado",
+      "ferias.concluida.dados.colaborador_id",
+      "ferias.concluida.dados.data_fim",
+      "ferias.concluida.dados.data_inicio",
+      "ferias.concluida.dados.dias_gozo",
+      "ferias.concluida.dados.ferias_id",
+      "ferias.concluida.dados.ocorrido_em",
+      "ferias.concluida.dados.status",
+      "ferias.concluida.ids",
+      "ferias.concluida.ids.dp_colaborador_id",
+      "ferias.concluida.ids.dp_empresa_id",
+      "ferias.concluida.ids.dp_ferias_id",
+      "ferias.concluida.ids.dp_periodo_aquisitivo_id"
+    ],
+    "enums": {
+      "ferias.concluida.dados.status": [
+        "agendada",
+        "aprovada",
+        "cancelada",
+        "concluida",
+        "em_analise",
+        "em_andamento",
+        "em_gozo",
+        "pendente_aprovacao",
+        "rejeitada",
+        "solicitada",
+        "vencida"
+      ]
+    }
+  },
+  "ferias.cancelada@1": {
+    "obrigatorios": [
+      "ferias.cancelada.dados",
+      "ferias.cancelada.dados.colaborador_id",
+      "ferias.cancelada.dados.data_fim",
+      "ferias.cancelada.dados.data_inicio",
+      "ferias.cancelada.dados.ferias_id",
+      "ferias.cancelada.dados.ocorrido_em",
+      "ferias.cancelada.ids",
+      "ferias.cancelada.ids.dp_colaborador_id",
+      "ferias.cancelada.ids.dp_ferias_id"
+    ],
+    "propriedades": [
+      "ferias.cancelada.dados",
+      "ferias.cancelada.dados.cancelado",
+      "ferias.cancelada.dados.colaborador_id",
+      "ferias.cancelada.dados.data_fim",
+      "ferias.cancelada.dados.data_inicio",
+      "ferias.cancelada.dados.dias_gozo",
+      "ferias.cancelada.dados.ferias_id",
+      "ferias.cancelada.dados.ocorrido_em",
+      "ferias.cancelada.dados.status",
+      "ferias.cancelada.ids",
+      "ferias.cancelada.ids.dp_colaborador_id",
+      "ferias.cancelada.ids.dp_empresa_id",
+      "ferias.cancelada.ids.dp_ferias_id",
+      "ferias.cancelada.ids.dp_periodo_aquisitivo_id"
+    ],
+    "enums": {
+      "ferias.cancelada.dados.status": [
+        "agendada",
+        "aprovada",
+        "cancelada",
+        "concluida",
+        "em_analise",
+        "em_andamento",
+        "em_gozo",
+        "pendente_aprovacao",
+        "rejeitada",
+        "solicitada",
+        "vencida"
+      ]
+    }
+  },
+  "ferias.alterada@1": {
+    "obrigatorios": [
+      "ferias.alterada.dados",
+      "ferias.alterada.dados.colaborador_id",
+      "ferias.alterada.dados.data_fim",
+      "ferias.alterada.dados.data_inicio",
+      "ferias.alterada.dados.ferias_id",
+      "ferias.alterada.dados.ocorrido_em",
+      "ferias.alterada.ids",
+      "ferias.alterada.ids.dp_colaborador_id",
+      "ferias.alterada.ids.dp_ferias_id"
+    ],
+    "propriedades": [
+      "ferias.alterada.dados",
+      "ferias.alterada.dados.cancelado",
+      "ferias.alterada.dados.colaborador_id",
+      "ferias.alterada.dados.data_fim",
+      "ferias.alterada.dados.data_inicio",
+      "ferias.alterada.dados.dias_gozo",
+      "ferias.alterada.dados.ferias_id",
+      "ferias.alterada.dados.ocorrido_em",
+      "ferias.alterada.dados.status",
+      "ferias.alterada.ids",
+      "ferias.alterada.ids.dp_colaborador_id",
+      "ferias.alterada.ids.dp_empresa_id",
+      "ferias.alterada.ids.dp_ferias_id",
+      "ferias.alterada.ids.dp_periodo_aquisitivo_id"
+    ],
+    "enums": {
+      "ferias.alterada.dados.status": [
+        "agendada",
+        "aprovada",
+        "cancelada",
+        "concluida",
+        "em_analise",
+        "em_andamento",
+        "em_gozo",
+        "pendente_aprovacao",
+        "rejeitada",
+        "solicitada",
+        "vencida"
+      ]
+    }
   }
 }

@@ -73,6 +73,14 @@
         "aprovado_em": {
           "type": "string",
           "format": "date-time"
+        },
+        "execucao": {
+          "type": "string",
+          "enum": [
+            "interna",
+            "externa"
+          ],
+          "description": "interna = gravada no Fast; externa = fabricado ou gravadora, enviada pelo Supply. Ausente em produtor anterior a 0.23.0"
         }
       },
       "additionalProperties": true

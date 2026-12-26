@@ -68,6 +68,11 @@
           "type": "string",
           "minLength": 1,
           "description": "qual chave validada do Singu foi usada (DD-43)"
+        },
+        "compra_numero": {
+          "type": "string",
+          "minLength": 1,
+          "description": "numero da compra (OC) como as pessoas falam, para o titulo da tarefa"
         }
       },
       "additionalProperties": true
