@@ -2,6 +2,16 @@
 
 Todos sobem **uma vez**, direto da versão em que estão. Ninguém espera ninguém: a versão nova conversa com as antigas nos dois sentidos (`npm run test:cruzada`).
 
+## 0.23.0 ou 0.23.1?
+
+As funções de servidor e o SQL são **idênticos** nas duas. A 0.23.1 muda só as telas (nome acessível nos campos e teto nas listas) e o `vendor-sync`, que passou a manter o `scripts/check-migrations.mjs` do sistema quando ele não é o do kit.
+
+| Situação | O que fazer |
+|---|---|
+| Ainda não subiu | Subir direto para a 0.23.1. Vale para Estoki e Supply, que copiam as telas |
+| Já subiu ou está subindo para a 0.23.0 **sem** `src` (Design, Lalamove, Loggi, Fast, Hello, Finance, Singu, Departamento Pessoal, Gifts) | Nada: não há arquivo diferente para copiar |
+| Zapp, que copia as telas e já vai de 0.23.0 | Não refazer. Recebe os rótulos e o teto na próxima subida |
+
 ## Três regras
 
 1. **Deixe `PROMO_EVENTOS_CONTRATO` em `off` ou `avisar`** até os sistemas que enviam para você terem subido. Em `exigir`, cópia antiga recusa `pedido.formalizado@2` e os contratos novos.
