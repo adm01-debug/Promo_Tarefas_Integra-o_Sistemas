@@ -41,7 +41,7 @@ async function zerar() {
   await q(`insert into public.tarefa_motivos_cancelamento (quadro_id, motivo, posicao)
            values (null, 'Valor', 0), (null, 'Prazo', 1), (null, 'Atendimento', 2), (null, 'Desistiu', 3)
            on conflict do nothing`);
-  // Ordem: carla (chefe) antes de quem aponta para ela (FK de `chefe_id`).
+  // Ordem: carla (chefe) antes de quem aponta para ela.
   // `time_id` e o time do DP: e o que a fila sem dono compara (o `departamento_id`
   // segue como rotulo legado).
   await q(`insert into public.acesso_usuario (colaborador_id, auth_user_id, email, ativo, departamento_id, chefe_id, cargo_id, time_id) values

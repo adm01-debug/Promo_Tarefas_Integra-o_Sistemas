@@ -11,7 +11,8 @@
  *   1. troca `src/vendor/promo-tarefas/`, as edges (`supabase/functions/_shared/promo-tarefas`,
  *      `tarefas-inbox`, `tarefas-api`) e `supabase/promo-tarefas/` (a migration-modelo)
  *      pelo conteúdo deste repositório (essas pastas são só cópia: nada local mora nelas);
- *   2. copia `scripts/check-promo-tarefas.mjs` (a checagem que reprova edição local);
+ *   2. copia `scripts/check-promo-tarefas.mjs` (a checagem que reprova edição local) e
+ *      `scripts/check-migrations.mjs`, este só se o sistema não tiver um próprio com esse nome;
  *   3. grava `.promo-tarefas.lock` na raiz: versão, commit de origem e o hash de
  *      cada arquivo copiado.
  *
@@ -55,6 +56,21 @@ function git(args, cwd) {
   }
 }
 
+/**
+ * O `script` do sistema é dele, e não uma cópia nossa? Compara com todas as versões
+ * que o kit já publicou. Mesmo nome com outro conteúdo é verificação própria do
+ * sistema (Champions e Design têm a sua): sobrescrever trocava a trava dele em silêncio.
+ * Sem histórico para comparar (kit fora do git), conta como do sistema.
+ */
+function ehDoSistema(raizFonte, script, destino) {
+  if (!fs.existsSync(destino)) return false;
+  const texto = fs.readFileSync(destino, 'utf8').replace(/\r\n/g, '\n');
+  const origem = `scripts/${script}`;
+  if (texto === fs.readFileSync(path.join(raizFonte, origem), 'utf8')) return false;
+  const versoes = git(['log', '--format=%H', '--', origem], raizFonte)?.split('\n').filter(Boolean) ?? [];
+  return !versoes.some((v) => git(['show', `${v}:${origem}`], raizFonte) === texto.trim());
+}
+
 /** Copia e grava o lock. Devolve o lock gravado. */
 export function sincronizar({ raizFonte = RAIZ_FONTE, raizDestino, permitirSujo = false, pastas: escolhidas = null }) {
   if (!raizDestino || !fs.existsSync(raizDestino)) {
@@ -86,6 +102,10 @@ export function sincronizar({ raizFonte = RAIZ_FONTE, raizDestino, permitirSujo 
   const scriptsDestino = path.join(raizDestino, 'scripts');
   fs.mkdirSync(scriptsDestino, { recursive: true });
   for (const script of SCRIPTS_COPIADOS) {
+    if (script !== 'check-promo-tarefas.mjs' && ehDoSistema(raizFonte, script, path.join(scriptsDestino, script))) {
+      console.warn(`vendor-sync: scripts/${script} é do próprio sistema e foi mantido (o do kit não foi copiado)`);
+      continue;
+    }
     fs.copyFileSync(
       path.join(raizFonte, 'scripts', script),
       path.join(scriptsDestino, script),

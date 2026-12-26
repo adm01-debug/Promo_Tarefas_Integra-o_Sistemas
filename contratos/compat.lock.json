@@ -2598,6 +2598,8 @@
       "pedido.decisao_tomada.dados.decisoes[].aprovou",
       "pedido.decisao_tomada.dados.decisoes[].area",
       "pedido.decisao_tomada.dados.decisoes[].decidida_em",
+      "pedido.decisao_tomada.dados.itens[].champions_item_id",
+      "pedido.decisao_tomada.dados.itens[].quantidade",
       "pedido.decisao_tomada.dados.pedido_numero",
       "pedido.decisao_tomada.dados.tomada_em",
       "pedido.decisao_tomada.ids",
@@ -2612,6 +2614,9 @@
       "pedido.decisao_tomada.dados.decisoes[].aprovou",
       "pedido.decisao_tomada.dados.decisoes[].area",
       "pedido.decisao_tomada.dados.decisoes[].decidida_em",
+      "pedido.decisao_tomada.dados.itens",
+      "pedido.decisao_tomada.dados.itens[].champions_item_id",
+      "pedido.decisao_tomada.dados.itens[].quantidade",
       "pedido.decisao_tomada.dados.motivo_codigo",
       "pedido.decisao_tomada.dados.pedido_numero",
       "pedido.decisao_tomada.dados.tomada_em",
@@ -3241,6 +3246,37 @@
         "estornada",
         "firme",
         "provisoria"
+      ]
+    }
+  },
+  "comissao.percentual.definido@1": {
+    "obrigatorios": [
+      "comissao.percentual.definido.dados",
+      "comissao.percentual.definido.dados.definido_em",
+      "comissao.percentual.definido.dados.origem",
+      "comissao.percentual.definido.dados.percentual",
+      "comissao.percentual.definido.dados.vigencia_inicio",
+      "comissao.percentual.definido.ids",
+      "comissao.percentual.definido.ids.dp_colaborador_id"
+    ],
+    "propriedades": [
+      "comissao.percentual.definido.dados",
+      "comissao.percentual.definido.dados.definido_em",
+      "comissao.percentual.definido.dados.origem",
+      "comissao.percentual.definido.dados.percentual",
+      "comissao.percentual.definido.dados.vigencia_fim",
+      "comissao.percentual.definido.dados.vigencia_inicio",
+      "comissao.percentual.definido.ids",
+      "comissao.percentual.definido.ids.dp_colaborador_id",
+      "comissao.percentual.definido.ids.dp_comissao_regra_id",
+      "comissao.percentual.definido.ids.dp_empresa_id"
+    ],
+    "enums": {
+      "comissao.percentual.definido.dados.origem": [
+        "cargo",
+        "padrao_empresa",
+        "padrao_sistema",
+        "pessoa"
       ]
     }
   },

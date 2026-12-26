@@ -63,6 +63,25 @@ Deno.test('colaborador.cargo.alterado muda o cargo no espelho, e a próxima tare
   assertEquals((await q(`select responsavel_id from public.tarefas where id = $1`, [depois.criadas[0]]))[0].responsavel_id, ANA);
 });
 
+Deno.test('chefe que ainda não chegou ao espelho: o aviso entra, e o chefe passa a valer quando a pessoa dele chegar', async () => {
+  await zerar();
+  const CHEFE = uuid(903);
+  const r = await evento('colaborador.atualizado', recorte({ chefe_id: CHEFE, cargo_id: 'comprador_pleno', atualizado_em: '2027-01-05T12:00:00Z' }));
+  assertEquals(r.aplicado.aplicado, true);
+  const ana = (await q(`select cargo_id, chefe_id from public.acesso_usuario where dp_colaborador_id = $1`, [ANA]))[0];
+  assertEquals(ana, { cargo_id: 'comprador_pleno', chefe_id: CHEFE });
+
+  // Regra "chefe imediato" não entrega tarefa a quem o sistema não conhece: fica na fila do time.
+  await q(`insert into public.regras_tarefa (sistema, nome, evento, tipo, titulo_modelo, time_id, responsavel)
+           values ('supply', 'Aprovar', 'teste.aprovar', 'aprovar', 'Aprovar', 'compras', '{"tipo":"chefe_imediato","campo":"colaborador_id"}')`);
+  const semChefe = await evento('teste.aprovar', { colaborador_id: ANA });
+  assertEquals((await q(`select responsavel_id from public.tarefas where id = $1`, [semChefe.criadas[0]]))[0].responsavel_id, null);
+
+  await evento('colaborador.criado', recorte({ dp_colaborador_id: CHEFE, colaborador_id: CHEFE, nome: 'Caio', email_corporativo: 'caio@exemplo.invalid' }));
+  const comChefe = await evento('teste.aprovar', { colaborador_id: ANA });
+  assertEquals((await q(`select responsavel_id from public.tarefas where id = $1`, [comChefe.criadas[0]]))[0].responsavel_id, CHEFE);
+});
+
 Deno.test('trocou de departamento: passa a ver a fila do time novo e deixa de ver a do antigo', async () => {
   await zerar();
   await q(`insert into public.tarefas (sistema, titulo, time_id) values ('supply', 'fila de compras', 'compras'), ('finance', 'fila do financeiro', 'financeiro')`);
