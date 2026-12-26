@@ -36,6 +36,23 @@ test('cópia recém-sincronizada passa na checagem e o lock registra versão e a
   assert.ok(!fs.existsSync(path.join(dir, 'supabase/functions/testes')));
 });
 
+test('check-migrations.mjs próprio do sistema é mantido; a cópia antiga do kit é trocada', () => {
+  const dir = sistemaDeTeste();
+  const alvo = path.join(dir, 'scripts', 'check-migrations.mjs');
+  const doKit = fs.readFileSync(path.join(RAIZ, 'scripts/check-migrations.mjs'), 'utf8');
+  assert.equal(fs.readFileSync(alvo, 'utf8'), doKit);
+
+  fs.writeFileSync(alvo, '// verificação do próprio sistema\n');
+  sincronizar({ raizDestino: dir, permitirSujo: true });
+  assert.equal(fs.readFileSync(alvo, 'utf8'), '// verificação do próprio sistema\n');
+
+  const versoes = execFileSync('git', ['log', '--format=%H', '--', 'scripts/check-migrations.mjs'], { cwd: RAIZ, encoding: 'utf8' }).trim().split('\n');
+  const antiga = execFileSync('git', ['show', `${versoes.at(-1)}:scripts/check-migrations.mjs`], { cwd: RAIZ, encoding: 'utf8' });
+  fs.writeFileSync(alvo, antiga);
+  sincronizar({ raizDestino: dir, permitirSujo: true });
+  assert.equal(fs.readFileSync(alvo, 'utf8'), doKit);
+});
+
 test('--pastas=src copia só a tela: nada de edge nem migration no sistema', () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'promo-tarefas-host-'));
   const lock = sincronizar({ raizDestino: dir, permitirSujo: true, pastas: ['src'] });
