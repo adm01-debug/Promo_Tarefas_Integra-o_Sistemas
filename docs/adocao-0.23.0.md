@@ -13,7 +13,7 @@ Todos sobem **uma vez**, direto da versão em que estão. Ninguém espera ningu�
 Igual para todos. Uma entrega por sistema, sem migration:
 
 ```bash
-# no kit, na main com VERSION 0.23.0
+# no kit, na main com VERSION 0.23.1 ou mais nova
 node scripts/vendor-sync.mjs <worktree do sistema> --pastas=<as mesmas do .promo-tarefas.lock dele>
 # no sistema
 node scripts/check-promo-tarefas.mjs --kit <pasta do kit>      # tem de sair 0
