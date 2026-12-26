@@ -295,6 +295,7 @@
     "propriedades": [
       "coleta.realizada.dados",
       "coleta.realizada.dados.coletado_em",
+      "coleta.realizada.dados.compra_numero",
       "coleta.realizada.dados.itens",
       "coleta.realizada.dados.itens[].champions_item_id",
       "coleta.realizada.dados.itens[].peso_kg",
@@ -654,6 +655,8 @@
     "propriedades": [
       "gravacao.concluida.dados",
       "gravacao.concluida.dados.concluido_em",
+      "gravacao.concluida.dados.item_nome",
+      "gravacao.concluida.dados.pedido_numero",
       "gravacao.concluida.dados.quantidade",
       "gravacao.concluida.dados.refugo",
       "gravacao.concluida.ids",
@@ -729,6 +732,8 @@
     "propriedades": [
       "manuseio.concluido.dados",
       "manuseio.concluido.dados.concluido_em",
+      "manuseio.concluido.dados.item_nome",
+      "manuseio.concluido.dados.pedido_numero",
       "manuseio.concluido.dados.quantidade",
       "manuseio.concluido.dados.volumes",
       "manuseio.concluido.ids",
@@ -760,6 +765,7 @@
       "nf.autorizada.dados.modo_fiscal",
       "nf.autorizada.dados.numero",
       "nf.autorizada.dados.pedido_numero",
+      "nf.autorizada.dados.remessa_id",
       "nf.autorizada.dados.serie",
       "nf.autorizada.dados.valor_total",
       "nf.autorizada.ids",
@@ -784,6 +790,7 @@
     "propriedades": [
       "ocorrencia.aberta.dados",
       "ocorrencia.aberta.dados.aberta_em",
+      "ocorrencia.aberta.dados.compra_numero",
       "ocorrencia.aberta.dados.motivo",
       "ocorrencia.aberta.dados.ocorrencia_id",
       "ocorrencia.aberta.dados.quantidade_divergente",
@@ -836,7 +843,9 @@
     ],
     "propriedades": [
       "os.aberta.dados",
+      "os.aberta.dados.item_nome",
       "os.aberta.dados.observacoes",
+      "os.aberta.dados.pedido_numero",
       "os.aberta.dados.prazo",
       "os.aberta.dados.tecnica",
       "os.aberta.ids",
@@ -895,6 +904,7 @@
     "propriedades": [
       "pagamento.efetuado.dados",
       "pagamento.efetuado.dados.chave_pix_id",
+      "pagamento.efetuado.dados.compra_numero",
       "pagamento.efetuado.dados.comprovante",
       "pagamento.efetuado.dados.pagamento_id",
       "pagamento.efetuado.dados.pago_em",
@@ -1127,6 +1137,7 @@
       "pedido.despachado.dados.itens",
       "pedido.despachado.dados.itens[].champions_item_id",
       "pedido.despachado.dados.itens[].quantidade",
+      "pedido.despachado.dados.pedido_numero",
       "pedido.despachado.dados.rastreio",
       "pedido.despachado.dados.remessa_id",
       "pedido.despachado.dados.transportadora",
@@ -1161,6 +1172,7 @@
       "pedido.entregue.dados.itens",
       "pedido.entregue.dados.itens[].champions_item_id",
       "pedido.entregue.dados.itens[].quantidade",
+      "pedido.entregue.dados.pedido_numero",
       "pedido.entregue.dados.recebido_por",
       "pedido.entregue.dados.remessa_id",
       "pedido.entregue.ids",
@@ -1587,7 +1599,10 @@
     "propriedades": [
       "triagem.ok.dados",
       "triagem.ok.dados.aprovado_em",
+      "triagem.ok.dados.compra_numero",
+      "triagem.ok.dados.item_nome",
       "triagem.ok.dados.lote",
+      "triagem.ok.dados.pedido_numero",
       "triagem.ok.dados.quantidade_aprovada",
       "triagem.ok.dados.quantidade_recebida",
       "triagem.ok.ids",
@@ -1902,6 +1917,7 @@
     "propriedades": [
       "compra.coleta_autorizada.dados",
       "compra.coleta_autorizada.dados.autorizada_em",
+      "compra.coleta_autorizada.dados.compra_numero",
       "compra.coleta_autorizada.dados.disponivel_a_partir_de",
       "compra.coleta_autorizada.dados.peso_kg",
       "compra.coleta_autorizada.dados.tipo_coleta",
@@ -1930,6 +1946,7 @@
     "propriedades": [
       "recebimento.conferido.dados",
       "recebimento.conferido.dados.com_divergencia",
+      "recebimento.conferido.dados.compra_numero",
       "recebimento.conferido.dados.conferido_em",
       "recebimento.conferido.dados.quantidade_recebida",
       "recebimento.conferido.dados.volumes_recebidos",

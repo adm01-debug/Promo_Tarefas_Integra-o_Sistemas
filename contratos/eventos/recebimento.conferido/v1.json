@@ -53,6 +53,11 @@
         "quantidade_recebida": {
           "type": "number",
           "minimum": 0
+        },
+        "compra_numero": {
+          "type": "string",
+          "minLength": 1,
+          "description": "numero da compra (OC) como as pessoas falam, para o titulo da tarefa"
         }
       },
       "additionalProperties": false

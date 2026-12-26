@@ -177,7 +177,8 @@
       "dono": "Fast_Gravacoes_V2",
       "destinos": [
         "Promo_Champions_V2.1",
-        "Estoki_V2"
+        "Estoki_V2",
+        "Fast_Gravacoes_V2 (quadro Manuseio do componente promo-tarefas)"
       ],
       "schema": "contratos/eventos/gravacao.concluida/v1.json"
     },
@@ -200,7 +201,8 @@
       "dono": "Fast_Gravacoes_V2",
       "destinos": [
         "Estoki_V2",
-        "Promo_Champions_V2.1"
+        "Promo_Champions_V2.1",
+        "Loggi_Flow_V2"
       ],
       "schema": "contratos/eventos/manuseio.concluido/v1.json"
     },
@@ -667,7 +669,8 @@
       "dono": "Estoki_V2",
       "destinos": [
         "Promo_Finance_V2",
-        "Promo_Supply_V2"
+        "Promo_Supply_V2",
+        "Estoki_V2 (quadro Triagem do componente promo-tarefas)"
       ],
       "chave_negocio": "recebimento:{estoki_recebimento_id}:conferido",
       "schema": "contratos/eventos/recebimento.conferido/v1.json"

@@ -21,7 +21,7 @@ aplicar_modelos() {   # $1 = psql base (array em string), $2 = nome do banco
   for vez in 1 2; do
     # promo_acessos_modelo.sql vem PRIMEIRO: é o dono de acesso_usuario/acesso_papeis
     # e o modelo de tarefas aborta sem ele (ERRO acesso_usuario_ausente).
-    for arquivo in sql/promo_acessos_modelo.sql sql/promo_eventos_modelo.sql sql/promo_tarefas_modelo.sql sql/modelo_chaves_mestras.sql; do
+    for arquivo in sql/promo_acessos_modelo.sql sql/promo_eventos_modelo.sql sql/promo_tarefas_modelo.sql sql/promo_tarefas_regras_semente.sql sql/modelo_chaves_mestras.sql; do
       $base -d "$banco" -v ON_ERROR_STOP=1 -q -o /dev/null \
         -c "set client_min_messages = warning" -f "$arquivo"
     done
