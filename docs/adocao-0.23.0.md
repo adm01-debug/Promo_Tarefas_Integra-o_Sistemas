@@ -4,16 +4,19 @@ Todos sobem **uma vez**, direto da versão em que estão. Ninguém espera ningu�
 
 ## 0.23.0 ou 0.23.1?
 
-O SQL e o código das funções são **idênticos** nas duas. A 0.23.1 muda:
+O código das funções é **idêntico** nas duas. A 0.23.1 muda:
 
+- **banco, modelos de acessos e de tarefas:** sai a chave estrangeira `acesso_usuario_chefe_fk`. Com ela, o aviso do DP sobre quem tem um chefe ainda fora do espelho falhava inteiro. O modelo de eventos e a semente não mudam;
 - telas: nome acessível nos campos e teto nas listas;
 - `vendor-sync`: mantém o `scripts/check-migrations.mjs` do sistema quando ele não é o do kit;
 - registro de contratos: entra `comissao.percentual.definido` (Departamento Pessoal -> Champions) e `pedido.decisao_tomada` ganha `itens`, opcional, com o que pode sair num envio parcial aprovado (Champions -> Loggi).
 
 | Situação | O que fazer |
 |---|---|
-| Ainda não subiu | Subir direto para a 0.23.1. Vale para Estoki e Supply, que copiam as telas |
-| Já subiu ou está subindo para a 0.23.0 | Não refazer. Com `PROMO_EVENTOS_CONTRATO` em `off` ou `avisar`, a 0.23.0 aceita os dois avisos novos |
+| **Banco com a parte de acessos** (Finance, Gifts, Supply, Zapp e, no futuro, Estoki e Champions) | Obrigatório, mesmo já na 0.23.0: `alter table public.acesso_usuario drop constraint if exists acesso_usuario_chefe_fk;` no fim da migration que ainda não foi aplicada, ou em uma nova. Sem isso, a carga de colaboradores do DP perde avisos |
+| Banco só com eventos (Design, Loggi, Lalamove, Departamento Pessoal, Fast, Hello, Singu) | Nada |
+| Arquivos: ainda não subiu | Subir direto para a 0.23.1. Vale para Estoki e Supply, que copiam as telas |
+| Arquivos: já subiu ou está subindo para a 0.23.0 | Não refazer. Com `PROMO_EVENTOS_CONTRATO` em `off` ou `avisar`, a 0.23.0 aceita os dois avisos novos |
 | Champions, Loggi e Departamento Pessoal | Só antes de ligar `exigir`: em `exigir`, a 0.23.0 recusa o que não conhece |
 | Zapp, que copia as telas | Recebe os rótulos e o teto na próxima subida |
 
