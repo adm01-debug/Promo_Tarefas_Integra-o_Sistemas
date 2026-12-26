@@ -3,7 +3,7 @@
   "pastas": {
     "src": {
       "destino": "src/vendor/promo-tarefas",
-      "hash": "f57363b0635f829f9a22cdfeca518338ff2481148208614fcd928ef688968870",
+      "hash": "64002b1be5b0bf05167973f19cdbc559a2670479401353180387b5822d362c60",
       "arquivos": {
         "adapter.ts": "137f858c79c5df83a649b24609eaa6c3df0ec77fa9ab2cdb192f738ad7406b2a",
         "adapters/__tests__/supabaseModelosAviso.test.ts": "44d9aa1b64fd98e558b384bf51059e64771b1f681276891854d18cdcd2a19b8e",
@@ -21,7 +21,7 @@
         "components/tasks/__tests__/NewTaskDialog.coerencia.test.tsx": "17ca58d20c51b8f56362dae2172a51b78f2efbc1fa66808d879e4ea21271fedb",
         "components/tasks/__tests__/NewTaskDialog.criacao.test.tsx": "955b5aac4d0b7cda292381e104af792ef62adcf9a0fa1b2d9e8df34189f4e5e8",
         "components/tasks/__tests__/NewTaskDialog.descarte.test.tsx": "da8bfccaeaeb34600539006d2d1a8b0e7852964198f10fbe5c47af11f5c3ef10",
-        "components/tasks/__tests__/NewTaskDialog.destino.test.tsx": "7eec074089e8b0832b12e5d8183e7f9fdb55e86c134a4fa672d8d4cfc88bc38c",
+        "components/tasks/__tests__/NewTaskDialog.destino.test.tsx": "46211221ef00f122015d7e24d90e2f68075654f6d8ccbebfca461f11d28b090a",
         "components/tasks/__tests__/NewTaskDialog.integracao.test.tsx": "8b81ed7e14ccf9c87b37ac9ec7d70ae631bff8ecfc215c83b06510c41404f2ac",
         "components/tasks/__tests__/NewTaskDialog.lembrete.test.tsx": "70bdd176602e55da649833ff1301c416611bbab8123fece642b26607d6de4eb0",
         "components/tasks/__tests__/NewTaskDialog.otimista.test.tsx": "cafe5511b3ac1b6faf21d8006f013f31e8c91a1705d292714ae25957105eb2bc",
