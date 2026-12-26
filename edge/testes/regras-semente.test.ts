@@ -113,9 +113,12 @@ Deno.test('todo aviso de regra tem contrato, e o registro manda esse aviso para 
     assert(versoes.some((r) => r!.destinos.some((d) => d.includes(REPOSITORIO[s.sistema]))),
       `${s.chave_regra}: ${s.evento} não vai para ${REPOSITORIO[s.sistema]}`);
     if (s.evento_conclusao) assert(registroDo(s.evento_conclusao) ?? registroDo(s.evento_conclusao, 2), `${s.chave_regra}: ${s.evento_conclusao}`);
-    // Aviso publicado pelo próprio dono da tarefa precisa de destino para si mesmo: a semente tem de dizer.
-    const donoDe = (t: string) => (registroDo(t) ?? registroDo(t, 2))!.dono;
-    if (donoDe(s.evento) === REPOSITORIO[s.sistema]) assert(s.antes_de_ligar, `${s.chave_regra}: falta dizer antes_de_ligar`);
+    // Aviso (que abre ou que fecha) publicado pelo próprio dono da tarefa precisa de destino
+    // para a tarefas-inbox dele mesmo: a semente tem de dizer. A R-01 já está resolvida no Finance.
+    const seu = (t?: string) => !!t && (registroDo(t) ?? registroDo(t, 2))!.dono.includes(REPOSITORIO[s.sistema]);
+    if (s.regra !== 1 && (seu(s.evento) || seu(s.evento_conclusao))) {
+      assert(s.antes_de_ligar?.includes('tarefas-inbox'), `${s.chave_regra}: falta dizer que o destino é ele mesmo`);
+    }
   }
 });
 
