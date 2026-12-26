@@ -16,6 +16,7 @@
  * Não lê nem escreve em sistema nenhum: as cópias saem do git (`origin/main`).
  */
 import { execFileSync, spawnSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -87,9 +88,22 @@ try {
       } catch { /* sistema sem o kit */ }
     }
   }
+  // Versões com o mesmo código de envio e entrada são uma combinação só (o registro de
+  // contratos não entra na conta: ele só pesa em `exigir`, que esta prova não liga).
+  const grupos = new Map();
   for (const [rotulo, pasta] of copias) {
-    const eventos = path.join(pasta, 'eventos.ts');
-    if (!fs.existsSync(eventos)) continue;
+    if (!fs.existsSync(path.join(pasta, 'eventos.ts'))) continue;
+    const hash = createHash('sha256');
+    for (const f of fs.readdirSync(pasta).sort()) {
+      if (/\.ts$/.test(f) && !/\.test\.ts$/.test(f) && f !== 'contratos.gerado.ts') hash.update(f).update(fs.readFileSync(path.join(pasta, f)));
+    }
+    const chave = hash.digest('hex');
+    grupos.set(chave, [...(grupos.get(chave) ?? []), [rotulo, pasta]]);
+  }
+  console.log(`${[...grupos.values()].flat().length} cópias (versões e sistemas), ${grupos.size} códigos diferentes`);
+  for (const grupo of grupos.values()) {
+    const rotulo = grupo.map(([r]) => r).join(' = ');
+    const eventos = path.join(grupo[0][1], 'eventos.ts');
     cruzar(`${atual} envia -> ${rotulo} recebe`, { CRUZADA_RECEBEDOR: eventos });
     cruzar(`${rotulo} envia -> ${atual} recebe`, { CRUZADA_DESPACHANTE: eventos });
   }

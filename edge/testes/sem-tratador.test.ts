@@ -104,6 +104,21 @@ Deno.test('tratador próprio que levanta tipo_nao_tratado (Champions, Finance, E
   }
 });
 
+Deno.test('ganhou tratador e ele falhou: sai de sem_tratador e entra em inbox_com_erro, sem contar duas vezes', async () => {
+  await zerar();
+  await receber('pedido.entregue');
+  assertEquals(await motivos(), [{ motivo: 'sem_tratador', quantidade: 1 }]);
+  await q(`create or replace function public.eventos_tratador_do_sistema(p_evento_id uuid) returns jsonb
+           language plpgsql security definer set search_path = '' as $$ begin raise exception 'entrega sem pedido'; end $$`);
+  try {
+    assertEquals((await q(`select public.eventos_reprocessar_sem_tratador() as n`))[0].n, 0);
+    assertEquals(await motivos(), [{ motivo: 'inbox_com_erro', quantidade: 1 }]);
+    assertEquals(await semTratador(), []);
+  } finally {
+    await q('drop function public.eventos_tratador_do_sistema(uuid)');
+  }
+});
+
 Deno.test('pela tarefas-inbox: resposta diz sem_tratador, a visão lista, e o mesmo evento volta quando há regra', async () => {
   await zerar();
   const id = crypto.randomUUID();

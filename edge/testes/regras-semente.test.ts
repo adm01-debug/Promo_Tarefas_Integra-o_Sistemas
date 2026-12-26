@@ -160,7 +160,7 @@ Deno.test('cada regra ligada: o aviso do contrato cria a tarefa do sistema, com 
   const esperado = async (s: Semente, criada: string) => {
     if (s.prazo_campo === 'despacho_limite' || s.prazo_campo === 'vencimento') return `timestamptz '2027-03-10 18:00-03'`;
     if (s.sla_horas_uteis) return `public.tarefas_prazo_horas_uteis('${criada}', ${s.sla_horas_uteis})`;
-    if (s.prazo_horas_corridas) return `timestamptz '${criada}' + interval '${s.prazo_horas_corridas} hours'`;
+    if (s.prazo_horas_corridas) return `(timestamptz '${criada}' + interval '${s.prazo_horas_corridas} hours')`;
     // N dias úteis até as 18:00, pela função pública de dias úteis do kit.
     return `((public.tarefas_somar_dias_uteis(public.tarefas_proximo_dia_util((timestamptz '${criada}' at time zone 'America/Sao_Paulo')::date
       + case when (timestamptz '${criada}' at time zone 'America/Sao_Paulo')::time >= '18:00' then 1 else 0 end, '{}'), ${s.prazo_dias_uteis}, '{}') + time '18:00') at time zone 'America/Sao_Paulo')`;

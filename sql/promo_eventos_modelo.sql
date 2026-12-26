@@ -511,6 +511,8 @@ begin
           tentativas = public.evento_inbox_erros.tentativas + 1,
           ultimo_em = now(),
           resolvido_em = null;
+    -- Agora ha quem trate, e falhou: o motivo passa a ser o erro.
+    update public.evento_inbox set motivo = null where evento_id = p_evento_id and motivo is not null;
     return null;
   end;
   update public.evento_inbox_erros set resolvido_em = now()
