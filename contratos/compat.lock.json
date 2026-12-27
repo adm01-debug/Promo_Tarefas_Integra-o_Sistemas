@@ -1264,6 +1264,7 @@
       "pedido.cancelamento_consultado.dados.compra_travada",
       "pedido.cancelamento_consultado.dados.consultado_em",
       "pedido.cancelamento_consultado.dados.resposta",
+      "pedido.cancelamento_consultado.dados.trava_ate",
       "pedido.cancelamento_consultado.ids",
       "pedido.cancelamento_consultado.ids.champions_cancelamento_id",
       "pedido.cancelamento_consultado.ids.champions_item_id",

@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "promo-tarefas/contratos/eventos/pedido.cancelamento_consultado/v1",
   "title": "Compras diz se o material do pedido ja foi comprado",
-  "description": "Do Supply para o Champions, em resposta a pedido.cancelamento_solicitado. Decide se o sinal volta inteiro: por isso so entra com a chave propria do Supply, nunca com a comum. Vira material_comprado em pedido.cancelado: comprado = sim, nao_comprado = nao, sem_registro = nao_confirmado (nunca tratar como nao). Vale a resposta de consultado_em mais novo.",
+  "description": "Do Supply para o Champions, em resposta a pedido.cancelamento_solicitado. Decide se o sinal volta inteiro: por isso so entra com a chave propria do Supply, nunca com a comum. Vira material_comprado em pedido.cancelado: comprado = sim, nao_comprado = nao, sem_registro = nao_confirmado (nunca tratar como nao). Vale a resposta de consultado_em mais novo. Sem champions_item_id a resposta e do pedido inteiro, uma so: comprado se qualquer item ja foi comprado; nao_comprado so quando Compras confirmou todos. nao_comprado nunca sai sozinho do sistema: so depois de uma pessoa de Compras responder; sem resposta em 4 horas uteis, sai sem_registro. A trava vence em trava_ate; quando cai, o Supply manda outra resposta com compra_travada = false, e o nao_comprado antigo deixa de valer.",
   "type": "object",
   "required": [
     "ids",
@@ -56,6 +56,11 @@
         "compra_travada": {
           "type": "boolean",
           "description": "a compra deste pedido ficou parada ate a decisao"
+        },
+        "trava_ate": {
+          "type": "string",
+          "format": "date-time",
+          "description": "so com compra_travada = true: ate quando se pode confiar no nao_comprado"
         }
       },
       "additionalProperties": false

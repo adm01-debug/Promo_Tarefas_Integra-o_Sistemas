@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "promo-tarefas/contratos/eventos/pedido.cancelamento_decidido/v1",
   "title": "A direcao decidiu o pedido de cancelamento",
-  "description": "Do Champions para o Supply. recusado e desistido soltam a trava da compra. aprovado sai tambem como pedido.cancelado, que e o que os setores tratam. Sem nome de pessoa e sem valor.",
+  "description": "Do Champions para o Supply. recusado e desistido soltam a trava da compra. aprovado mantem a trava ate chegar o pedido.cancelado, que e o que os setores tratam. Sem nome de pessoa e sem valor.",
   "type": "object",
   "required": [
     "ids",
