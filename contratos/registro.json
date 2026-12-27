@@ -796,18 +796,42 @@
       "schema": "contratos/eventos/lead.criado/v1.json"
     },
     {
+      "tipo": "lead.fila.alterada",
+      "versao": 1,
+      "evento_matriz": 1,
+      "dono": "Singu_V2",
+      "destinos": [
+        "Promo_Champions_V2.1 (quadro Leads do componente promo-tarefas)"
+      ],
+      "chave_negocio": "lead:{singu_lead_id}:fila:{volta}:{situacao}",
+      "schema": "contratos/eventos/lead.fila.alterada/v1.json",
+      "publicador_unico": "Singu_V2"
+    },
+    {
       "tipo": "lead.atribuido",
       "versao": 1,
       "evento_matriz": 0,
-      "dono": "Promo_Champions_V2.1",
+      "dono": "Singu_V2",
       "destinos": [
         "Promo_Champions_V2.1 (quadro Leads do componente promo-tarefas)",
-        "Singu_V2",
         "Zapp_Web_V2",
         "Promo_Brindes_V1"
       ],
       "chave_negocio": "lead:{singu_lead_id}:atribuicao:{atribuicao_id}",
-      "schema": "contratos/eventos/lead.atribuido/v1.json"
+      "schema": "contratos/eventos/lead.atribuido/v1.json",
+      "publicador_unico": "Singu_V2"
+    },
+    {
+      "tipo": "lead.repassado",
+      "versao": 1,
+      "evento_matriz": 1,
+      "dono": "Promo_Champions_V2.1",
+      "destinos": [
+        "Singu_V2"
+      ],
+      "chave_negocio": "lead:{singu_lead_id}:repasse:{repasse_id}",
+      "schema": "contratos/eventos/lead.repassado/v1.json",
+      "publicador_unico": "Promo_Champions_V2.1"
     },
     {
       "tipo": "lead.consentimento.retirado",
@@ -820,6 +844,17 @@
       ],
       "chave_negocio": "lead:{lead_captado_id}:consentimento_retirado",
       "schema": "contratos/eventos/lead.consentimento.retirado/v1.json"
+    },
+    {
+      "tipo": "lead.dados.corrigidos",
+      "versao": 1,
+      "evento_matriz": 1,
+      "dono": "a porta de entrada onde a pessoa corrigiu: Promo_Brindes_V1 e Promo_Brindes_Premium_V1; as outras portas de lead.captado quando tiverem essa correcao",
+      "destinos": [
+        "Singu_V2"
+      ],
+      "chave_negocio": "lead:{lead_captado_id}:correcao:{correcao_id}",
+      "schema": "contratos/eventos/lead.dados.corrigidos/v1.json"
     },
     {
       "tipo": "interacao.registrada",

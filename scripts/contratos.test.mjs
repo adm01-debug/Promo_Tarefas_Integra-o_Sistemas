@@ -27,10 +27,10 @@ function caminhoSchema(dir, tipo) {
   return path.join(dir, `contratos/eventos/${tipo}/v1.json`);
 }
 
-test('o repo está coerente: nenhum problema e 99 contratos (64 até a 0.22.0, 33 da 0.23.0, 1 da 0.23.1 e 1 da 0.23.2, cada um com exemplo)', () => {
+test('o repo está coerente: nenhum problema e 102 contratos (64 até a 0.22.0, 33 da 0.23.0, 1 da 0.23.1, 1 da 0.23.2 e 3 da 0.23.3, cada um com exemplo)', () => {
   const r = verificar(RAIZ);
   assert.deepEqual(r.problemas, []);
-  assert.equal(r.tipos, 99);
+  assert.equal(r.tipos, 102);
 });
 
 test('ponte de tarefas: 4 contratos novos para o Task Gifts e o Zapp, com chave; v1 intocada', () => {
@@ -222,7 +222,7 @@ test('propriedade opcional nova na mesma versão é compatível', () => {
 test('o script sai 0 no repo e 1 com o tipo no stderr quando falta o schema', () => {
   const ok = spawnSync(process.execPath, ['scripts/check-contratos.mjs'], { cwd: RAIZ, encoding: 'utf8' });
   assert.equal(ok.status, 0, ok.stderr);
-  assert.match(ok.stdout, /99 contrato\(s\) conferido\(s\)/);
+  assert.match(ok.stdout, /102 contrato\(s\) conferido\(s\)/);
 
   const dir = copia();
   fs.cpSync(path.join(RAIZ, 'scripts'), path.join(dir, 'scripts'), { recursive: true });
@@ -301,4 +301,12 @@ test('contrato sem exemplo e reprovado, e a lista de quem falta so encolhe', () 
   const atual = JSON.parse(fs.readFileSync(lista, 'utf8'));
   fs.writeFileSync(lista, JSON.stringify({ ...atual, contratos: [...atual.contratos, 'lead.atribuido@1'] }));
   assert.ok(verificar(dir).problemas.some((p) => p.startsWith('exemplo_ja_existe lead.atribuido@1')));
+});
+
+test('aviso de publicador único com dois donos no registro é reprovado', () => {
+  const dir = copia();
+  const registro = lerRegistro(dir);
+  registro.eventos.find((e) => e.tipo === 'lead.atribuido').dono = 'Singu_V2 e Promo_Champions_V2.1';
+  gravarRegistro(dir, registro);
+  assert.ok(verificar(dir).problemas.some((p) => p.startsWith('publicador_unico_divergente lead.atribuido')));
 });

@@ -181,7 +181,7 @@ create index if not exists evento_inbox_erros_abertos_idx
 --     (contratos/registro.json) e do kit e vive no Git; cada emissor precisa
 --     provar, no proprio banco, que todo tipo que ele publica tem destino ativo.
 --     A linha e gravada pelo emissor na migration de adocao (uma por tipo) e o
---     aceite confere `contratos_produzidos left join evento_destinos` = 0.
+--     aceite confere `contratos_produzidos` ATIVO `left join evento_destinos` = 0.
 --     `dono` e `versao` espelham o registro; `chave_negocio` sai do registro
 --     quando ele declara (o formato e conferido pelo check-contratos.mjs).
 -- -----------------------------------------------------------------------------
@@ -192,6 +192,11 @@ create table if not exists public.contratos_produzidos (
   chave_negocio text,                                 -- formato do registro, quando declarado
   criado_em     timestamptz not null default now()
 );
+-- 0.23.3: contrato que o sistema deixou de produzir se DESLIGA, nao se apaga (o historico do
+-- que ja foi publicado aponta para ele). Quem mudou e quando ficam na linha.
+alter table public.contratos_produzidos add column if not exists ativo boolean not null default true;
+alter table public.contratos_produzidos add column if not exists ativo_mudou_em timestamptz;
+alter table public.contratos_produzidos add column if not exists ativo_mudou_por text;
 -- 0.19.1: a tentativa guardava só tipo e chave; o FATO (dados e ids) ia embora, e
 -- quem publicou antes de o destino existir não tinha como reenviar. Agora o
 -- conteúdo fica junto e eventos_republicar_sem_destino() o devolve para a fila
@@ -886,6 +891,36 @@ end;
 $$;
 revoke all on function public.eventos_destino_ativar(text, boolean) from public, anon, authenticated;
 grant execute on function public.eventos_destino_ativar(text, boolean) to service_role;
+
+-- Liga ou desliga um contrato produzido, dizendo quem mudou (0.23.3). Nao mexe no que ja foi
+-- publicado nem nos destinos: e o registro de que este sistema produz, ou nao, aquele tipo.
+create or replace function public.eventos_contrato_ativar(p_tipo text, p_ativo boolean, p_por text)
+returns boolean
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_tipo text := nullif(btrim(coalesce(p_tipo, '')), '');
+  v_por  text := nullif(btrim(coalesce(p_por, '')), '');
+begin
+  if v_tipo is null or p_ativo is null then
+    raise exception 'parametro_invalido' using errcode = '22023';
+  end if;
+  if v_por is null then
+    raise exception 'quem_mudou_obrigatorio' using errcode = '22023';
+  end if;
+  if not exists (select 1 from public.contratos_produzidos c where c.tipo = v_tipo) then
+    raise exception 'contrato_inexistente: %', v_tipo using errcode = '22023';
+  end if;
+  update public.contratos_produzidos
+     set ativo = p_ativo, ativo_mudou_em = now(), ativo_mudou_por = v_por
+   where tipo = v_tipo and ativo is distinct from p_ativo;   -- repetir nao troca quem mudou
+  return p_ativo;
+end;
+$$;
+revoke all on function public.eventos_contrato_ativar(text, boolean, text) from public, anon, authenticated;
+grant execute on function public.eventos_contrato_ativar(text, boolean, text) to service_role;
 
 -- -----------------------------------------------------------------------------
 -- 4.2 Saúde da fila (E016): uma linha por destino. `sem_destino` é o total de

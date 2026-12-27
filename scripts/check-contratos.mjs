@@ -21,6 +21,8 @@
  *     registrada e trocada (`descontinuado_invalido`): versao maior do mesmo tipo
  *     ou, com `substituto_tipo`, versao de OUTRO tipo que cobre o mesmo fato. A
  *     versao descontinuada continua aceita: so os receptores avisam (versionamento.ts);
+ *   - aviso com `publicador_unico` cujo `dono` diz outro sistema, ou mais de um
+ *     (`publicador_unico_divergente`);
  *   - contrato sem exemplo valido e invalido em `contratos/exemplos/` que nao
  *     esteja na lista (que so encolhe) `sem-exemplo.json`. Quem confere o exemplo
  *     contra o esquema e `scripts/exemplos-contrato.test.mjs`.
@@ -149,6 +151,8 @@ function gerarPacote(registro, esquemas) {
     '  versao: number;',
     '  evento_matriz: number;',
     '  dono: string;',
+    '  /** Só este sistema publica: dois publicadores dariam duas tarefas. Ver check-publicador.mjs. */',
+    '  publicador_unico?: string;',
     '  destinos: string[];',
     '  /** Formato da chave de negocio do publish (E015). Ver chaveNegocio.ts. */',
     '  chave_negocio?: string;',
@@ -208,6 +212,11 @@ export function verificar(raiz) {
     if (!NOME_TIPO.test(e.tipo ?? '')) problemas.push(`tipo_invalido ${e.tipo} (use dominio.fato)`);
     if (typeof e.versao !== 'number') problemas.push(`versao_invalida ${e.tipo}`);
     if (!e.dono) problemas.push(`sem_dono ${e.tipo}`);
+    // Aviso de um publicador só (0.23.3): o dono escrito tem de ser ele, e mais ninguém.
+    // Quem confere o código dos sistemas é o scripts/check-publicador.mjs.
+    if (e.publicador_unico !== undefined && e.dono !== e.publicador_unico) {
+      problemas.push(`publicador_unico_divergente ${e.tipo}: dono "${e.dono}", publicador "${e.publicador_unico}"`);
+    }
     if (!Array.isArray(e.destinos) || e.destinos.length === 0) problemas.push(`sem_destinos ${e.tipo}`);
     // Formato da chave de negocio (E015): opcional, mas se declarado tem de ser
     // legivel por edge/_shared/promo-tarefas/chaveNegocio.ts (campos separados por

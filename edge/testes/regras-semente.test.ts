@@ -75,7 +75,6 @@ async function chega(tipo: string, dados: Record<string, unknown>) {
 
 /** O que cada regra exige do aviso para disparar (o contrato aceita os dois lados). */
 const AJUSTE: Record<string, { ids?: Record<string, unknown>; dados?: Record<string, unknown> }> = {
-  'R-03': { ids: { dp_colaborador_id: undefined } },
   'R-06b': { dados: { situacao: 'revisado' } },
   'R-07': { dados: { tipo: 'desconto' } },
   'R-08': { ids: { champions_cadencia_id: undefined } },
@@ -96,7 +95,7 @@ Deno.test('as 31 regras estão cobertas, e o prazo de cada uma é o aprovado', (
       s.prazo_horas_corridas && `${s.prazo_horas_corridas}h corridas`].filter(Boolean).join(' ou ');
   assertEquals(Object.fromEntries(SEMENTE.map((s) => [s.chave_regra, prazo(s)])), {
     'R-01a': 'vencimento', 'R-01b': 'vencimento', 'R-01c': 'vencimento', 'R-01d': 'vencimento',
-    'R-02': '4h úteis', 'R-03': '1h úteis', 'R-04': '1h úteis', 'R-05': '8h úteis', 'R-06a': '2h úteis', 'R-06b': '4h úteis',
+    'R-02': '4h úteis', 'R-03': 'prazo_em ou 1h úteis', 'R-04': 'prazo_em ou 1h úteis', 'R-05': '8h úteis', 'R-06a': '2h úteis', 'R-06b': '4h úteis',
     'R-07': '2h úteis', 'R-08': '4h úteis', 'R-09': '2h úteis', 'R-10': '4h úteis', 'R-11': 'mesmo dia útil', 'R-12': '4h úteis',
     'R-13': '1 dia útil', 'R-14': '1 dia útil', 'R-15': 'mesmo dia útil', 'R-16': '8h úteis', 'R-17': 'mesmo dia útil', 'R-18': '4h úteis',
     'R-19a': '4h úteis', 'R-19b': '4h úteis', 'R-19c': '4h úteis', 'R-20': '4h úteis', 'R-21': '4h úteis', 'R-22': '4h úteis',
@@ -158,6 +157,7 @@ Deno.test('semear respeita o que o sistema já tem: regra escrita à mão é pul
 // ---------------------------------------------------------------------------- cada regra, com o aviso do contrato
 Deno.test('cada regra ligada: o aviso do contrato cria a tarefa do sistema, com título completo, e no prazo aprovado', async () => {
   const esperado = async (s: Semente, criada: string) => {
+    if (s.prazo_campo === 'prazo_em') return `timestamptz '2027-01-11T13:00:00Z'`;   // a hora que veio no aviso vence a 1 hora útil
     if (s.prazo_campo === 'despacho_limite' || s.prazo_campo === 'vencimento') return `timestamptz '2027-03-10 18:00-03'`;
     if (s.sla_horas_uteis) return `public.tarefas_prazo_horas_uteis('${criada}', ${s.sla_horas_uteis})`;
     if (s.prazo_horas_corridas) return `(timestamptz '${criada}' + interval '${s.prazo_horas_corridas} hours')`;
@@ -199,10 +199,13 @@ Deno.test('cada regra com aviso de fechamento: o aviso certo fecha, o de outra d
     await q(`select public.tarefas_regras_semear($1)`, [s.sistema]);
     await q(`select public.tarefas_regras_ligar($1, array[$2])`, [s.sistema, s.chave_regra]);
     const [id] = (await chega(s.evento, aviso(s.evento, AJUSTE[s.chave_regra]))).criadas;
-    const cond = s.condicao_conclusao as { campo: string; valor: unknown } | undefined;
+    // `algum` (R-03) fecha com qualquer um dos valores: aqui vale o primeiro, e o "outro" não pode ser nenhum deles.
+    const crua = s.condicao_conclusao as { campo: string; valor: unknown } | { algum: Array<{ campo: string; valor: unknown }> } | undefined;
+    const alternativas = !crua ? [] : 'algum' in crua ? crua.algum : [crua];
+    const cond = alternativas[0];
     if (cond) {
       const esquema = ((ESQUEMAS[`${s.evento_conclusao}@1`] as Esquema).properties.dados.properties as Record<string, Esquema>)[cond.campo];
-      const outro = esquema.enum ? esquema.enum.find((v: unknown) => v !== cond.valor) : !cond.valor;
+      const outro = esquema.enum ? esquema.enum.find((v: unknown) => !alternativas.some((a) => a.valor === v)) : !cond.valor;
       const r = await chega(s.evento_conclusao!, aviso(s.evento_conclusao!, { dados: { [cond.campo]: outro } }));
       assertEquals(r.concluidas, [], `${s.chave_regra}: fechou com ${cond.campo} = ${outro}`);
     }

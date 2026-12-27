@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "promo-tarefas/contratos/eventos/lead.atribuido/v1",
   "title": "O lead ganhou um vendedor",
-  "description": "Regra 4 do manual: abre \"Primeiro contato\" para o vendedor (1 hora util) e fecha \"Distribuir lead\" (regra 3). A carteira do Singu vence: sem dono la, vale o rodizio ou a escolha do coordenador. O site recebe para saber que o pedido dele ja tem vendedor.",
+  "description": "Regra 4 do manual: abre \"Primeiro contato\" para o vendedor (1 hora util). So o Singu, dono do cliente, publica (ate a 0.23.2 o registro dizia Champions, que nunca publicou). A carteira vence: sem dono, vale o rodizio ou a escolha do coordenador. No repasse (lead.repassado), a resposta vem aqui com repasse_id: aceito, e uma entrega nova, com atribuicao_anterior_id para fechar a tarefa de quem passou; recusado, repete a atribuicao_id de quem continua com o lead, e a chave de negocio leva tambem o repasse (lead:{singu_lead_id}:atribuicao:{atribuicao_id}:repasse:{repasse_id}), para a resposta nao cair como repetida. O site recebe para saber que o pedido dele ja tem vendedor.",
   "type": "object",
   "required": [
     "ids",
@@ -64,12 +64,31 @@
           "enum": [
             "carteira",
             "rodizio",
-            "coordenador"
+            "coordenador",
+            "repasse"
           ]
         },
         "empresa_nome": {
           "type": "string",
           "minLength": 1
+        },
+        "prazo_em": {
+          "type": "string",
+          "format": "date-time",
+          "description": "fim da 1 hora util para o primeiro contato"
+        },
+        "atribuicao_anterior_id": {
+          "type": "string",
+          "minLength": 1,
+          "description": "a entrega que esta substitui"
+        },
+        "repasse_id": {
+          "type": "string",
+          "minLength": 1,
+          "description": "o de lead.repassado, quando esta e a resposta dele"
+        },
+        "repasse_aceito": {
+          "type": "boolean"
         }
       },
       "additionalProperties": false

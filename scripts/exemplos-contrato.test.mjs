@@ -40,9 +40,10 @@ for (const e of exemplos) {
 
 // Só e-mail, telefone e nome de gente que o contrato precisa mesmo levar. Nome novo
 // aqui é decisão, não descuido: o resto se busca no dono do dado (Singu, DP) pelo id.
-const PESSOAIS = /^(nome|contato_.*|telefone.*|celular|whatsapp|email.*|cpf|rg|data_nascimento|motorista_.*nome)$/;
+const PESSOAIS = /^(nome|contato_.*|telefone.*|celular|whatsapp|email.*|cpf|rg|data_nascimento|motorista_.*nome|valor_novo)$/;
 const PERMITIDOS = new Set([
   'lead.captado: dados.nome', 'lead.captado: dados.telefone', 'lead.captado: dados.email',
+  'lead.dados.corrigidos: dados.valor_novo', // o telefone, e-mail ou nome corrigido (0.23.3)
   'interacao.registrada: dados.telefone', 'interacao.registrada: dados.email',
   'pedido.formalizado: dados.itens[].nome', 'pedido_portal.criado: dados.itens[].nome', // nome do produto
   'pedido.formalizado: dados.email_corporativo', // sim ou não

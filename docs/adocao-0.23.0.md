@@ -36,6 +36,21 @@ Nas funções muda só o registro de contratos. Muda:
 | Site, Singu e Champions | Subir os arquivos antes de ligar `exigir`: em `exigir`, a 0.23.0 e a 0.23.1 recusam o contrato novo e o campo novo. Em `off` ou `avisar`, aceitam os dois |
 | Pessoas que já estão no espelho | O nome chega no próximo aviso do DP sobre cada uma. Para vir de uma vez, o DP reenvia `colaborador.atualizado` |
 
+## 0.23.3: ordem dos avisos, ciclo do lead e contrato desligado
+
+- **banco, modelo de tarefas:** se o aviso que conclui chegar antes do que abre, a tarefa não nasce para ficar aberta para sempre. Decide a **hora do fato**, não a de chegada: fim de antes não engole a tarefa, e fim atrasado não fecha a que nasceu depois dele;
+- **função `tarefas-inbox`:** passa a mandar a hora do fato junto dos dados (`_ocorrido_em`). Banco antigo só guarda o campo. Função antiga com banco novo: tudo como antes. A melhora só vale com os dois na 0.23.3;
+- **banco, modelo de eventos:** `contratos_produzidos` ganha `ativo`, com quem e quando mudou, e `eventos_contrato_ativar(tipo, ativo, quem)`. Todo contrato já gravado fica ligado;
+- registro de contratos: `lead.fila.alterada` (Singu -> Champions), `lead.repassado` (Champions -> Singu), `lead.dados.corrigidos` (site -> Singu); `lead.atribuido` passa a ser do Singu e ganha o repasse;
+- regras R-03 e R-04 com os avisos novos. A semente não reescreve o que já foi carregado: quem já semeou o Champions ajusta as duas na tela;
+- `scripts/check-publicador.mjs`: reprova se dois sistemas publicarem o mesmo aviso de lead.
+
+| Situação | O que fazer |
+|---|---|
+| Quem já vai aplicar os modelos da 0.23.2 (Finance, Gifts, Supply, Zapp) | Aplicar os desta versão no lugar: trazem tudo da 0.23.2. Ordem: acessos, eventos, tarefas, semente |
+| Banco só com eventos | Só se for usar o `ativo` do contrato |
+| Singu, Champions e Zapp | Subir os arquivos antes de ligar `exigir`: as versões anteriores recusam os contratos e campos novos nesse modo |
+
 ## Três regras
 
 1. **Deixe `PROMO_EVENTOS_CONTRATO` em `off` ou `avisar`** até os sistemas que enviam para você terem subido. Em `exigir`, cópia antiga recusa `pedido.formalizado@2` e os contratos novos.

@@ -2283,6 +2283,49 @@
       ]
     }
   },
+  "lead.fila.alterada@1": {
+    "obrigatorios": [
+      "lead.fila.alterada.dados",
+      "lead.fila.alterada.dados.alterado_em",
+      "lead.fila.alterada.dados.situacao",
+      "lead.fila.alterada.dados.volta",
+      "lead.fila.alterada.ids",
+      "lead.fila.alterada.ids.singu_contato_id",
+      "lead.fila.alterada.ids.singu_lead_id"
+    ],
+    "propriedades": [
+      "lead.fila.alterada.dados",
+      "lead.fila.alterada.dados.alterado_em",
+      "lead.fila.alterada.dados.atribuicao_id",
+      "lead.fila.alterada.dados.empresa_nome",
+      "lead.fila.alterada.dados.motivo",
+      "lead.fila.alterada.dados.prazo_em",
+      "lead.fila.alterada.dados.situacao",
+      "lead.fila.alterada.dados.volta",
+      "lead.fila.alterada.ids",
+      "lead.fila.alterada.ids.lead_captado_id",
+      "lead.fila.alterada.ids.singu_contato_id",
+      "lead.fila.alterada.ids.singu_empresa_id",
+      "lead.fila.alterada.ids.singu_lead_id"
+    ],
+    "enums": {
+      "lead.fila.alterada.dados.motivo": [
+        "cadastro_repetido",
+        "empresa_reprovada",
+        "fornecedor",
+        "parado_15_dias",
+        "reaberto",
+        "sem_qualidade",
+        "sem_vendedor",
+        "vendedor_sem_acesso"
+      ],
+      "lead.fila.alterada.dados.situacao": [
+        "descartado",
+        "entregue",
+        "na_fila"
+      ]
+    }
+  },
   "lead.atribuido@1": {
     "obrigatorios": [
       "lead.atribuido.dados",
@@ -2295,10 +2338,14 @@
     ],
     "propriedades": [
       "lead.atribuido.dados",
+      "lead.atribuido.dados.atribuicao_anterior_id",
       "lead.atribuido.dados.atribuicao_id",
       "lead.atribuido.dados.atribuido_em",
       "lead.atribuido.dados.criterio",
       "lead.atribuido.dados.empresa_nome",
+      "lead.atribuido.dados.prazo_em",
+      "lead.atribuido.dados.repasse_aceito",
+      "lead.atribuido.dados.repasse_id",
       "lead.atribuido.ids",
       "lead.atribuido.ids.dp_colaborador_id",
       "lead.atribuido.ids.lead_captado_id",
@@ -2310,9 +2357,31 @@
       "lead.atribuido.dados.criterio": [
         "carteira",
         "coordenador",
+        "repasse",
         "rodizio"
       ]
     }
+  },
+  "lead.repassado@1": {
+    "obrigatorios": [
+      "lead.repassado.dados",
+      "lead.repassado.dados.repassado_em",
+      "lead.repassado.dados.repasse_id",
+      "lead.repassado.ids",
+      "lead.repassado.ids.dp_colaborador_anterior_id",
+      "lead.repassado.ids.dp_colaborador_id",
+      "lead.repassado.ids.singu_lead_id"
+    ],
+    "propriedades": [
+      "lead.repassado.dados",
+      "lead.repassado.dados.repassado_em",
+      "lead.repassado.dados.repasse_id",
+      "lead.repassado.ids",
+      "lead.repassado.ids.dp_colaborador_anterior_id",
+      "lead.repassado.ids.dp_colaborador_id",
+      "lead.repassado.ids.singu_lead_id"
+    ],
+    "enums": {}
   },
   "lead.consentimento.retirado@1": {
     "obrigatorios": [
@@ -2333,6 +2402,47 @@
     ],
     "enums": {
       "lead.consentimento.retirado.dados.origem_sistema": [
+        "fuxico",
+        "hello",
+        "lux",
+        "site",
+        "site_premium",
+        "zapp"
+      ]
+    }
+  },
+  "lead.dados.corrigidos@1": {
+    "obrigatorios": [
+      "lead.dados.corrigidos.dados",
+      "lead.dados.corrigidos.dados.campo",
+      "lead.dados.corrigidos.dados.correcao_id",
+      "lead.dados.corrigidos.dados.corrigido_em",
+      "lead.dados.corrigidos.dados.origem_sistema",
+      "lead.dados.corrigidos.dados.valor_novo",
+      "lead.dados.corrigidos.ids",
+      "lead.dados.corrigidos.ids.lead_captado_id"
+    ],
+    "propriedades": [
+      "lead.dados.corrigidos.dados",
+      "lead.dados.corrigidos.dados.campo",
+      "lead.dados.corrigidos.dados.correcao_id",
+      "lead.dados.corrigidos.dados.corrigido_em",
+      "lead.dados.corrigidos.dados.origem_sistema",
+      "lead.dados.corrigidos.dados.valor_novo",
+      "lead.dados.corrigidos.ids",
+      "lead.dados.corrigidos.ids.lead_captado_id",
+      "lead.dados.corrigidos.ids.singu_contato_id",
+      "lead.dados.corrigidos.ids.singu_lead_id"
+    ],
+    "enums": {
+      "lead.dados.corrigidos.dados.campo": [
+        "cnpj",
+        "email",
+        "empresa",
+        "nome",
+        "telefone"
+      ],
+      "lead.dados.corrigidos.dados.origem_sistema": [
         "fuxico",
         "hello",
         "lux",
