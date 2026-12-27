@@ -149,10 +149,59 @@ Deno.test('desligado editado depois continua fora; aviso velho não derruba quem
   assertEquals([(await pessoa(BIA)).ativo, await papeis(BIA)], [false, ['gestor']]);
 });
 
+Deno.test('papel: vale o fato mais novo, chegue na ordem que chegar', async () => {
+  const acesso = (tipo: string, dia: string, extra: Record<string, unknown> = {}) => q(
+    `select public.tarefas_processar_acesso(gen_random_uuid(), $1, 'dp', $2::jsonb, 'dp') as r`,
+    ['acesso.' + tipo, JSON.stringify({ dp_colaborador_id: ANA, sistema: 'finance', perfil: 'fiscal', _ocorrido_em: `2027-01-${dia}T12:00:00Z`, ...extra })])
+    .then((r) => r[0].r.aplicado ?? r[0].r.revogados);
+  await zerar();
+  await q(`delete from public.acesso_papeis`);
+  assertEquals([await acesso('provisionar', '02'), await papeis(ANA)], [true, ['fiscal']]);
+  assertEquals([await acesso('revogar', '01'), await papeis(ANA)], [0, ['fiscal']], 'retirada velha não derruba a liberação nova');
+  assertEquals([await acesso('revogar', '04'), await acesso('provisionar', '03'), await papeis(ANA)], [1, false, []], 'liberação velha não religa');
+  assertEquals([await acesso('provisionar', '05'), await papeis(ANA)], [true, ['fiscal']]);
+  assertEquals([await acesso('provisionar', '02', { vigencia: { fim: '2027-01-03T00:00:00Z' } }), await papeis(ANA)], [false, ['fiscal']]);
+  assertEquals((await q(`select valido_ate from public.acesso_papeis where papel = 'fiscal'`))[0].valido_ate, null, 'a vigência nova fica');
+  // A retirada chega antes de o papel existir aqui: de um papel, e do sistema inteiro.
+  await q(`delete from public.acesso_papeis`);
+  assertEquals([await acesso('revogar', '04'), await acesso('provisionar', '03'), await papeis(ANA)], [0, false, []]);
+  await acesso('revogar', '06', { perfil: null });
+  assertEquals([await acesso('provisionar', '05', { perfil: 'outro' }), await acesso('provisionar', '05', { perfil: 'outro', sistema: 'supply' }), await papeis(ANA)],
+    [false, true, ['outro']], 'só o sistema retirado');
+  // Desligada: nada mais velho volta, em sistema nenhum. Voltou: papel novo vale.
+  await evento('colaborador.desligado', ficha(ANA, { atualizado_em: '2027-01-10T12:00:00Z' }));
+  assertEquals([await papeis(ANA), await acesso('provisionar', '09', { sistema: 'loggi' }), await papeis(ANA)], [[], false, []]);
+  await evento('colaborador.atualizado', ficha(ANA, { atualizado_em: '2027-01-11T12:00:00Z' }));
+  assertEquals([await acesso('provisionar', '09', { sistema: 'loggi' }), await acesso('provisionar', '12'), await papeis(ANA)], [false, true, ['fiscal']]);
+  // Tirado antes desta versão (sem a hora do fato): vale a da gravação.
+  await q(`update public.acesso_papeis set ativo = false, fato_em = null, atualizado_em = '2027-01-20T00:00:00Z' where papel = 'fiscal'`);
+  assertEquals([await acesso('provisionar', '19'), await acesso('provisionar', '21')], [false, true]);
+  for (const nome of [{ sistema: '*' }, { perfil: '*' }]) await assertRejects(() => acesso('provisionar', '25', nome), Error, 'acesso_nome_reservado');
+  assertEquals((await q(`select 1 from public.acesso_papeis where ativo and '*' in (sistema, papel)`)).length, 0, 'a marca nunca dá acesso');
+});
+
+Deno.test('aviso que falha cinco vezes abre uma tarefa só, que fecha quando ele dá certo', async () => {
+  await zerar();
+  await regra('A', 'venda.fechada', 'QUEBRA', 'v:{n}');
+  await quebrar('tarefas', 'insert', `new.titulo like 'QUEBRA%'`);
+  await evento('venda.fechada', { n: '1', segredo: 'nao-pode-aparecer' });
+  for (let i = 0; i < 3; i++) await refazer();
+  assertEquals([(await erros())[0].tentativas, await titulos()], [4, []], 'antes da quinta, silêncio');
+  for (let i = 0; i < 3; i++) await refazer();
+  assertEquals(await titulos(), ['Tratar aviso parado: venda.fechada todo']);
+  const [t] = await q(`select tipo, prioridade, responsavel_origem, prazo is not null as tem_prazo, descricao from public.tarefas`);
+  assertEquals([t.tipo, t.prioridade, t.responsavel_origem, t.tem_prazo], ['aviso_parado', 'high', 'fila', true]);
+  assert(t.descricao.includes('criar:') && !t.descricao.includes('nao-pode-aparecer') && !t.descricao.includes('defeito'), t.descricao);
+  await consertar();
+  await refazer();
+  await refazer();
+  assertEquals(await titulos(), ['QUEBRA todo', 'Tratar aviso parado: venda.fechada done']);
+});
+
 Deno.test('recontratado com o mesmo e-mail recebe o login, sem os papéis antigos, e fica registrado', async () => {
   await zerar();
   await evento('colaborador.desligado', ficha(ANA, { atualizado_em: '2027-01-05T12:00:00Z' }));
-  const r = await evento('colaborador.criado', ficha(NOVA, { email_corporativo: ' ANA@exemplo.invalid', atualizado_em: '2027-03-01T12:00:00Z' }));
+  const r = await evento('colaborador.criado', ficha(NOVA, { nome: ' ana  SOUZA ', email_corporativo: ' ANA@exemplo.invalid', atualizado_em: '2027-03-01T12:00:00Z' }));
   assertEquals(r.aplicado.login_recebido_de, ANA);
   assertEquals([(await pessoa(NOVA)).auth_user_id, (await pessoa(ANA)).auth_user_id, await papeis(NOVA)], [CONTA_ANA, null, []]);
   const [a] = await q(`select colaborador_id, origem, antes, depois from public.acesso_auditoria where acao = 'login_passou_para_ficha_nova'`);
@@ -165,6 +214,11 @@ Deno.test('login em dúvida não passa sozinho: aparece na lista', async () => {
   // A dona do login continua ativa.
   await zerar();
   await evento('colaborador.criado', ficha(NOVA));
+  assertEquals([(await pessoa(NOVA)).auth_user_id, (await pessoa(ANA)).auth_user_id, await pendentes()], [null, CONTA_ANA, [[NOVA, ANA]]]);
+  // Outra pessoa herdou a caixa de quem saiu: a senha e a sessão são de quem saiu.
+  await zerar();
+  await evento('colaborador.desligado', ficha(ANA, { atualizado_em: '2027-01-05T12:00:00Z' }));
+  await evento('colaborador.criado', ficha(NOVA, { nome: 'Carla Dias', atualizado_em: '2027-03-01T12:00:00Z' }));
   assertEquals([(await pessoa(NOVA)).auth_user_id, (await pessoa(ANA)).auth_user_id, await pendentes()], [null, CONTA_ANA, [[NOVA, ANA]]]);
   // O login foi trocado para outro e-mail.
   await zerar();

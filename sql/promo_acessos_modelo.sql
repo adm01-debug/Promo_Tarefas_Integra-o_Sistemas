@@ -127,6 +127,10 @@ create table if not exists public.acesso_papeis (
   atualizado_em   timestamptz not null default now(),
   unique (colaborador_id, sistema, papel)
 );
+-- 0.23.3: quando o DP deu ou tirou o papel (hora do fato, não a de chegada). Aviso atrasado não
+-- passa por cima do mais novo. Papel '*' (e sistema '*', no desligamento) é só a marca de que tudo
+-- foi tirado naquela hora: nunca fica ativo e não dá acesso a nada.
+alter table public.acesso_papeis add column if not exists fato_em timestamptz;
 create index if not exists acesso_papeis_papel_idx on public.acesso_papeis (papel) where ativo;
 create index if not exists acesso_papeis_colaborador_idx on public.acesso_papeis (colaborador_id) where ativo;
 

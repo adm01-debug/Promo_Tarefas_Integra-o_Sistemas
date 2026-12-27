@@ -1567,6 +1567,11 @@ begin
     raise exception 'ERRO acesso_tem_papel_ausente'
       using hint = 'aplique antes a copia de promo_acessos_modelo.sql (0.19.30 ou mais nova)';
   end if;
+  if not exists (select 1 from pg_catalog.pg_attribute
+                  where attrelid = 'public.acesso_papeis'::regclass and attname = 'fato_em' and not attisdropped) then
+    raise exception 'ERRO acesso_papeis_sem_fato_em'
+      using hint = 'aplique antes a copia de promo_acessos_modelo.sql (0.23.3 ou mais nova)';
+  end if;
 end
 $$;
 
@@ -2121,6 +2126,23 @@ begin
 end;
 $$;
 
+-- Papel tirado deixa marca com a hora do fato, mesmo que ele nem existisse aqui (0.23.3): a
+-- liberação mais velha, atrasada ou refeita, pode chegar depois e não pode religar nada.
+create or replace function public.tarefas_marcar_papel_tirado(
+  p_colaborador uuid, p_sistema text, p_papel text, p_evento_id uuid, p_em timestamptz)
+returns void
+language sql
+security definer
+set search_path = ''
+as $$
+  insert into public.acesso_papeis as p (colaborador_id, sistema, papel, ativo, origem_evento_id, fato_em)
+  values (p_colaborador, p_sistema, p_papel, false, p_evento_id, p_em)
+  on conflict (colaborador_id, sistema, papel) do update
+    set fato_em = greatest(p.fato_em, excluded.fato_em), atualizado_em = now()
+  where not p.ativo;
+$$;
+revoke all on function public.tarefas_marcar_papel_tirado(uuid, text, text, uuid, timestamptz) from public, anon, authenticated;
+
 -- Quem saiu perde o acesso ANTES de qualquer outro efeito do aviso (0.23.3): pessoa inativa e
 -- papéis desligados, sem depender de departamento, chefe, regra ou robô. Quem volta recebe papel
 -- novo do DP; o antigo não renasce. `true` = tirou (ou já estava sem).
@@ -2150,8 +2172,10 @@ begin
   update public.acesso_usuario set ativo = false, atualizado_em = now()
    where (dp_colaborador_id = v_id or colaborador_id = v_id) and ativo;
   if v_desligado then
-    update public.acesso_papeis set ativo = false, atualizado_em = now(), origem_evento_id = p_evento_id
-     where colaborador_id = v_id and ativo;
+    v_em := coalesce(v_em, public.tarefas_hora_do_fato(p_dados), now());
+    update public.acesso_papeis set ativo = false, atualizado_em = now(), origem_evento_id = p_evento_id, fato_em = v_em
+     where colaborador_id = v_id and ativo and (fato_em is null or fato_em <= v_em);
+    perform public.tarefas_marcar_papel_tirado(v_id, '*', '*', p_evento_id, v_em);
   end if;
   return true;
 end;
@@ -2159,7 +2183,9 @@ $$;
 
 -- Recontratado é pessoa nova no DP, com o mesmo e-mail (0.23.3). O login deste sistema continuava
 -- com a ficha desligada, e a pessoa não entrava nunca. Passa para a ficha nova quando não há dúvida:
--- a antiga é de desligado, é a única com esse e-mail e o login é mesmo desse e-mail. Papel não passa.
+-- a antiga é de desligado, é a única com esse e-mail, o login é mesmo desse e-mail e o NOME é o
+-- mesmo. E-mail só não basta: quem herda a caixa de quem saiu receberia a senha e a sessão dele.
+-- Papel não passa.
 -- O que ficar em dúvida aparece em `acesso_login_com_outra_pessoa`. Devolve a pessoa de quem veio.
 create or replace function public.tarefas_passar_login(p_colaborador uuid)
 returns uuid
@@ -2184,6 +2210,8 @@ begin
   select * into a from public.acesso_usuario u
    where lower(btrim(u.email)) = lower(btrim(n.email)) and u.colaborador_id <> p_colaborador
      and not u.ativo and u.situacao = 'desligado' and coalesce(u.auth_user_id, u.user_id) is not null
+     and btrim(coalesce(n.nome, '')) <> ''
+     and lower(regexp_replace(btrim(u.nome), '\s+', ' ', 'g')) = lower(regexp_replace(btrim(n.nome), '\s+', ' ', 'g'))
      for update;
   if not found then
     return null;
@@ -2229,6 +2257,7 @@ declare
   v_id      uuid := coalesce(nullif(p_dados->>'dp_colaborador_id', ''), nullif(p_dados->>'colaborador_id', ''))::uuid;
   v_sistema text := nullif(btrim(p_dados->>'sistema'), '');
   v_papel   text := nullif(btrim(p_dados->>'perfil'), '');
+  v_em      timestamptz := coalesce(public.tarefas_hora_do_fato(p_dados), now());
   v_n       int;
 begin
   if coalesce(current_setting('promo_tarefas.remetente', true), '') <> 'dp' then
@@ -2238,6 +2267,9 @@ begin
   if v_id is null or v_sistema is null or (p_tipo = 'acesso.provisionar' and v_papel is null) then
     raise exception 'acesso_sem_colaborador_sistema_ou_perfil' using errcode = '22023';
   end if;
+  if '*' in (v_sistema, v_papel) then                 -- reservado para a marca de papel tirado
+    raise exception 'acesso_nome_reservado' using errcode = '22023';
+  end if;
   if p_tipo = 'acesso.provisionar' then
     -- `colaborador_id` e a pessoa (DP) e `auth_user_id`/`user_id` sao a conta desta
     -- aplicacao (E027). O papel e da pessoa, entao `acesso_papeis.colaborador_id`
@@ -2246,18 +2278,30 @@ begin
     insert into public.acesso_usuario (colaborador_id, dp_colaborador_id, email)
     values (v_id, v_id, '') on conflict (colaborador_id) do
       update set dp_colaborador_id = coalesce(public.acesso_usuario.dp_colaborador_id, excluded.dp_colaborador_id);
-    insert into public.acesso_papeis (colaborador_id, sistema, papel, ativo, desde, valido_ate, origem_evento_id)
+    -- 0.23.3: liberação mais velha que a retirada (deste papel, do sistema todo ou da pessoa) não
+    -- religa nada. Linha tirada antes desta versão não tem a hora do fato: vale a da gravação.
+    if exists (select 1 from public.acesso_papeis p
+                where p.colaborador_id = v_id and not p.ativo and p.sistema in (v_sistema, '*') and p.papel in (v_papel, '*')
+                  and coalesce(p.fato_em, p.atualizado_em) > v_em) then
+      return jsonb_build_object('colaborador_id', v_id, 'papel', v_papel, 'aplicado', false, 'motivo', 'evento_mais_velho');
+    end if;
+    insert into public.acesso_papeis as p (colaborador_id, sistema, papel, ativo, desde, valido_ate, origem_evento_id, fato_em)
     values (v_id, v_sistema, v_papel, true,
             nullif(p_dados #>> '{vigencia,inicio}', '')::timestamptz,
-            nullif(p_dados #>> '{vigencia,fim}', '')::timestamptz, p_evento_id)
+            nullif(p_dados #>> '{vigencia,fim}', '')::timestamptz, p_evento_id, v_em)
     on conflict (colaborador_id, sistema, papel) do update set
       ativo = true, desde = excluded.desde, valido_ate = excluded.valido_ate,
-      origem_evento_id = excluded.origem_evento_id, atualizado_em = now();
-    return jsonb_build_object('colaborador_id', v_id, 'papel', v_papel, 'aplicado', true);
+      origem_evento_id = excluded.origem_evento_id, atualizado_em = now(), fato_em = excluded.fato_em
+    where not p.ativo or p.fato_em is null or p.fato_em <= excluded.fato_em;
+    get diagnostics v_n = row_count;
+    return jsonb_strip_nulls(jsonb_build_object('colaborador_id', v_id, 'papel', v_papel, 'aplicado', v_n > 0,
+      'motivo', case when v_n = 0 then 'evento_mais_velho' end));
   end if;
-  update public.acesso_papeis set ativo = false, atualizado_em = now(), origem_evento_id = p_evento_id
-   where colaborador_id = v_id and sistema = v_sistema and (v_papel is null or papel = v_papel) and ativo;
+  update public.acesso_papeis set ativo = false, atualizado_em = now(), origem_evento_id = p_evento_id, fato_em = v_em
+   where colaborador_id = v_id and sistema = v_sistema and (v_papel is null or papel = v_papel) and ativo
+     and (fato_em is null or fato_em <= v_em);
   get diagnostics v_n = row_count;
+  perform public.tarefas_marcar_papel_tirado(v_id, v_sistema, coalesce(v_papel, '*'), p_evento_id, v_em);
   return jsonb_strip_nulls(jsonb_build_object('colaborador_id', v_id, 'papel', v_papel, 'revogados', v_n));
 end;
 $$;
@@ -3203,8 +3247,10 @@ grant select on public.tarefa_inbox_sem_tratador to service_role;
 revoke all on function public.tarefas_processar_evento(uuid, text, text, jsonb) from public, anon, authenticated;
 grant execute on function public.tarefas_processar_evento(uuid, text, text, jsonb) to service_role;
 
--- Refaz o que falhou (0.23.3), chamada pela rotina dos robôs. Depois de 12 tentativas (cerca de
--- dois dias) para de insistir e a linha fica aberta em `tarefa_inbox_erros`.
+-- Refaz o que falhou (0.23.3), chamada pela rotina dos robôs. Quem enviou recebeu "ok", então só
+-- nós sabemos da falha: na 5ª (cerca de 1h15) o coordenador recebe "Tratar aviso
+-- parado", uma por aviso, que fecha sozinha quando der certo. Depois de 12 tentativas (cerca de
+-- dois dias) para de insistir; a linha e a tarefa seguem abertas.
 create or replace function public.tarefas_reprocessar_erros(p_limite int default 50, p_agora timestamptz default now())
 returns int
 language plpgsql
@@ -3229,11 +3275,59 @@ begin
        where evento_id = i.evento_id and resolvido_em is null;
     end;
   end loop;
+  begin
+    perform public.tarefas_avisar_parados(p_limite);
+  exception when others then
+    raise warning 'tarefas_avisar_parados: %', sqlerrm;  -- não segura o que acabou de ser refeito
+  end;
   return v_n;
 end;
 $$;
 revoke all on function public.tarefas_reprocessar_erros(int, timestamptz) from public, anon, authenticated;
 grant execute on function public.tarefas_reprocessar_erros(int, timestamptz) to service_role;
+
+create or replace function public.tarefas_avisar_parados(p_limite int default 50)
+returns int
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_sla  numeric := (public.tarefas_config('robo_parado_sla_horas_uteis', '4'::jsonb) #>> '{}')::numeric;
+  v_quem jsonb;
+  i record;
+  v_n int := 0;
+begin
+  update public.tarefas t set status = 'done',
+         resultado = coalesce(nullif(btrim(t.resultado), ''), 'O aviso foi refeito e terminou bem.')
+   where t.tipo = 'aviso_parado' and t.status not in ('done', 'cancelled')
+     and not exists (select 1 from public.tarefa_inbox_erros e
+                      where 'aviso_parado:' || e.evento_id = t.chave_idempotencia and e.resolvido_em is null);
+  for i in select e.evento_id, x.tipo, x.origem, string_agg(e.efeito, ', ' order by e.efeito) as efeitos
+             from public.tarefa_inbox_erros e join public.tarefa_inbox x on x.evento_id = e.evento_id
+            where e.resolvido_em is null and e.tentativas >= 5
+              and not exists (select 1 from public.tarefas t where t.chave_idempotencia = 'aviso_parado:' || e.evento_id)
+            group by e.evento_id, x.tipo, x.origem order by min(e.primeiro_em) limit p_limite loop
+    v_quem := public.tarefas_resolver_responsavel(jsonb_build_object('tipo', 'papel',
+      'papel', public.tarefas_config('papel_coordenador', '"coordenador"'::jsonb) #>> '{}'), '{}'::jsonb, null);
+    -- O texto do erro pode citar dado de pessoa: fica só na tabela.
+    insert into public.tarefas (sistema, tipo, titulo, descricao, responsavel_id, responsavel_origem, status, prioridade,
+                                prazo, sla_horas_uteis, chave_idempotencia)
+    values (coalesce(nullif(i.origem, ''), 'promo-tarefas'), 'aviso_parado', left('Tratar aviso parado: ' || i.tipo, 200),
+      'O aviso "' || i.tipo || '", de ' || coalesce(nullif(i.origem, ''), 'origem não informada') || ', chegou e uma parte dele falha há 5 tentativas: '
+        || i.efeitos || '. O resto foi feito. O motivo está em tarefa_inbox_erros, evento ' || i.evento_id
+        || '. Corrigida a causa, ele é refeito sozinho por dois dias; depois disso, refaça com tarefas_processar_evento. Esta tarefa fecha quando der certo.',
+      nullif(v_quem->>'colaborador_id', '')::uuid,
+      case when v_quem->>'colaborador_id' is not null then 'papel' else 'fila' end,
+      'todo', 'high', public.tarefas_prazo_horas_uteis(now(), v_sla), v_sla, 'aviso_parado:' || i.evento_id)
+    on conflict (chave_idempotencia) where chave_idempotencia is not null do nothing;
+    v_n := v_n + 1;
+  end loop;
+  return v_n;
+end;
+$$;
+revoke all on function public.tarefas_avisar_parados(int) from public, anon, authenticated;
+grant execute on function public.tarefas_avisar_parados(int) to service_role;
 
 -- Porta dos papéis de acesso (0.23.3): `p_remetente` é o sistema que a edge identificou pela
 -- chave, nunca o `origem` do aviso, que é texto de quem manda.
