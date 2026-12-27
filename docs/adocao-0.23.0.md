@@ -74,6 +74,8 @@ O primeiro administrador de acessos de cada sistema é ligado pelo próprio sist
 - **auditoria de acesso:** para quem está logado, quem fez e a origem saem do login. Só o sistema grava em nome de outra pessoa ou de robô;
 - registro de contratos: `compra.encerrada` (Supply -> Finance, Estoki e Loggi; serve também para compra cancelada, com `quantidade_final` zero) e, no `pagamento.solicitado`, `compra.quantidade_total`; `fornecedor.cadastro.alterado` (Singu -> Finance); `lead.fila.alterada` (Singu -> Champions), `lead.repassado` (Champions -> Singu), `lead.dados.corrigidos` (site -> Singu); `lead.atribuido` passa a ser do Singu e ganha o repasse;
 - regras R-03 e R-04 com os avisos novos. A semente não reescreve o que já foi carregado: quem já semeou o Champions ajusta as duas na tela;
+- a liberação de acesso mais velha que a retirada não religa o papel (`acesso_papeis.fato_em`);
+- aviso que falha 5 vezes abre a tarefa "Tratar aviso parado" para o coordenador. **Antes de adotar, veja o que já está em `evento_inbox_erros`:** a rotina nova refaz sozinha o que estiver lá (menos `acesso.*`). O Estoki tem 3 `compra.emitida` desde 24 e 25/12;
 - `scripts/check-publicador.mjs`: reprova se dois sistemas publicarem o mesmo aviso de lead.
 
 | Situação | O que fazer |
@@ -81,16 +83,18 @@ O primeiro administrador de acessos de cada sistema é ligado pelo próprio sist
 | Quem já vai aplicar os modelos da 0.23.2 (Finance, Gifts, Supply, Zapp) | Aplicar os desta versão no lugar: trazem tudo da 0.23.2. Ordem: acessos, eventos, tarefas, semente |
 | Banco só com eventos | Quem publica aviso que abre ou fecha tarefa em outro sistema (Singu, por exemplo): aplicar o modelo de eventos, pela hora na republicação. Os demais, só se forem usar o `ativo` do contrato |
 | Quem tem tratador próprio (Champions, Estoki, Finance, Zapp) | Cada efeito no próprio bloco, e tirar o acesso primeiro: chame `tarefas_tirar_acesso` antes do kit. Efeito seu tem de aguentar ser repetido pelo mesmo `evento_id`. Não some as falhas do kit às suas |
-| Quem usa o módulo de tarefas ou recebe acesso do DP | Cadastrar `PROMO_EVENTOS_DE_DP` **antes** de aplicar o modelo de tarefas desta versão, com as funções novas no ar. Sem ela, ou com função antiga, o acesso que o DP mandar é recusado e fica na fila dele |
+| Quem usa o módulo de tarefas ou recebe acesso do DP | Cadastrar `PROMO_EVENTOS_DE_DP` **antes** de aplicar o modelo de tarefas desta versão, com as funções novas no ar. Sem ela, ou com função antiga, o acesso que o DP mandar é recusado. O DP tenta 7 vezes, por cerca de 1 hora; depois o aviso vira `morto` e só sai à mão. **Uma retirada de acesso perdida assim deixa a pessoa com acesso:** depois de adotar, confira a fila de saída do DP e reenvie o que estiver morto |
 | Singu, Champions e Zapp | Subir os arquivos antes de ligar `exigir`: as versões anteriores recusam os contratos e campos novos nesse modo |
 
 ### Trocar a chave comum pela chave de cada um
+
+**Comece pelo DP.** Até ligar `exigir`, `colaborador.*` ainda entra com a chave comum, e ele muda o chefe da pessoa, que configura o time.
 
 1. Em quem recebe: subir as funções desta versão e cadastrar `PROMO_EVENTOS_DE_<SISTEMA>` com uma chave **nova** para cada remetente. A comum (`PROMO_EVENTOS_WEBHOOK_SECRETS`, `PROMO_TAREFAS_WEBHOOK_SECRETS`) segue valendo, menos para `acesso.*`.
 2. Em cada remetente: pôr a chave nova no cofre, no lugar da comum daquele destino.
 3. Todos trocados: `PROMO_EVENTOS_REMETENTE=exigir` em quem recebe, e apagar a comum.
 
-A mesma chave em dois sistemas não identifica nenhum e vale como comum. Recusas: `403 tipo_de_outro_sistema`, `403 remetente_nao_identificado`, `403 remetente_desconhecido`.
+A mesma chave em dois sistemas, ou que também esteja na lista comum, não identifica ninguém e vale como comum: **não cadastre a chave comum em `PROMO_EVENTOS_DE_*`**. Recusas: `403 tipo_de_outro_sistema`, `403 remetente_nao_identificado`, `403 remetente_desconhecido`.
 
 ## Três regras
 
