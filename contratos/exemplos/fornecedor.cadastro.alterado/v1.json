@@ -33,9 +33,8 @@
       "situacao": "ativo",
       "versao_registro": 3,
       "alterado_em": "2027-01-11T13:00:00Z",
-      "cpf": "00000000000",
-      "email": "contato@exemplo.invalid"
+      "cpf": "00000000000"
     }
   },
-  "por_que_invalido": "dados.cpf e dados.email: o Finance recebe so o que quem paga precisa"
+  "por_que_invalido": "dados.cpf: o Finance recebe só o que quem paga precisa; CPF e e-mail não vão"
 }

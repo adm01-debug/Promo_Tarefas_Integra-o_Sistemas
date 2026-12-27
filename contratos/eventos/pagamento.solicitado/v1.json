@@ -69,6 +69,11 @@
             "moeda": {
               "type": "string",
               "minLength": 1
+            },
+            "quantidade_total": {
+              "type": "number",
+              "minimum": 0,
+              "description": "0.23.3: pecas da compra, maior que zero; sem ela o Finance retem o saldo (nao sabe se a compra esta completa)"
             }
           },
           "additionalProperties": true

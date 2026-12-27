@@ -558,6 +558,22 @@ begin
     update public.evento_inbox set motivo = null where evento_id = p_evento_id and motivo is not null;
     return null;
   end;
+  -- Falha em parte (0.23.3): o tratador do sistema fez o que deu e devolveu
+  -- {"falhas": [{"efeito": "venda", "erro": "..."}]}. O que deu certo fica; o evento segue aberto e
+  -- volta inteiro ao tratador, que por isso tem de aguentar repetir o que ja fez. As falhas do kit
+  -- de tarefas nao vem por aqui: ele guarda e refaz as dele (tarefa_inbox_erros).
+  if jsonb_typeof(v_ret) = 'object' and jsonb_typeof(v_ret->'falhas') = 'array' and jsonb_array_length(v_ret->'falhas') > 0 then
+    insert into public.evento_inbox_erros (evento_id, tipo, erro)
+    select i.evento_id, i.tipo, left(string_agg(coalesce(f->>'efeito', '?') || ': ' || coalesce(f->>'erro', '?'), ' | '), 2000)
+      from jsonb_array_elements(v_ret->'falhas') f
+    on conflict (evento_id) do update
+      set erro = excluded.erro,
+          tentativas = public.evento_inbox_erros.tentativas + 1,
+          ultimo_em = now(),
+          resolvido_em = null;
+    update public.evento_inbox set motivo = null where evento_id = p_evento_id and motivo is not null;
+    return v_ret;
+  end if;
   update public.evento_inbox_erros set resolvido_em = now()
    where evento_id = p_evento_id and resolvido_em is null;
   if jsonb_typeof(v_ret) = 'object' and v_ret->>'sem_tratador' = 'true' then
@@ -656,6 +672,39 @@ end;
 $$;
 revoke all on function public.eventos_reprocessar_entrada(uuid) from public, anon, authenticated;
 grant execute on function public.eventos_reprocessar_entrada(uuid) to service_role;
+
+-- Nova tentativa sozinha (0.23.3) para o que esta em evento_inbox_erros: 5 min, 10, 20... ate 6 horas
+-- de espera, 12 vezes (cerca de dois dias). Quem tem o kit de tarefas ja chama pela rotina dos
+-- robos; os demais chamam do proprio agendamento. acesso.* fica de fora: refeito tarde, devolveria
+-- um papel ja revogado; quem decide e gente, com eventos_reprocessar_entrada.
+create or replace function public.eventos_reprocessar_erros(p_limite int default 50)
+returns int
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_id uuid;
+  v_n int := 0;
+begin
+  for v_id in
+    select x.evento_id
+      from public.evento_inbox_erros x
+      join public.evento_inbox i on i.evento_id = x.evento_id and i.processado_em is null
+     where x.resolvido_em is null and x.tentativas < 12 and x.tipo not like 'acesso.%'
+       and x.ultimo_em + least(interval '5 minutes' * power(2, x.tentativas - 1), interval '6 hours') <= now()
+     order by x.ultimo_em
+     limit p_limite
+     for update of x skip locked
+  loop
+    perform public.evento_inbox_processar(v_id, null);
+    v_n := v_n + 1;
+  end loop;
+  return v_n;
+end;
+$$;
+revoke all on function public.eventos_reprocessar_erros(int) from public, anon, authenticated;
+grant execute on function public.eventos_reprocessar_erros(int) to service_role;
 
 -- 0.23.0: o que chegou antes de haver quem tratasse. Chame depois de ligar a regra
 -- ou criar o tratador; devolve quantos passaram a ser tratados. `p_desde` evita

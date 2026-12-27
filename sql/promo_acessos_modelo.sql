@@ -335,7 +335,9 @@ end;
 $$;
 
 -- Auditoria a partir do app/edge. Devolve o id gravado. `antes`/`depois` vao como
--- jsonb; a conta vem do login, nunca do corpo da chamada.
+-- jsonb. Quem fez sai do login, nunca do corpo da chamada (0.23.3): para quem esta logado,
+-- `p_colaborador_id` e `p_origem` sao ignorados. So o sistema (service_role ou rotina do
+-- banco, sem login) grava em nome de alguem ou de um robo.
 create or replace function public.acesso_auditar(
   p_entidade text,
   p_entidade_id text,
@@ -353,6 +355,7 @@ set search_path = ''
 as $$
 declare
   v_id bigint;
+  v_logado boolean := auth.uid() is not null;
 begin
   if nullif(btrim(coalesce(p_entidade, '')), '') is null
      or nullif(btrim(coalesce(p_acao, '')), '') is null then
@@ -362,8 +365,8 @@ begin
     (tenant_id, entidade, entidade_id, acao, colaborador_id, ator_user_id, antes, depois, origem)
   values
     (p_tenant_id, btrim(p_entidade), p_entidade_id, btrim(p_acao),
-     coalesce(p_colaborador_id, public.acesso_meu_colaborador_id()), auth.uid(),
-     p_antes, p_depois, coalesce(p_origem, 'app'))
+     case when v_logado then public.acesso_meu_colaborador_id() else p_colaborador_id end, auth.uid(),
+     p_antes, p_depois, case when v_logado then 'app' else coalesce(p_origem, 'app') end)
   returning id into v_id;
   return v_id;
 end;

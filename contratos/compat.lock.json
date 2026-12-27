@@ -376,6 +376,34 @@
     ],
     "enums": {}
   },
+  "compra.encerrada@1": {
+    "obrigatorios": [
+      "compra.encerrada.dados",
+      "compra.encerrada.dados.itens[].preco_unitario",
+      "compra.encerrada.dados.itens[].quantidade_aceita",
+      "compra.encerrada.dados.itens[].quantidade_comprada",
+      "compra.encerrada.dados.motivo",
+      "compra.encerrada.dados.quantidade_final",
+      "compra.encerrada.dados.quantidade_total",
+      "compra.encerrada.ids",
+      "compra.encerrada.ids.supply_pedido_compra_id"
+    ],
+    "propriedades": [
+      "compra.encerrada.dados",
+      "compra.encerrada.dados.compra_numero",
+      "compra.encerrada.dados.itens",
+      "compra.encerrada.dados.itens[].preco_unitario",
+      "compra.encerrada.dados.itens[].quantidade_aceita",
+      "compra.encerrada.dados.itens[].quantidade_comprada",
+      "compra.encerrada.dados.motivo",
+      "compra.encerrada.dados.preco_unitario",
+      "compra.encerrada.dados.quantidade_final",
+      "compra.encerrada.dados.quantidade_total",
+      "compra.encerrada.ids",
+      "compra.encerrada.ids.supply_pedido_compra_id"
+    ],
+    "enums": {}
+  },
   "conta_pagar.criada@1": {
     "obrigatorios": [
       "conta_pagar.criada.dados",
@@ -992,6 +1020,7 @@
       "pagamento.solicitado.dados.compra.id",
       "pagamento.solicitado.dados.compra.moeda",
       "pagamento.solicitado.dados.compra.numero",
+      "pagamento.solicitado.dados.compra.quantidade_total",
       "pagamento.solicitado.dados.compra.valor_total",
       "pagamento.solicitado.dados.empresa_pagadora",
       "pagamento.solicitado.dados.empresa_pagadora.cnpj",
