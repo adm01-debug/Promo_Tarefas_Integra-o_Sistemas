@@ -3,7 +3,7 @@
   "pastas": {
     "src": {
       "destino": "src/vendor/promo-tarefas",
-      "hash": "a21d4f34c8bd4c8c8c5b7da4cb8636fd783bb98fc77c7b0816f414cce83fb56e",
+      "hash": "9875059bfbf48edfb400b1d2e2308eb82137bdf91c2ee8722826960f3e2f1746",
       "arquivos": {
         "adapter.ts": "137f858c79c5df83a649b24609eaa6c3df0ec77fa9ab2cdb192f738ad7406b2a",
         "adapters/__tests__/supabaseModelosAviso.test.ts": "44d9aa1b64fd98e558b384bf51059e64771b1f681276891854d18cdcd2a19b8e",
@@ -117,7 +117,7 @@
         "components/tasks/shared/TasksUiContext.tsx": "c47e4af8aae5471d3973229619fc464f30bd454ebb07ce0281e43adaf147370c",
         "components/tasks/shared/WorkItemCard.tsx": "ed1ca0b26845040376e7078a7da6dd6543579c251f5096ae5d24d7c13130ea92",
         "components/tasks/shared/WorkItemCardSkeleton.tsx": "a60caa6930a87865452657b563ced83dd2d08d3ba2ddb8353293cc426cbfe8ae",
-        "components/tasks/shared/WorkItemSheet.tsx": "5e9859ab2d272d73355aae9877b620bb2d117e2f10e8d82d92c60dacd02a3e28",
+        "components/tasks/shared/WorkItemSheet.tsx": "8851d49a32bb2d3a5ec1a5df7ecd202a3558fb2c037607bf22c45001fe2bb3a9",
         "components/tasks/shared/cardActions.ts": "54e25e1604720d72d581f734fca1b7e47b6632935ecd03f19e6ff0e53583d9a8",
         "components/tasks/shared/localDateTime.ts": "79ba9f5a6bf435f59c3cc8e778b2a3976c5166eb2f47d28e9deb5b9971a8d652",
         "components/tasks/shared/new-task/CoerenciaLembrete.tsx": "4372334a2b9b743eee5d0ba20689948b9f21c4effdc2abf858b7e4491ce1ec2e",
@@ -184,7 +184,7 @@
         "hooks/tasks/workItemFilters.ts": "1d55abf76a262d4ecad276471ef931336223144bff21bc399e26b04b8412c2b9",
         "hooks/tasks/workItemFormat.ts": "6ff8fcb8ae76a668e4ab11662f52df2ad9c224fd6edaeaf5612bdf868e2bc57c",
         "hooks/tasks/workItemLabels.ts": "505f8671eff6609a02cf748757c26f9e1379ef139b7ed1c71382ecb9ce006394",
-        "hooks/tasks/workItemMachine.ts": "a834d96d834967d926d325086f513ad177f06269a872303d10ddbf34ef3ddc03",
+        "hooks/tasks/workItemMachine.ts": "924b6d2577d5f27c9187ff89863ac9cb5af951e2a14155dd117e4657eeaed2c6",
         "hooks/tasks/workItemPresets.ts": "515510f5c26e244a3f24bd4f0d197d1563759e656591f20d34998b02eb1b086a",
         "hospedeiro/PageHeader.tsx": "b61ba6c84ee91e1edb7db6ccd196877cd2d96d07bf4808824e622fce685b5ea3",
         "hospedeiro/contactService.ts": "1d92afa7a3b137d3ca23fc35130459a6ad2b6e6f4d89f282f7476c2efa5159b2",
@@ -271,12 +271,12 @@
     },
     "sql": {
       "destino": "supabase/promo-tarefas",
-      "hash": "be4c8ab1fa74019ba17c24288c339774ef244d6c404a948a6475984c18c6f48a",
+      "hash": "5de7456ef70eb334cf853ae7505627d00228808354088b6edfa5eb51df3917ed",
       "arquivos": {
         "modelo_chaves_mestras.sql": "570d3b0b5b7eb859dd02c9f1ffbba5b45fc5461227b6da109231db16f451e988",
         "promo_acessos_modelo.sql": "212146e19a281b9718daa8c0e147b1e91d07203fa932e37955e06ffef3df0483",
-        "promo_eventos_modelo.sql": "e92760978a87702c0e517df39a20c1e1de61989a6855f371900a243b1ead168b",
-        "promo_tarefas_modelo.sql": "b45478b9bebad04bdddf8026fe2760428f341b1ff1e34951bc09d1b6e5ce4e04",
+        "promo_eventos_modelo.sql": "bb309327595dbc41c387642b92f9a26a0f7d9aa43f0513ac8fd5cdb929d77c4e",
+        "promo_tarefas_modelo.sql": "d62321e8b1968482871de1a4503bded9f23eff1296325fcc4b4496f539d243db",
         "promo_tarefas_regras_semente.sql": "a6dd3e4984aaee305519215784bc987832d3daf2e8e7803683d29491d7c4e3a7"
       }
     }
