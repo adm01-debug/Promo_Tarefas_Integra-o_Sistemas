@@ -36,7 +36,7 @@
         "dp_substituto_id": {
           "type": "string",
           "minLength": 1,
-          "description": "0.23.4: quem cobre a pessoa no periodo (colaborador do DP). Ausente = ninguem cobre; se saiu ou mudou, vem ferias.alterada. ferias.cancelada e ferias.concluida encerram a cobertura"
+          "description": "0.23.4: quem cobre a pessoa no periodo (colaborador do DP). Ausente = ninguem cobre. Mudou, saiu, foi desligado ou se afastou: vem ferias.alterada. ferias.cancelada e ferias.concluida encerram a cobertura"
         }
       },
       "additionalProperties": false

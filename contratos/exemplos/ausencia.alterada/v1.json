@@ -1,0 +1,32 @@
+{
+  "tipo": "ausencia.alterada",
+  "versao": 1,
+  "valido": {
+    "ids": {
+      "dp_ausencia_id": "ausencia-1",
+      "dp_colaborador_id": "pessoa-1",
+      "dp_substituto_id": "pessoa-2"
+    },
+    "dados": {
+      "situacao": "marcada",
+      "data_inicio": "2027-02-01",
+      "data_fim_prevista": "2027-02-10",
+      "alterada_em": "2027-01-30T13:00:00Z"
+    }
+  },
+  "invalido": {
+    "ids": {
+      "dp_ausencia_id": "ausencia-1",
+      "dp_colaborador_id": "pessoa-1",
+      "dp_substituto_id": "pessoa-2"
+    },
+    "dados": {
+      "situacao": "marcada",
+      "data_inicio": "2027-02-01",
+      "data_fim_prevista": "2027-02-10",
+      "alterada_em": "2027-01-30T13:00:00Z",
+      "motivo": "qualquer"
+    }
+  },
+  "por_que_invalido": "dados.motivo: o motivo da ausencia e dado de saude e nunca sai do Departamento Pessoal"
+}

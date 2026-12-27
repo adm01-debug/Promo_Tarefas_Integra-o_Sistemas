@@ -1240,6 +1240,17 @@
       "schema": "contratos/eventos/colaborador.cargo.alterado/v1.json"
     },
     {
+      "tipo": "ausencia.alterada",
+      "versao": 1,
+      "evento_matriz": 0,
+      "dono": "Departamento_Pessoal_V3",
+      "destinos": [
+        "Singu_V2 (carteira, durante o periodo)"
+      ],
+      "chave_negocio": "ausencia:{dp_ausencia_id}:{alterada_em}",
+      "schema": "contratos/eventos/ausencia.alterada/v1.json"
+    },
+    {
       "tipo": "ferias.solicitada",
       "versao": 1,
       "evento_matriz": 39,

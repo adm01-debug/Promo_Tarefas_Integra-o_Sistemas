@@ -3886,6 +3886,36 @@
       ]
     }
   },
+  "ausencia.alterada@1": {
+    "obrigatorios": [
+      "ausencia.alterada.dados",
+      "ausencia.alterada.dados.alterada_em",
+      "ausencia.alterada.dados.data_inicio",
+      "ausencia.alterada.dados.situacao",
+      "ausencia.alterada.ids",
+      "ausencia.alterada.ids.dp_ausencia_id",
+      "ausencia.alterada.ids.dp_colaborador_id"
+    ],
+    "propriedades": [
+      "ausencia.alterada.dados",
+      "ausencia.alterada.dados.alterada_em",
+      "ausencia.alterada.dados.data_fim",
+      "ausencia.alterada.dados.data_fim_prevista",
+      "ausencia.alterada.dados.data_inicio",
+      "ausencia.alterada.dados.situacao",
+      "ausencia.alterada.ids",
+      "ausencia.alterada.ids.dp_ausencia_id",
+      "ausencia.alterada.ids.dp_colaborador_id",
+      "ausencia.alterada.ids.dp_substituto_id"
+    ],
+    "enums": {
+      "ausencia.alterada.dados.situacao": [
+        "cancelada",
+        "encerrada",
+        "marcada"
+      ]
+    }
+  },
   "ferias.solicitada@1": {
     "obrigatorios": [
       "ferias.solicitada.dados",
