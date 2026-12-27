@@ -36,7 +36,6 @@ create table if not exists public.acesso_usuario (
   colaborador_id  uuid unique,                            -- pessoa (DP V3)
   dp_colaborador_id uuid unique,                          -- nome canonico da pessoa no E027
   nome            text,                                   -- o que se mostra: social, ou o de cadastro (DP V3, 0.23.2)
-  nome_social     text,                                   -- so para saber que `nome` e o social (0.23.2)
   email           text not null default '',
   ativo           boolean not null default true,
   valido_ate      timestamptz,
@@ -60,7 +59,6 @@ begin
   execute 'alter table public.acesso_usuario add column if not exists auth_user_id uuid';
   execute 'alter table public.acesso_usuario add column if not exists dp_colaborador_id uuid';
   execute 'alter table public.acesso_usuario add column if not exists nome text';
-  execute 'alter table public.acesso_usuario add column if not exists nome_social text';
   execute 'alter table public.acesso_usuario add column if not exists departamento_id text';
   execute 'alter table public.acesso_usuario add column if not exists time_id text';
   execute 'alter table public.acesso_usuario add column if not exists chefe_id uuid';
