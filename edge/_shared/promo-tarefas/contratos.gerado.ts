@@ -1120,7 +1120,8 @@ export const REGISTRO: Registro = {
         "Singu_V2",
         "Fator_X_V2",
         "Promo_Gifts_V4",
-        "Zapp_Web_V2"
+        "Zapp_Web_V2",
+        "Lalamove_V2 (guarda so ids, numero, data prometida e entregas)"
       ],
       "chave_negocio": "pedido:{champions_pedido_id}:formalizado",
       "schema": "contratos/eventos/pedido.formalizado/v2.json"
