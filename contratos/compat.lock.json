@@ -376,6 +376,33 @@
     ],
     "enums": {}
   },
+  "compra.alterada@1": {
+    "obrigatorios": [
+      "compra.alterada.dados",
+      "compra.alterada.dados.alterada_em",
+      "compra.alterada.dados.previsao_chegada",
+      "compra.alterada.dados.situacao",
+      "compra.alterada.ids",
+      "compra.alterada.ids.supply_pedido_compra_id"
+    ],
+    "propriedades": [
+      "compra.alterada.dados",
+      "compra.alterada.dados.alterada_em",
+      "compra.alterada.dados.numero",
+      "compra.alterada.dados.previsao_anterior",
+      "compra.alterada.dados.previsao_chegada",
+      "compra.alterada.dados.situacao",
+      "compra.alterada.ids",
+      "compra.alterada.ids.champions_pedido_id",
+      "compra.alterada.ids.supply_pedido_compra_id"
+    ],
+    "enums": {
+      "compra.alterada.dados.situacao": [
+        "cancelada",
+        "em_andamento"
+      ]
+    }
+  },
   "compra.encerrada@1": {
     "obrigatorios": [
       "compra.encerrada.dados",

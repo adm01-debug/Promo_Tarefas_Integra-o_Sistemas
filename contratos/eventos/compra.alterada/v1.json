@@ -1,0 +1,71 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "promo-tarefas/contratos/eventos/compra.alterada/v1",
+  "title": "Mudou a data prevista de uma compra, ou ela foi cancelada",
+  "description": "Do Supply, para quem espera o material. Regra do dono (27/12/2026): o Estoque ve o que vai chegar desde a compra, com a data prevista (compra.emitida v2); mudou a data, este aviso atualiza a lista; recebeu (recebimento.conferido) ou cancelou, sai dela. Vale o de alterada_em mais novo. Compra que fecha com menos pecas tem o aviso proprio, compra.encerrada.",
+  "type": "object",
+  "required": [
+    "ids",
+    "dados"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "ids": {
+      "type": "object",
+      "required": [
+        "supply_pedido_compra_id"
+      ],
+      "properties": {
+        "supply_pedido_compra_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "champions_pedido_id": {
+          "type": "string",
+          "minLength": 1,
+          "description": "so quando a compra tem um pedido de origem"
+        }
+      },
+      "additionalProperties": false
+    },
+    "dados": {
+      "type": "object",
+      "required": [
+        "situacao",
+        "previsao_chegada",
+        "alterada_em"
+      ],
+      "properties": {
+        "situacao": {
+          "type": "string",
+          "enum": [
+            "em_andamento",
+            "cancelada"
+          ]
+        },
+        "previsao_chegada": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "date-time",
+          "description": "a data que vale agora; null = o fornecedor nao deu data nova, e a lista mostra sem previsao"
+        },
+        "previsao_anterior": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "alterada_em": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "numero": {
+          "type": "string",
+          "minLength": 1,
+          "description": "numero da compra"
+        }
+      },
+      "additionalProperties": false
+    }
+  }
+}

@@ -84,10 +84,10 @@ const AJUSTE: Record<string, { ids?: Record<string, unknown>; dados?: Record<str
 const FINANCE_JA_TEM = (s: Semente) => s.regra === 1;   // usa o contexto que só o Finance calcula (testado abaixo)
 
 // ---------------------------------------------------------------------------- catálogo
-Deno.test('as 31 regras estão cobertas, e o prazo de cada uma é o aprovado', () => {
+Deno.test('as 31 regras do manual e a do frete (R-32) estão cobertas, e o prazo de cada uma é o aprovado', () => {
   const regras = [...new Set(SEMENTE.map((s) => s.regra))].sort((a, b) => a - b);
   // A 24 (saldo do fabricado) é a R-01 "aguardando gatilho", liberada por conta_pagar.liberada.
-  assertEquals(regras, Array.from({ length: 31 }, (_, i) => i + 1).filter((n) => n !== 24));
+  assertEquals(regras, Array.from({ length: 32 }, (_, i) => i + 1).filter((n) => n !== 24));
   assert(SEMENTE.some((s) => s.regra === 1 && s.nome.includes('aguardando gatilho')));
   const prazo = (s: Semente) =>
     [s.prazo_campo, s.sla_horas_uteis && `${s.sla_horas_uteis}h úteis`,
@@ -101,7 +101,7 @@ Deno.test('as 31 regras estão cobertas, e o prazo de cada uma é o aprovado', (
     'R-19a': '4h úteis', 'R-19b': '4h úteis', 'R-19c': '4h úteis', 'R-20': '4h úteis', 'R-21': '4h úteis', 'R-22': '4h úteis',
     'R-23': '8h úteis', 'R-25': '1 dia útil', 'R-26': '8h úteis', 'R-27a': '24h corridas', 'R-27b': '24h corridas',
     'R-28': 'mesmo dia útil', 'R-29a': 'despacho_limite ou 24h corridas', 'R-29b': 'despacho_limite ou 24h corridas',
-    'R-30a': '3h úteis', 'R-30b': '1 dia útil', 'R-31': 'vencimento',
+    'R-30a': '3h úteis', 'R-30b': '1 dia útil', 'R-31': 'vencimento', 'R-32': '1 dia útil',
   });
 });
 
@@ -130,7 +130,7 @@ Deno.test('semear grava tudo desligado, não duplica, e aviso nenhum gera tarefa
     const [{ r: de_novo }] = await q<{ r: Record<string, string[]> }>(`select public.tarefas_regras_semear($1) as r`, [sistema]);
     assertEquals([de_novo.criadas_desligadas, de_novo.ja_existiam], [[], r.criadas_desligadas]);
   }
-  assertEquals(await q(`select count(*)::int as n, count(*) filter (where ativa)::int as ligadas from public.regras_tarefa`), [{ n: 39, ligadas: 0 }]);
+  assertEquals(await q(`select count(*)::int as n, count(*) filter (where ativa)::int as ligadas from public.regras_tarefa`), [{ n: 40, ligadas: 0 }]);
   const r = await chega('compra.coleta_autorizada', aviso('compra.coleta_autorizada'));
   assertEquals([r.criadas, r.sem_tratador], [[], true]);
   await assertRejects(() => q(`select public.tarefas_regras_semear('zapp')`), Error, 'sistema_sem_regra_na_semente');
