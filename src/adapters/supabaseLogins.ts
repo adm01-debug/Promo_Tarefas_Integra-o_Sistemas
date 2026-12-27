@@ -31,6 +31,7 @@ export const MOTIVOS_LOGIN: Record<string, string> = {
   email_de_mais_de_uma_pessoa: 'O mesmo e-mail está em mais de uma ficha.',
   mais_de_um_login: 'Há mais de um login com este e-mail.',
   login_de_outra_pessoa: 'O login com este e-mail já é de outra pessoa.',
+  login_de_quem_saiu: 'Este e-mail foi de outra pessoa, que saiu. Troque a senha do login antes de ligar.',
   login_nao_confirmado: 'O login existe, mas não foi confirmado ou está bloqueado.',
   login_sem_pessoa: 'Entrou no sistema e não foi reconhecido.',
 };

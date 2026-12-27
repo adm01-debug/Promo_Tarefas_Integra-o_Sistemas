@@ -546,6 +546,16 @@ begin
   if found and (d.ativo or d.situacao is distinct from 'desligado') then
     motivo := 'login_de_outra_pessoa'; return;
   end if;
+  -- A caixa de e-mail pode ter sido de outra pessoa, que saiu: a senha e a sessao seriam dela. So passa
+  -- sozinho para ficha com o mesmo nome (recontratado); o resto quem liga e gente.
+  if exists (select 1 from public.acesso_usuario u
+              where u.colaborador_id is distinct from p_colaborador
+                and (lower(btrim(u.email)) = v_email or coalesce(u.auth_user_id, u.user_id) = conta)
+                and (btrim(coalesce(n.nome, '')) = ''
+                     or lower(regexp_replace(btrim(coalesce(u.nome, '')), '\s+', ' ', 'g'))
+                        <> lower(regexp_replace(btrim(n.nome), '\s+', ' ', 'g')))) then
+    motivo := 'login_de_quem_saiu'; return;
+  end if;
   select * into c from public.acesso_login_config where unica;
   if not split_part(v_email, '@', 2) = any (c.dominios) then
     motivo := 'email_fora_da_empresa'; return;
