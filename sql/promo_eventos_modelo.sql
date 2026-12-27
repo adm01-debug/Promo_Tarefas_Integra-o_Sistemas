@@ -713,12 +713,13 @@ declare
   r record;
   v_id text;
   v_n int := 0;
+  v_ja_publicado boolean;
 begin
   if p_limite is null or p_limite < 1 then
     raise exception 'limite_invalido' using errcode = '22023';
   end if;
   for r in
-    select f.id, f.tipo, f.origem, f.dados, f.ids, f.chave_negocio, f.versao
+    select f.id, f.tipo, f.origem, f.dados, f.ids, f.chave_negocio, f.versao, f.criado_em
       from public.evento_publicacao_falha f
      where f.motivo = 'sem_destino'
        and f.republicado_em is null
@@ -730,12 +731,19 @@ begin
      limit p_limite
        for update of f skip locked
   loop
+    v_ja_publicado := exists (select 1 from public.outbox o where o.tipo = r.tipo and o.chave_unica = r.chave_negocio);
     v_id := public.eventos_publicar(r.tipo, r.origem, r.dados, r.ids, r.chave_negocio, coalesce(r.versao, 1));
     -- 0.19.30: o retorno e texto; 'sem_destino_ativo' nao conta como republicado.
     if v_id is not null and v_id <> 'sem_destino_ativo' then
       update public.evento_publicacao_falha
          set republicado_em = now(), evento_id = v_id::uuid
        where id = r.id;
+      -- 0.23.3: a hora do fato e a da primeira tentativa, nao a de agora. Quem recebe decide por
+      -- ela o que veio antes: com a hora de agora, um "na fila" antigo passaria por mais novo
+      -- que o "entregue" que ja saiu, e abriria uma tarefa que nunca fecha.
+      if not v_ja_publicado then
+        update public.outbox set ocorrido_em = r.criado_em where evento_id = v_id::uuid;
+      end if;
       v_n := v_n + 1;
     end if;
   end loop;
