@@ -498,8 +498,10 @@ begin
   begin
     if v_fn = 'public.tarefas_processar_evento' then
       -- Os ids universais entram nas regras como campos de `dados` (mesma
-      -- mescla que a edge tarefas-inbox faz em inbox.ts); os de `dados` vencem.
-      v_ret := public.tarefas_processar_evento(p_evento_id, i.tipo, i.origem, coalesce(i.ids, '{}'::jsonb) || coalesce(i.dados, '{}'::jsonb));
+      -- mescla que a edge tarefas-inbox faz em inbox.ts); os de `dados` vencem. A hora
+      -- do fato vai em `_ocorrido_em` (0.23.3), para o motor saber o que veio antes.
+      v_ret := public.tarefas_processar_evento(p_evento_id, i.tipo, i.origem, coalesce(i.ids, '{}'::jsonb) || coalesce(i.dados, '{}'::jsonb)
+                 || jsonb_strip_nulls(jsonb_build_object('_ocorrido_em', i.ocorrido_em)));
     else
       execute format('select to_jsonb(%s($1))', v_fn) into v_ret using p_evento_id;
     end if;

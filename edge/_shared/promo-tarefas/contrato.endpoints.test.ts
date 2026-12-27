@@ -533,6 +533,20 @@ Deno.test('tarefas-inbox exigir: apelido de id (pedido_id) é conferido como uni
   assertEquals(dados.pedido_id, champions_pedido_id);
 });
 
+Deno.test('tarefas-inbox: a hora do fato vai junto dos dados (0.23.3); sem ela, nenhum campo a mais', async () => {
+  const { banco } = bancoFalso();
+  let dados: Record<string, unknown> = {};
+  const handler = criarHandlerInbox({
+    segredos: [SEGREDO],
+    banco: { ...banco, processarEvento: (e) => { dados = e.dados; return banco.processarEvento(e); } },
+  });
+  const aviso = { evento_id: EV, tipo: 'credito.decidido', origem: 'finance', ids: { champions_pedido_id: UUID_A }, dados: { _ocorrido_em: 'forjada' } };
+  assertEquals((await postar(handler, { ...aviso, ocorrido_em: '2027-01-11T09:05:00Z' })).status, 200);
+  assertEquals(dados._ocorrido_em, '2027-01-11T09:05:00Z');   // a do envelope vence a que vier nos dados
+  assertEquals((await postar(handler, { ...aviso, dados: {} })).status, 200);
+  assertEquals('_ocorrido_em' in dados, false);
+});
+
 // =============================================================================
 // Envelope v2 (eventos-inbox): cada falta no formato único
 // =============================================================================

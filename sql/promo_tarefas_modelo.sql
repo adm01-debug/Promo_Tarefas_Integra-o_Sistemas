@@ -2499,6 +2499,42 @@ begin
 end;
 $$;
 
+-- Ordem dos avisos (0.23.3). Entre dois sistemas, o aviso que CONCLUI pode chegar antes do
+-- que ABRE: uma nova tentativa atrasa um deles. Antes, a tarefa nascia depois do fim e ficava
+-- aberta para sempre. Agora o fechamento que não achou tarefa fica anotado aqui, e o aviso
+-- que abre confere antes de criar. O que decide é a hora do FATO (`_ocorrido_em`, que as
+-- edges da 0.23.3 mandam junto dos dados), nunca a de chegada: um pedido formalizado que
+-- depois ficou com dado faltando abre a tarefa normalmente. Sem a hora, nada muda.
+alter table public.tarefas add column if not exists origem_ocorrido_em timestamptz;
+create table if not exists public.tarefa_fechamentos_adiantados (
+  regra_id     uuid not null references public.regras_tarefa(id) on delete cascade,
+  chave        text not null,                          -- a mesma de tarefas.chave_idempotencia
+  evento_id    uuid not null,
+  evento_tipo  text not null,
+  ocorrido_em  timestamptz not null,
+  recebido_em  timestamptz not null default now(),
+  primary key (regra_id, chave)
+);
+alter table public.tarefa_fechamentos_adiantados enable row level security;
+revoke all on public.tarefa_fechamentos_adiantados from public, anon, authenticated;
+grant all on public.tarefa_fechamentos_adiantados to service_role;
+
+-- Hora do fato que veio com o aviso; nula quando não veio ou não é data.
+create or replace function public.tarefas_hora_do_fato(p_dados jsonb)
+returns timestamptz
+language plpgsql
+stable
+set search_path = ''
+as $$
+begin
+  return nullif(p_dados->>'_ocorrido_em', '')::timestamptz;
+exception when others then
+  return null;
+end;
+$$;
+revoke all on function public.tarefas_hora_do_fato(jsonb) from public, anon, authenticated;
+grant execute on function public.tarefas_hora_do_fato(jsonb) to service_role;
+
 -- Este sistema sabe o que fazer com o tipo? (0.23.0) Espelhos que o kit mantém, regra
 -- ATIVA que abre ou fecha tarefa, ou robô ativo. Falso = o evento fica guardado com o
 -- motivo `sem_tratador`, à espera da regra, em vez de sumir como se tivesse sido tratado.
@@ -2558,6 +2594,9 @@ declare
   v_robos jsonb := '[]'::jsonb;
   v_exec uuid;
   v_achou boolean;
+  v_hora timestamptz := public.tarefas_hora_do_fato(p_dados);   -- 0.23.3
+  v_adiantado uuid;
+  v_ja_fechadas jsonb := '[]'::jsonb;
   v_fer_id text;                                       -- feriados.id no DP V3
   v_fer_data date;
   v_fer_uf text;
@@ -2750,8 +2789,17 @@ begin
     for v_item in select d from public.tarefas_dados_por_item(r.para_cada, p_dados) as d loop
       continue when not public.tarefas_avaliar_condicao(r.condicao, v_item);
       v_chave := r.id::text || ':' || coalesce(nullif(public.tarefas_preencher_modelo(r.chave_negocio, v_item), ''), p_evento_id::text);
+      -- O que abre e o que conclui podem chegar juntos, em duas conexões: um espera o outro.
+      perform pg_advisory_xact_lock(hashtextextended('promo_tarefas:fato:' || v_chave, 0));
       -- Mesmo fato já virou tarefa: nem resolve o responsável (o rodízio não anda à toa).
       continue when exists (select 1 from public.tarefas t where t.chave_idempotencia = v_chave);
+      -- O fim deste fato já chegou, e é posterior a ele: não há o que fazer (0.23.3).
+      select f.evento_id into v_adiantado from public.tarefa_fechamentos_adiantados f
+       where f.regra_id = r.id and f.chave = v_chave and f.ocorrido_em >= v_hora;
+      if found then
+        v_ja_fechadas := v_ja_fechadas || jsonb_build_object('regra_id', r.id, 'evento_id', v_adiantado);
+        continue;
+      end if;
       -- A-08..A-10: fixo, campo, papel, chefe imediato, rodízio, carteira ou fila
       -- (e a distribuição do quadro, quando a regra manda para a fila).
       v_quem := public.tarefas_resolver_responsavel(r.responsavel, v_item, r.time_id, r.quadro_id);
@@ -2770,7 +2818,7 @@ begin
             sistema, tipo, titulo, descricao, responsavel_id, responsavel_origem, time_id, quadro_id, coluna_id, coluna_retida_id,
             status, prioridade, prazo, sla_horas_uteis, origem_evento, origem_evento_id,
             ref_tipo, ref_id, pedido_id, item_id, os_id, compra_id,
-            regra_id, conclusao, evento_conclusao, campos_travados, chave_idempotencia
+            regra_id, conclusao, evento_conclusao, campos_travados, chave_idempotencia, origem_ocorrido_em
           ) values (
             r.sistema, r.tipo,
             public.tarefas_preencher_modelo(r.titulo_modelo, v_item),
@@ -2782,7 +2830,7 @@ begin
             nullif(v_item->>'ref_id', '')::uuid, nullif(v_item->>'pedido_id', '')::uuid,
             nullif(v_item->>'item_id', '')::uuid, nullif(v_item->>'os_id', '')::uuid,
             nullif(v_item->>'compra_id', '')::uuid,
-            r.id, r.conclusao, r.evento_conclusao, r.campos_travados, v_chave
+            r.id, r.conclusao, r.evento_conclusao, r.campos_travados, v_chave, v_hora
           )
           on conflict (chave_idempotencia) where chave_idempotencia is not null do nothing
           returning id into v_id;
@@ -2817,11 +2865,12 @@ begin
 
   -- Concluir (trava 3: tarefa já concluída ignora o evento repetido do mesmo fato).
   perform set_config('promo_tarefas.via_evento', 'sim', true);
-  for r in select * from public.regras_tarefa where ativa and evento_conclusao = p_tipo loop
+  for r in select * from public.regras_tarefa where ativa and evento_conclusao = p_tipo order by criado_em, id loop
     continue when not public.tarefas_avaliar_condicao(r.condicao_conclusao, p_dados);   -- 0.23.0
     v_chave := nullif(public.tarefas_preencher_modelo(r.chave_negocio, p_dados), '');
     continue when v_chave is null;
     v_chave := r.id::text || ':' || v_chave;
+    perform pg_advisory_xact_lock(hashtextextended('promo_tarefas:fato:' || v_chave, 0));
     for v_id in
       update public.tarefas t
          set status = 'done',
@@ -2830,10 +2879,21 @@ begin
        where t.regra_id = r.id
          and t.chave_idempotencia = v_chave
          and t.status not in ('done', 'cancelled')
+         -- 0.23.3: fim atrasado, de antes do fato que abriu a tarefa, não a fecha.
+         and (v_hora is null or t.origem_ocorrido_em is null or t.origem_ocorrido_em <= v_hora)
       returning t.id
     loop
       v_concluidas := v_concluidas || v_id;
     end loop;
+    -- 0.23.3: o fim chegou e ainda não há tarefa: fica anotado para quando o começo chegar.
+    if v_hora is not null and not exists (select 1 from public.tarefas t where t.chave_idempotencia = v_chave) then
+      insert into public.tarefa_fechamentos_adiantados as f (regra_id, chave, evento_id, evento_tipo, ocorrido_em)
+      values (r.id, v_chave, p_evento_id, p_tipo, v_hora)
+      on conflict (regra_id, chave) do update
+        set evento_id = excluded.evento_id, evento_tipo = excluded.evento_tipo,
+            ocorrido_em = excluded.ocorrido_em, recebido_em = now()
+        where excluded.ocorrido_em > f.ocorrido_em;
+    end if;
   end loop;
   perform set_config('promo_tarefas.via_evento', '', true);
 
@@ -2873,6 +2933,9 @@ begin
   end if;
   if jsonb_array_length(v_avisos) > 0 then
     v_resultado := v_resultado || jsonb_build_object('avisos', v_avisos);
+  end if;
+  if jsonb_array_length(v_ja_fechadas) > 0 then
+    v_resultado := v_resultado || jsonb_build_object('ja_fechadas', v_ja_fechadas);
   end if;
   if v_aplicado is not null then
     v_resultado := v_resultado || jsonb_build_object('aplicado', v_aplicado);

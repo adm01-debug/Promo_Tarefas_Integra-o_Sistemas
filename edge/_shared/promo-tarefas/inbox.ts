@@ -78,14 +78,16 @@ export function criarHandlerInbox(opts: {
       rotulo: 'tarefas-inbox',
     });
     if (recusa) return comAvisos(recusa, avisos);
-    const { evento_id, tipo, origem, ids, dados } = lidoEnvelope.envelope;
+    const { evento_id, tipo, origem, ocorrido_em, ids, dados } = lidoEnvelope.envelope;
     try {
       const resultado = await opts.banco.processarEvento({
         evento_id,
         tipo,
         origem,
-        // ids universais (Parte 2.5) ficam disponíveis às regras como campos de `dados`
-        dados: { ...ids, ...dados },
+        // ids universais (Parte 2.5) ficam disponíveis às regras como campos de `dados`. A hora
+        // do fato vai junto (0.23.3): é por ela que o motor sabe o que veio antes. Banco
+        // de versão anterior só guarda o campo, sem usar.
+        dados: { ...ids, ...dados, ...(ocorrido_em ? { _ocorrido_em: ocorrido_em } : {}) },
       });
       // Tipo que nada aqui usa: 200 (a entrega deu certo), com o motivo na resposta e no log.
       if (resultado.sem_tratador) log('tarefas-inbox: sem_tratador', tipo, evento_id);
