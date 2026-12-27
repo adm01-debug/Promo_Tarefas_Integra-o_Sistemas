@@ -1978,7 +1978,9 @@ $$;
 -- e não tem de-para tira a pessoa do time antigo (aviso departamento_sem_de_para).
 -- auth_user_id (o login deste sistema) nunca vem do DP. Evento mais velho que o último
 -- aplicado (atualizado_em) é ignorado: colaborador.atualizado não tem chave de negócio.
--- 0.23.2: grava o nome da pessoa (o social, se houver). Aviso sem nome não apaga o que já está.
+-- 0.23.2: grava o nome da pessoa (o social, se houver). Campo que não veio não mexe em nada: sem
+-- `nome_social` no aviso, quem já tinha continua com o social; se ele veio vazio, a pessoa deixou
+-- de usar, e vale o de cadastro.
 -- E027 §1/§2: a pessoa do DP é `dp_colaborador_id`; `chefe_id` recebe a PESSOA que o
 -- DP manda, direto, porque a coluna e `references acesso_usuario(colaborador_id)`.
 create or replace function public.tarefas_aplicar_colaborador(p_tipo text, p_dados jsonb)
@@ -1996,6 +1998,7 @@ declare
   v_dep    text;
   v_cargo  text;
   v_chefe  uuid;
+  v_social text;
   -- Só o cargo.alterado traz o anterior; nos outros não há como saber se mudou.
   v_mudou_dep boolean := p_tipo = 'colaborador.cargo.alterado'
     and (nullif(p_dados->>'departamento_id', '') is distinct from nullif(p_dados->>'departamento_id_anterior', '')
@@ -2027,10 +2030,12 @@ begin
     v_chefe := u.chefe_id;
   end if;
 
-  insert into public.acesso_usuario (colaborador_id, dp_colaborador_id, nome, email, ativo, departamento_id, time_id, chefe_id,
+  v_social := case when p_dados ? 'nome_social' then nullif(btrim(p_dados->>'nome_social'), '') else u.nome_social end;
+
+  insert into public.acesso_usuario (colaborador_id, dp_colaborador_id, nome, nome_social, email, ativo, departamento_id, time_id, chefe_id,
                                      cargo_id, situacao, dp_atualizado_em, atualizado_em)
   values (v_id, v_id,
-          coalesce(nullif(btrim(p_dados->>'nome_social'), ''), nullif(btrim(p_dados->>'nome'), ''), u.nome),
+          coalesce(v_social, nullif(btrim(p_dados->>'nome'), ''), u.nome), v_social,
           coalesce(nullif(p_dados->>'email_corporativo', ''), u.email, ''),
           case when p_tipo = 'colaborador.desligado' then false
                else coalesce((p_dados->>'ativo')::boolean, u.ativo, true) end,
@@ -2042,7 +2047,7 @@ begin
     -- Espelho, nao sobrescrita: linha da TI pode ter so `auth_user_id` (login) ou so
     -- `colaborador_id`; o evento do DP nao pode apagar o que o outro lado gravou.
     dp_colaborador_id = coalesce(excluded.dp_colaborador_id, acesso_usuario.dp_colaborador_id),
-    nome = excluded.nome,
+    nome = excluded.nome, nome_social = excluded.nome_social,
     email = excluded.email, ativo = excluded.ativo, departamento_id = excluded.departamento_id,
     time_id = excluded.time_id,
     chefe_id = excluded.chefe_id, cargo_id = excluded.cargo_id, situacao = excluded.situacao,
@@ -2738,6 +2743,16 @@ begin
         v_criadas := v_criadas || v_id;
       end if;
     end if;
+  end if;
+
+  -- Regra que escreve {nome} no título usa o mesmo nome do espelho: o social, se houver (0.23.2).
+  if p_tipo like 'colaborador.%' and p_dados ? 'nome' then
+    p_dados := coalesce((
+      select p_dados || jsonb_build_object('nome', u.nome)
+        from public.acesso_usuario u
+       where u.nome is not null
+         and u.dp_colaborador_id = coalesce(nullif(p_dados->>'colaborador_id', ''), nullif(p_dados->>'dp_colaborador_id', ''))::uuid
+    ), p_dados);
   end if;
 
   -- Criar
@@ -4595,6 +4610,7 @@ alter table public.acesso_usuario add column if not exists dp_colaborador_id uui
 alter table public.acesso_usuario add column if not exists time_id text;
 alter table public.acesso_usuario add column if not exists chefe_id uuid;
 alter table public.acesso_usuario add column if not exists nome text;
+alter table public.acesso_usuario add column if not exists nome_social text;
 create index if not exists acesso_usuario_time_idx on public.acesso_usuario (time_id);
 create index if not exists acesso_usuario_dp_idx on public.acesso_usuario (dp_colaborador_id);
 

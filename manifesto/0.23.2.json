@@ -269,12 +269,12 @@
     },
     "sql": {
       "destino": "supabase/promo-tarefas",
-      "hash": "e58edd6ba3bfb970f3fda35ff048cd787453f6691aed7f06bc4b4f120b37925f",
+      "hash": "0d3ff2a7a2a9733a5a1f2c3e8c63a0e0721792ebfb8ce0d0083cd5175f0eee0b",
       "arquivos": {
         "modelo_chaves_mestras.sql": "570d3b0b5b7eb859dd02c9f1ffbba5b45fc5461227b6da109231db16f451e988",
-        "promo_acessos_modelo.sql": "b2cac8a02d810a6d37b6e1277980c44a58ec89cbc6ef40d8f609024d5d520255",
+        "promo_acessos_modelo.sql": "8ebf5185b16a0e4c697fbfaecfcb0f3a60cd5704ca43a72ca99aa150884481f3",
         "promo_eventos_modelo.sql": "59be23591a967f6c6914c902a2b0daacc502f86c0725d842db045ec6bd3f72b2",
-        "promo_tarefas_modelo.sql": "ee9650fd5310b6623aa30e2c93f7bcac8e56c2092b89987772643b95144d833b",
+        "promo_tarefas_modelo.sql": "63b2259a3c94e77c1c8192b94dbed5e02aaa745e61e2d68cfbe7359fe3c56d26",
         "promo_tarefas_regras_semente.sql": "ed7fcb47feb193bd9a17bd6947bcd026545f69799ecad003de5af9dada81f891"
       }
     }
