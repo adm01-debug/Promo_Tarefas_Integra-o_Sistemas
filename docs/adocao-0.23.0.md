@@ -54,7 +54,7 @@ Para ligar o automático num sistema, nesta ordem: as pessoas reais do DP já en
 
 **Dinheiro:** `pedido.cancelado` diz se o material já foi comprado e quem da direção aprovou; cada setor responde com `pedido.cancelamento_atendido`; `credito_cliente.alterado` (Finance -> Champions); `comissao.apurada` diz quem paga (`destino_pagamento`: `conta_a_pagar` ou `folha`), decidido no DP e trazido em `comissao.percentual.definido`. Finance e DP recebem os dois; **só o indicado lança**.
 
-**Logística e Estoque:** regra nova R-32, "Planejar o frete", assim que o pedido é fechado; a R-27a é o segundo aviso, quando fica pronto. `compra.alterada` (Supply -> Estoki): a data prevista já vai em `compra.emitida` v2, e este aviso diz quando ela muda ou a compra é cancelada.
+**Logística e Estoque:** regra nova R-32, "Planejar o frete", assim que o pedido é fechado; a R-27a é o segundo aviso, quando fica pronto. `compra.previsao_alterada` (Supply -> Estoki, Loggi e Champions): a data prevista já vai em `compra.emitida` v2, e este aviso diz quando ela muda. Compra cancelada sai em `compra.encerrada`.
 
 **Prazo:** conta só o expediente (segunda a sexta, 8h às 18h) mesmo onde o calendário de feriados do DP ainda não chegou; antes, ali, contava hora corrida. Prazo de tarefa que já existe não muda.
 
@@ -72,7 +72,7 @@ O primeiro administrador de acessos de cada sistema é ligado pelo próprio sist
 - **tratador próprio do sistema** (`eventos_tratador_do_sistema`): pode devolver `{"falhas":[{"efeito","erro"}]}`. O que deu certo fica, o evento segue aberto e `eventos_reprocessar_erros()` tenta de novo;
 - **pessoa:** ficha de desligado editada depois continua fora; quem volta recebe papel novo do DP (o antigo não renasce); recontratado com o mesmo e-mail recebe o login da ficha antiga quando não há dúvida, e o resto aparece em `acesso_login_com_outra_pessoa`;
 - **auditoria de acesso:** para quem está logado, quem fez e a origem saem do login. Só o sistema grava em nome de outra pessoa ou de robô;
-- registro de contratos: `compra.encerrada` (Supply -> Finance) e, no `pagamento.solicitado`, `compra.quantidade_total`; `fornecedor.cadastro.alterado` (Singu -> Finance); `lead.fila.alterada` (Singu -> Champions), `lead.repassado` (Champions -> Singu), `lead.dados.corrigidos` (site -> Singu); `lead.atribuido` passa a ser do Singu e ganha o repasse;
+- registro de contratos: `compra.encerrada` (Supply -> Finance, Estoki e Loggi; serve também para compra cancelada, com `quantidade_final` zero) e, no `pagamento.solicitado`, `compra.quantidade_total`; `fornecedor.cadastro.alterado` (Singu -> Finance); `lead.fila.alterada` (Singu -> Champions), `lead.repassado` (Champions -> Singu), `lead.dados.corrigidos` (site -> Singu); `lead.atribuido` passa a ser do Singu e ganha o repasse;
 - regras R-03 e R-04 com os avisos novos. A semente não reescreve o que já foi carregado: quem já semeou o Champions ajusta as duas na tela;
 - `scripts/check-publicador.mjs`: reprova se dois sistemas publicarem o mesmo aviso de lead.
 

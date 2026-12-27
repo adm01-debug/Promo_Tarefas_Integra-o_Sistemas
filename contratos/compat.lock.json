@@ -376,32 +376,27 @@
     ],
     "enums": {}
   },
-  "compra.alterada@1": {
+  "compra.previsao_alterada@1": {
     "obrigatorios": [
-      "compra.alterada.dados",
-      "compra.alterada.dados.alterada_em",
-      "compra.alterada.dados.previsao_chegada",
-      "compra.alterada.dados.situacao",
-      "compra.alterada.ids",
-      "compra.alterada.ids.supply_pedido_compra_id"
+      "compra.previsao_alterada.dados",
+      "compra.previsao_alterada.dados.alterada_em",
+      "compra.previsao_alterada.dados.previsao_chegada",
+      "compra.previsao_alterada.dados.revisao",
+      "compra.previsao_alterada.ids",
+      "compra.previsao_alterada.ids.supply_pedido_compra_id"
     ],
     "propriedades": [
-      "compra.alterada.dados",
-      "compra.alterada.dados.alterada_em",
-      "compra.alterada.dados.numero",
-      "compra.alterada.dados.previsao_anterior",
-      "compra.alterada.dados.previsao_chegada",
-      "compra.alterada.dados.situacao",
-      "compra.alterada.ids",
-      "compra.alterada.ids.champions_pedido_id",
-      "compra.alterada.ids.supply_pedido_compra_id"
+      "compra.previsao_alterada.dados",
+      "compra.previsao_alterada.dados.alterada_em",
+      "compra.previsao_alterada.dados.compra_numero",
+      "compra.previsao_alterada.dados.motivo",
+      "compra.previsao_alterada.dados.previsao_anterior",
+      "compra.previsao_alterada.dados.previsao_chegada",
+      "compra.previsao_alterada.dados.revisao",
+      "compra.previsao_alterada.ids",
+      "compra.previsao_alterada.ids.supply_pedido_compra_id"
     ],
-    "enums": {
-      "compra.alterada.dados.situacao": [
-        "cancelada",
-        "em_andamento"
-      ]
-    }
+    "enums": {}
   },
   "compra.encerrada@1": {
     "obrigatorios": [
@@ -419,6 +414,7 @@
       "compra.encerrada.dados",
       "compra.encerrada.dados.compra_numero",
       "compra.encerrada.dados.itens",
+      "compra.encerrada.dados.itens[].champions_item_id",
       "compra.encerrada.dados.itens[].preco_unitario",
       "compra.encerrada.dados.itens[].quantidade_aceita",
       "compra.encerrada.dados.itens[].quantidade_comprada",
@@ -427,6 +423,7 @@
       "compra.encerrada.dados.quantidade_final",
       "compra.encerrada.dados.quantidade_total",
       "compra.encerrada.ids",
+      "compra.encerrada.ids.champions_cancelamento_id",
       "compra.encerrada.ids.supply_pedido_compra_id"
     ],
     "enums": {}
