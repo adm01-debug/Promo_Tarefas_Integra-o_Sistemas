@@ -2175,7 +2175,7 @@ begin
     v_em := coalesce(v_em, public.tarefas_hora_do_fato(p_dados), now());
     update public.acesso_papeis set ativo = false, atualizado_em = now(), origem_evento_id = p_evento_id, fato_em = v_em
      where colaborador_id = v_id and ativo and (fato_em is null or fato_em <= v_em);
-    perform public.tarefas_marcar_papel_tirado(v_id, '*', '*', p_evento_id, v_em);
+    perform public.tarefas_marcar_papel_tirado(v_id, '#tudo', '#tudo', p_evento_id, v_em);
   end if;
   return true;
 end;
@@ -2267,7 +2267,7 @@ begin
   if v_id is null or v_sistema is null or (p_tipo = 'acesso.provisionar' and v_papel is null) then
     raise exception 'acesso_sem_colaborador_sistema_ou_perfil' using errcode = '22023';
   end if;
-  if '*' in (v_sistema, v_papel) then                 -- reservado para a marca de papel tirado
+  if '#tudo' in (v_sistema, v_papel) then                 -- reservado para a marca de papel tirado
     raise exception 'acesso_nome_reservado' using errcode = '22023';
   end if;
   if p_tipo = 'acesso.provisionar' then
@@ -2281,7 +2281,7 @@ begin
     -- 0.23.3: liberação mais velha que a retirada (deste papel, do sistema todo ou da pessoa) não
     -- religa nada. Linha tirada antes desta versão não tem a hora do fato: vale a da gravação.
     if exists (select 1 from public.acesso_papeis p
-                where p.colaborador_id = v_id and not p.ativo and p.sistema in (v_sistema, '*') and p.papel in (v_papel, '*')
+                where p.colaborador_id = v_id and not p.ativo and p.sistema in (v_sistema, '#tudo') and p.papel in (v_papel, '#tudo')
                   and coalesce(p.fato_em, p.atualizado_em) > v_em) then
       return jsonb_build_object('colaborador_id', v_id, 'papel', v_papel, 'aplicado', false, 'motivo', 'evento_mais_velho');
     end if;
@@ -2301,7 +2301,7 @@ begin
    where colaborador_id = v_id and sistema = v_sistema and (v_papel is null or papel = v_papel) and ativo
      and (fato_em is null or fato_em <= v_em);
   get diagnostics v_n = row_count;
-  perform public.tarefas_marcar_papel_tirado(v_id, v_sistema, coalesce(v_papel, '*'), p_evento_id, v_em);
+  perform public.tarefas_marcar_papel_tirado(v_id, v_sistema, coalesce(v_papel, '#tudo'), p_evento_id, v_em);
   return jsonb_strip_nulls(jsonb_build_object('colaborador_id', v_id, 'papel', v_papel, 'revogados', v_n));
 end;
 $$;

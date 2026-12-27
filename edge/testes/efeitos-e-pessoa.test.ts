@@ -176,8 +176,11 @@ Deno.test('papel: vale o fato mais novo, chegue na ordem que chegar', async () =
   // Tirado antes desta versão (sem a hora do fato): vale a da gravação.
   await q(`update public.acesso_papeis set ativo = false, fato_em = null, atualizado_em = '2027-01-20T00:00:00Z' where papel = 'fiscal'`);
   assertEquals([await acesso('provisionar', '19'), await acesso('provisionar', '21')], [false, true]);
-  for (const nome of [{ sistema: '*' }, { perfil: '*' }]) await assertRejects(() => acesso('provisionar', '25', nome), Error, 'acesso_nome_reservado');
-  assertEquals((await q(`select 1 from public.acesso_papeis where ativo and '*' in (sistema, papel)`)).length, 0, 'a marca nunca dá acesso');
+  for (const nome of [{ sistema: '#tudo' }, { perfil: '#tudo' }]) await assertRejects(() => acesso('provisionar', '25', nome), Error, 'acesso_nome_reservado');
+  assertEquals((await q(`select 1 from public.acesso_papeis where ativo and '#tudo' in (sistema, papel)`)).length, 0, 'a marca nunca dá acesso');
+  // O papel curinga é real: entra, sai sozinho e não leva os outros junto.
+  assertEquals([await acesso('provisionar', '26', { perfil: '*' }), await acesso('revogar', '27', { perfil: '*' }), await acesso('provisionar', '25', { perfil: 'leitor' })], [true, 1, true]);
+  assertEquals((await papeis(ANA)).sort(), ['fiscal', 'leitor']);
 });
 
 Deno.test('aviso que falha cinco vezes abre uma tarefa só, que fecha quando ele dá certo', async () => {
