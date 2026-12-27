@@ -27,7 +27,7 @@ Nas funções muda só o registro de contratos. Muda:
 - **banco, modelo de acessos:** `acesso_usuario` ganha `nome`, e entra `acesso_colegas_do_time()`, que devolve os colegas do time com nome. Quem já tinha uma função com esse nome (Supply) passa a ter a do kit;
 - **banco, modelo de tarefas:** o aviso `colaborador.*` do DP grava o nome (o social, se houver). O administrador do módulo, papel `admin` ou `*` no sistema `tarefa`, configura regra, robô e modelo de aviso de qualquer time. Aprovar texto de aviso continua só com quem o dono listar;
 - telas: sem lista de colegas do sistema, o painel da tarefa usa a do time, e o comentário mostra o nome em vez de "Colega";
-- registro de contratos: entra `lead.consentimento.retirado` (site -> Singu e Champions), e `lead.atribuido` ganha `lead_captado_id`, opcional, com o site entre os destinos. **Não cadastre o site como destino ainda:** ele não tem a porta de entrada.
+- registro de contratos: entra `lead.consentimento.retirado` (site -> Singu e Champions), e `lead.atribuido` ganha `lead_captado_id`, opcional, com o site entre os destinos. `singu.consentimento.alterado` ganha a finalidade `contato_comercial`. **Não cadastre o site como destino ainda:** ele não tem a porta de entrada.
 
 | Situação | O que fazer |
 |---|---|

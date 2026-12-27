@@ -2497,6 +2497,7 @@
         "whatsapp"
       ],
       "singu.consentimento.alterado.dados.finalidade": [
+        "contato_comercial",
         "marketing",
         "todas"
       ],
