@@ -63,7 +63,7 @@ export function criarHandlerInbox(opts: {
     const lidoEnvelope = lerEnvelope(lido.corpo);
     if ('erro' in lidoEnvelope) return recusaDoEnvelope(lidoEnvelope);
     const { remetente } = lido;
-    const semDireito = conferirRemetente({ remetente, tipo: lidoEnvelope.envelope.tipo, modo: opts.modoRemetente, registro: opts.registro });
+    const semDireito = conferirRemetente({ remetente, tipo: lidoEnvelope.envelope.tipo, origem: lidoEnvelope.envelope.origem, modo: opts.modoRemetente, registro: opts.registro });
     if (semDireito) {
       registradorDe(opts.logErro)('tarefas-inbox: remetente recusado', remetente ?? 'chave comum', lidoEnvelope.envelope.tipo);
       return semDireito;

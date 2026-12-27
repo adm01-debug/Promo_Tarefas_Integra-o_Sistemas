@@ -58,6 +58,8 @@ function recusa(codigo: string, mensagem: string): Response {
 export function conferirRemetente(opts: {
   remetente: string | null;
   tipo: string;
+  /** `origem` do envelope: texto de quem manda. Não prova nada, mas não pode dizer que é outro (0.23.4). */
+  origem?: string | null;
   modo?: ModoRemetente;
   registro?: Registro;
 }): Response | null {
@@ -71,6 +73,11 @@ export function conferirRemetente(opts: {
   }
   const sistema = registro.sistemas?.[opts.remetente];
   if (!sistema) return recusa('remetente_desconhecido', `"${opts.remetente}" não está em sistemas, no registro de contratos`);
+  // Só nome curto de OUTRO sistema é recusado: nome livre ("promo-supply", "erp") continua passando.
+  const dito = (opts.origem ?? '').trim().toLowerCase();
+  if (dito !== opts.remetente && registro.sistemas?.[dito]) {
+    return recusa('origem_nao_confere', `a chave é de "${opts.remetente}" e o aviso diz que veio de "${dito}"`);
+  }
   // Tipo fora do registro segue: quem decide sobre ele é o modo do contrato (`exigir` recusa).
   if (contratos.length === 0) return null;
   // "promo-tarefas (...)" no dono = qualquer sistema que tem o kit pode publicar.
