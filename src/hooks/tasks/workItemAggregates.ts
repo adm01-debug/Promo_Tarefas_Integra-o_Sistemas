@@ -1,8 +1,11 @@
-import { isBefore, startOfDay, addDays, format, formatDistanceToNowStrict } from 'date-fns';
+import { isBefore, addDays, format, formatDistanceToNowStrict } from 'date-fns';
 import { ptBR } from 'date-fns/locale';
 import type { WorkItem, WorkItemStatus } from './workItem.types';
 import type { TasksFilters, DueFilter } from './workItemFilters';
 import { localDayKey } from '../../lib/localDay';
+import {
+  FUSO_DO_MODULO, dataDoDiaNoModulo, diaNoModulo, inicioDoDiaNoModulo, minutosNoModulo,
+} from '../../lib/fusoDoModulo';
 
 /** Peso de prioridade (menor = primeiro) — usado na ordenacao por prazo (etapa 49) e por coluna. */
 const PRIORITY_WEIGHT: Record<string, number> = { urgent: 0, high: 1, medium: 2, low: 3 };
@@ -43,6 +46,9 @@ export interface KpiSnapshot {
  *    "Hoje/Amanhã/Próx. semana" e do QuickAdd da Agenda): vence quando o dia
  *    LOCAL termina — às 15h do mesmo dia ainda é "Hoje".
  *
+ * HK-12: "local" aqui é o fuso do MÓDULO (`FUSO_DO_MODULO`, o da SLA), não o do
+ * aparelho — o veredito é o mesmo para quem olha de Manaus, de Tóquio ou em UTC.
+ *
  * Antes o badge do menu comparava o prazo com o instante e o módulo (KPI, seções
  * e chip) só com o início do dia: a mesma tarefa acendia o menu e não aparecia em
  * "Atrasadas" na lista que deveria explicá-la. Agora badge, `bucketByDue`
@@ -54,12 +60,12 @@ export function isOverdue(dueDate: string | null | undefined, now: Date = new Da
   const due = new Date(dueDate);
   if (Number.isNaN(due.getTime())) return false;   // data inválida não é atraso
   if (temHora(dueDate)) return due.getTime() < now.getTime();
-  return due < startOfDay(now);
+  return due < inicioDoDiaNoModulo(now);
 }
 
 export function bucketByDue(items: WorkItem[], now: Date = new Date()): BucketsByDue {
-  const tomorrowStart  = startOfDay(addDays(now, 1));
-  const day2Start      = startOfDay(addDays(now, 2));
+  const tomorrowStart  = inicioDoDiaNoModulo(now, 1);
+  const day2Start      = inicioDoDiaNoModulo(now, 2);
   const sevenDaysAgo   = new Date(now.getTime() - 7 * 86_400_000);
   const thirtyDaysAgo  = new Date(now.getTime() - 30 * 86_400_000);
 
@@ -114,8 +120,8 @@ function casaPrazo(item: WorkItem, filtro: DueFilter, now: Date): boolean {
   if (filtro === 'overdue') return isOverdue(item.due_date, now);
   if (isOverdue(item.due_date, now)) return false;
   const due = new Date(item.due_date);
-  if (filtro === 'today') return due < startOfDay(addDays(now, 1));
-  return due < startOfDay(addDays(now, 7)); // filtro === 'week'
+  if (filtro === 'today') return due < inicioDoDiaNoModulo(now, 1);
+  return due < inicioDoDiaNoModulo(now, 7); // filtro === 'week'
 }
 
 /**
@@ -150,14 +156,15 @@ export function applyFilters(items: WorkItem[], f: TasksFilters, now: Date = new
  * fim do dia conta como dia inteiro; `00:00` idem, pela convenção oposta.
  * (Fase F2/auditoria: sem isso o grupo "Sem hora" da etapa 55 era inalcançável —
  * toda tarefa criada na interface caía em "Prazos".)
+ * HK-12: a hora é lida no fuso do módulo — o 23:59 de São Paulo continua dia
+ * inteiro para quem abre de Manaus (lá são 22:59).
  */
 export function temHora(iso: string | null): boolean {
   if (iso === null) return false;
-  const d = new Date(iso);
-  const h = d.getHours();
-  const m = d.getMinutes();
-  const fimDoDia = h === 23 && m >= 59;
-  const meiaNoite = h === 0 && m === 0;
+  const min = minutosNoModulo(iso);
+  if (min === null) return true; // inválido: o mesmo veredito de antes (NaN não casa 23:59 nem 00:00)
+  const fimDoDia = min >= 23 * 60 + 59;
+  const meiaNoite = min === 0;
   return !fimDoDia && !meiaNoite;
 }
 
@@ -311,8 +318,8 @@ export function dueLabel(
   now: Date = new Date()
 ): { label: string; overdue: boolean } {
   const due          = new Date(dueDate);
-  const tomorrowStart = startOfDay(addDays(now, 1));
-  const day2Start    = startOfDay(addDays(now, 2));
+  const tomorrowStart = inicioDoDiaNoModulo(now, 1);
+  const day2Start    = inicioDoDiaNoModulo(now, 2);
 
   // R2-MOD-058: mesmo veredito do badge e do KPI (`isOverdue`) — prazo com hora
   // marcada que já passou é atraso mesmo sendo hoje.
@@ -323,11 +330,16 @@ export function dueLabel(
   if (due < tomorrowStart) return { label: 'Hoje', overdue: false };
   if (due < day2Start)     return { label: 'Amanha', overdue: false };
 
-  const dayName  = due.toLocaleDateString('pt-BR', { weekday: 'short' });
-  const dayMonth = due.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' });
+  const dayName  = due.toLocaleDateString('pt-BR', { weekday: 'short', timeZone: FUSO_DO_MODULO });
+  const dayMonth = due.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit', timeZone: FUSO_DO_MODULO });
   return { label: dayName.replace('.', '') + ' ' + dayMonth, overdue: false };
 }
 
+/**
+ * Faixa de 7 dias da Agenda. `startDate` é o dia de calendário (um `Date` na
+ * meia-noite do aparelho, como o `dataDoDiaNoModulo` devolve); HK-12: os itens
+ * caem no dia pelo fuso do módulo.
+ */
 export function weekBuckets(
   items: WorkItem[],
   startDate: Date
@@ -339,12 +351,12 @@ export function weekBuckets(
       date: day,
       reminders: items.filter(it =>
         it.remind_at &&
-        localDayKey(it.remind_at) === dayStr &&
+        diaNoModulo(it.remind_at) === dayStr &&
         it.status !== 'done' && it.status !== 'cancelled'
       ),
       dueTasks: items.filter(it =>
         it.due_date &&
-        localDayKey(it.due_date) === dayStr &&
+        diaNoModulo(it.due_date) === dayStr &&
         it.status !== 'done' && it.status !== 'cancelled'
       ),
     };
@@ -356,7 +368,7 @@ export interface DayGroup {
   items: WorkItem[];
   /** Etapa 52: o dia do grupo em pt-BR — "Domingo, 11 de outubro". */
   subtitle: string;
-  /** `localDayKey` do dia do grupo (`yyyy-MM-dd`) — chave estável para seleção/URL. */
+  /** Dia do grupo no fuso do módulo (`yyyy-MM-dd`) — chave estável para seleção/URL. */
   dateKey: string | null;
 }
 
@@ -366,7 +378,8 @@ export interface DayGroup {
  * rótulo curto, sem derrubar a tela).
  */
 export function daySubtitle(date: Date | string): string {
-  const d = typeof date === 'string' ? new Date(date) : date;
+  // HK-12: o ISO gravado mostra o dia no fuso do módulo; um `Date` já é o dia do calendário.
+  const d = typeof date === 'string' ? (dataDoDiaNoModulo(date) ?? new Date(NaN)) : date;
   if (Number.isNaN(d.getTime())) return '';
   const texto = format(d, "EEEE, d 'de' MMMM", { locale: ptBR });
   return texto.charAt(0).toUpperCase() + texto.slice(1);
@@ -378,19 +391,19 @@ export function daySubtitle(date: Date | string): string {
  */
 export function dayGroupLabel(dueDate: string, now: Date = new Date()): string {
   const due           = new Date(dueDate);
-  const tomorrowStart = startOfDay(addDays(now, 1));
-  const day2Start     = startOfDay(addDays(now, 2));
-  const sevenDayLimit = startOfDay(addDays(now, 7));
+  const tomorrowStart = inicioDoDiaNoModulo(now, 1);
+  const day2Start     = inicioDoDiaNoModulo(now, 2);
+  const sevenDayLimit = inicioDoDiaNoModulo(now, 7);
 
   if (isOverdue(dueDate, now)) return 'Atrasada';   // R2-MOD-058: mesma regra
   if (due < tomorrowStart) return 'Hoje';
   if (due < day2Start)     return 'Amanhã';
 
-  const dueDay = startOfDay(due);
+  const dueDay = inicioDoDiaNoModulo(due);
   if (isBefore(sevenDayLimit, dueDay)) return 'Semana que vem';
 
-  const dayName  = due.toLocaleDateString('pt-BR', { weekday: 'short' }).replace('.', '');
-  const dayMonth = due.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' });
+  const dayName  = due.toLocaleDateString('pt-BR', { weekday: 'short', timeZone: FUSO_DO_MODULO }).replace('.', '');
+  const dayMonth = due.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit', timeZone: FUSO_DO_MODULO });
   return dayName.charAt(0).toUpperCase() + dayName.slice(1) + ' ' + dayMonth;
 }
 
@@ -417,7 +430,7 @@ export function groupUpcomingByDay(items: WorkItem[], now: Date = new Date()): D
       label,
       items: [item],
       subtitle: daySubtitle(item.due_date!),
-      dateKey: localDayKey(item.due_date!),
+      dateKey: diaNoModulo(item.due_date!),
     });
   }
   return groups;

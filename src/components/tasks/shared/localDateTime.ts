@@ -6,28 +6,31 @@
  * (sessão em UTC) ler o horário local como UTC — 3 h de deslocamento em
  * America/Sao_Paulo (R2-MOD-050). Criação (QuickAdd) e edição (WorkItemSheet)
  * passam por aqui, então as duas pontas têm o mesmo contrato.
+ *
+ * HK-12: dia e hora são os do fuso do MÓDULO (`FUSO_DO_MODULO`, America/Sao_Paulo),
+ * não os do aparelho — o mesmo fuso em que a SLA e "Hoje/Atrasada" contam. O dia
+ * clicado num seletor de calendário (um `Date` na meia-noite do aparelho) entra
+ * por `localDayKey`, não por `diaLocal(d.toISOString())`.
  */
+import { diaNoModulo, horaNoModulo, instanteNoModulo } from '../../../lib/fusoDoModulo';
 
-/** `yyyy-MM-dd` locais de um ISO. */
+/** `yyyy-MM-dd` de um ISO no fuso do módulo (HK-12: o mesmo da SLA, não o do aparelho). */
 export function diaLocal(iso: string): string {
-  const d = new Date(iso);
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  return diaNoModulo(iso) ?? '';
 }
 
-/** `HH:mm` locais de um ISO. */
+/** `HH:mm` de um ISO no fuso do módulo. */
 export function horaLocal(iso: string): string {
-  const d = new Date(iso);
-  return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+  return horaNoModulo(iso) ?? '';
 }
 
 /**
- * `dia` + `hora` locais → ISO com offset explícito; sem hora escolhida, o prazo
- * vale o dia inteiro (23:59 local), a convenção do módulo.
+ * `dia` + `hora` no fuso do módulo → ISO; sem hora escolhida, o prazo vale o
+ * dia inteiro (23:59 de São Paulo), a convenção do módulo. HK-12: antes era o
+ * 23:59 do aparelho — em Manaus virava 00:59 de SP, um prazo "com hora".
  */
 export function comporLocal(dia: string, hora: string): string {
-  const [y, m, d] = dia.split('-').map(Number);
-  const [h, min] = (hora || '23:59').split(':').map(Number);
-  return new Date(y, m - 1, d, h, min, 0, 0).toISOString();
+  return (instanteNoModulo(dia, hora || '23:59') ?? new Date(NaN)).toISOString();
 }
 
 /**

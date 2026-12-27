@@ -12,6 +12,9 @@ import { ContactCombobox } from './ContactCombobox';
 import { useTasksUiOptional } from './tasksUi';
 import { guardarRascunhoDaCaptura } from './new-task/rascunhoDaCaptura';
 import { comporLocal, diaLocal, horaLocal } from './localDateTime';
+import { duePresetISO, remindPresetISO } from '../../../hooks/tasks/workItemPresets';
+import { localDayKey } from '../../../lib/localDay';
+import { dataDoDiaNoModulo } from '../../../lib/fusoDoModulo';
 
 interface Props {
   onAdd: (input: WorkItemInput) => Promise<void>;
@@ -23,9 +26,9 @@ interface Props {
   compact?: boolean;
 }
 
-/** Rótulo curto do prazo no chip Data: "Sex 03/10" (etapa 37). */
+/** Rótulo curto do prazo no chip Data: "Sex 03/10" (etapa 37), no dia do fuso do módulo (HK-12). */
 function rotuloDia(iso: string): string {
-  const d = new Date(iso);
+  const d = dataDoDiaNoModulo(iso) ?? new Date(iso);
   const wd = format(d, 'EEE', { locale: ptBR }).replace('.', '');
   return `${wd.charAt(0).toUpperCase()}${wd.slice(1)} ${format(d, 'dd/MM', { locale: ptBR })}`;
 }
@@ -96,31 +99,16 @@ export const QuickAdd = forwardRef<HTMLInputElement, Props>(function QuickAdd(
   const remindInPast = remindAt !== null && new Date(remindAt).getTime() <= Date.now();
   const podeCriar = title.trim().length > 0 && !loading && !remindInPast;
 
-  const setHoje = () => {
-    const d = new Date(); d.setHours(23, 59, 0, 0);
-    setDueDate(d.toISOString());
-  };
-  const setAmanha = () => {
-    const d = new Date(Date.now() + 86_400_000); d.setHours(23, 59, 0, 0);
-    setDueDate(d.toISOString());
-  };
-  const setProximaSemana = () => {
-    const d = new Date(Date.now() + 7 * 86_400_000); d.setHours(23, 59, 0, 0);
-    setDueDate(d.toISOString());
-  };
+  // HK-12: os chips usam os presets do módulo — 23:59 e 9h no fuso da SLA
+  // (America/Sao_Paulo), não no relógio do aparelho.
+  const setHoje = () => setDueDate(duePresetISO('today'));
+  const setAmanha = () => setDueDate(duePresetISO('tomorrow'));
+  const setProximaSemana = () => setDueDate(duePresetISO('nextWeek'));
 
   // Etapa 38 — presets do chip Lembrar: Em 1 h · Amanhã 9h · Próx. seg 9h.
   const lembrarEm1h = () => setRemindAt(new Date(Date.now() + 3_600_000).toISOString());
-  const lembrarAmanha9 = () => {
-    const d = new Date(Date.now() + 86_400_000); d.setHours(9, 0, 0, 0);
-    setRemindAt(d.toISOString());
-  };
-  const lembrarProximaSeg9 = () => {
-    const d = new Date();
-    const delta = (8 - d.getDay()) % 7 || 7; // sempre a PRÓXIMA segunda
-    d.setDate(d.getDate() + delta); d.setHours(9, 0, 0, 0);
-    setRemindAt(d.toISOString());
-  };
+  const lembrarAmanha9 = () => setRemindAt(remindPresetISO('tomorrow9'));
+  const lembrarProximaSeg9 = () => setRemindAt(remindPresetISO('nextMonday9')); // sempre a PRÓXIMA segunda
 
   // Etapa 41 — Ctrl+@ abre o chip de contato: foca e aciona o gatilho do combobox.
   const abrirContato = () => {
@@ -201,7 +189,7 @@ export const QuickAdd = forwardRef<HTMLInputElement, Props>(function QuickAdd(
   // O valor escolhido entra no nome acessível do chip (WCAG 2.5.3): o leitor de
   // tela e o comando de voz precisam do mesmo texto que aparece na tela.
   const rotuloLembrete = remindAt
-    ? `${format(new Date(remindAt), 'dd/MM', { locale: ptBR })} ${horaLocal(remindAt)}`
+    ? `${format(dataDoDiaNoModulo(remindAt) ?? new Date(remindAt), 'dd/MM', { locale: ptBR })} ${horaLocal(remindAt)}`
     : null;
 
   const chips = (
@@ -226,9 +214,9 @@ export const QuickAdd = forwardRef<HTMLInputElement, Props>(function QuickAdd(
           <CalendarPicker
             mode="single"
             locale={ptBR}
-            selected={dueDate ? new Date(dueDate) : undefined}
+            selected={dueDate ? (dataDoDiaNoModulo(dueDate) ?? undefined) : undefined}
             onSelect={(d) => setDueDate(
-              d ? comporLocal(diaLocal(d.toISOString()), dueDate ? horaLocal(dueDate) : '23:59') : null
+              d ? comporLocal(localDayKey(d) ?? '', dueDate ? horaLocal(dueDate) : '23:59') : null
             )}
           />
           <div className="flex items-center gap-2 border-t border-border/50 p-2">

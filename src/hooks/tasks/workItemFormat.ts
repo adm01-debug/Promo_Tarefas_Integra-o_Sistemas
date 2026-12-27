@@ -2,8 +2,8 @@
  * Regra ÚNICA de datas do módulo de Tarefas (etapa 058 / D21).
  *
  * As imagens de referência usavam 4 formatos diferentes; aqui existe um só, no
- * fuso LOCAL do navegador — a mesma decisão que `src/lib/localDay.ts` já toma
- * para exibição e agrupamento:
+ * fuso do MÓDULO (`FUSO_DO_MODULO`, America/Sao_Paulo — o mesmo da SLA e de
+ * "Hoje/Atrasada"; HK-12), e não no fuso do navegador:
  *
  *   com hora     → "Ontem, 17:00" · "Hoje, 14:00" · "Amanhã, 10:00" · "13 out., 15:00"
  *   concluídas   → só o dia: "Hoje" · "Ontem" · "09 out."
@@ -12,7 +12,7 @@
  * Nunca o "Seg, 09/09, 14:20" da imagem 04 — nenhum formato daqui traz o dia da
  * semana. Este módulo só LÊ e formata: não grava nem altera nada.
  */
-import { localDayKey, parseDayKey } from '../../lib/localDay';
+import { diaNoModulo, diasEntreDias, horaNoModulo } from '../../lib/fusoDoModulo';
 
 /** Meses curtos em pt-BR, com o ponto — rótulo fixo, igual em qualquer plataforma. */
 export const MES_CURTO_PT_BR = [
@@ -34,18 +34,24 @@ function pad2(n: number): string {
 }
 
 /**
- * Diferença em DIAS DE CALENDÁRIO locais (`alvo` − `agora`). Negativo = passado.
+ * Diferença em DIAS DE CALENDÁRIO do fuso do módulo (`alvo` − `agora`).
+ * Negativo = passado.
  *
- * A conta passa por `localDayKey`/`parseDayKey` (dias ancorados na meia-noite
- * local) em vez de subtrair milissegundos: assim a virada do dia manda, e não a
- * distância em horas — que erra na mudança de horário de verão, quando o dia não
- * tem 24 h.
+ * A conta compara as chaves `yyyy-MM-dd` em vez de subtrair milissegundos: assim
+ * a virada do dia manda, e não a distância em horas — que erra na mudança de
+ * horário de verão, quando o dia não tem 24 h.
  */
 function diffEmDiasLocais(alvo: Date, agora: Date): number {
-  const a = parseDayKey(localDayKey(alvo));
-  const b = parseDayKey(localDayKey(agora));
+  const a = diaNoModulo(alvo);
+  const b = diaNoModulo(agora);
   if (!a || !b) return 0;
-  return Math.round((a.getTime() - b.getTime()) / 86_400_000);
+  return diasEntreDias(b, a);
+}
+
+/** `[ano, mês (1-12), dia]` do instante no fuso do módulo. */
+function partesDoDia(d: Date): [number, number, number] {
+  const [ano, mes, dia] = (diaNoModulo(d) ?? '').split('-').map(Number);
+  return [ano, mes, dia];
 }
 
 /** Rótulo do dia: "Hoje" / "Ontem" / "Amanhã" / "09 out.". */
@@ -59,16 +65,17 @@ export function formatWorkItemDay(
   if (diff === 0) return 'Hoje';
   if (diff === -1) return 'Ontem';
   if (diff === 1) return 'Amanhã';
-  return `${pad2(d.getDate())} ${MES_CURTO_PT_BR[d.getMonth()]}`;
+  const [, mes, dia] = partesDoDia(d);
+  return `${pad2(dia)} ${MES_CURTO_PT_BR[mes - 1]}`;
 }
 
-/** Hora local "HH:mm", no MESMO fuso do dia (`formatWorkItemDay`). Nunca lê o
- * HH:mm cru da string: o banco devolve `+00:00` e isso mostraria a hora em UTC
- * ao lado do dia local. O fuso dos testes é fixado no vitest.config. */
+/** Hora "HH:mm", no MESMO fuso do dia (`formatWorkItemDay`): o do módulo. Nunca
+ * lê o HH:mm cru da string: o banco devolve `+00:00` e isso mostraria a hora em
+ * UTC ao lado do dia. */
 export function formatWorkItemTime(value: string | Date | null | undefined): string | null {
   const d = toDate(value);
   if (!d) return null;
-  return `${pad2(d.getHours())}:${pad2(d.getMinutes())}`;
+  return horaNoModulo(d);
 }
 
 /**
@@ -98,12 +105,13 @@ export function formatWorkItemFieldDate(
 ): string | null {
   const d = toDate(value);
   if (!d) return null;
-  const ddmm = `${pad2(d.getDate())}/${pad2(d.getMonth() + 1)}`;
+  const [ano, mes, dia] = partesDoDia(d);
+  const ddmm = `${pad2(dia)}/${pad2(mes)}`;
   const diff = diffEmDiasLocais(d, now);
   if (diff === 0) return `Hoje, ${ddmm}`;
   if (diff === -1) return `Ontem, ${ddmm}`;
   if (diff === 1) return `Amanhã, ${ddmm}`;
-  return d.getFullYear() === now.getFullYear() ? ddmm : `${ddmm}/${d.getFullYear()}`;
+  return ano === partesDoDia(now)[0] ? ddmm : `${ddmm}/${ano}`;
 }
 
 /** Campo de data+hora do painel/modal: data "Hoje, 11/10" e hora à parte. */

@@ -9,6 +9,9 @@ import { QuickAdd } from '../shared/QuickAdd';
 import type { WorkItemInput } from '../../../hooks/tasks/useMyWorkItems';
 import type { WorkItem, WorkItemStatus } from '../../../hooks/tasks/workItem.types';
 import type { WorkItemCardActions } from '../shared/cardActions';
+import { comporLocal, horaLocal } from '../shared/localDateTime';
+import { localDayKey } from '../../../lib/localDay';
+import { dataDoDiaNoModulo } from '../../../lib/fusoDoModulo';
 
 interface Props extends WorkItemCardActions {
   items: WorkItem[];
@@ -92,7 +95,8 @@ export function TasksAgendaMode({
     onOpenContact, onRequestWaitingReason, onComplete, onReopen, onSnooze, onClearReminder, onOpenReminder,
   });
   const now       = new Date();
-  const startDate = new Date(now); startDate.setHours(0, 0, 0, 0);
+  // HK-12: "hoje" da faixa é o dia no fuso do módulo (o da SLA), não o do aparelho.
+  const startDate = dataDoDiaNoModulo(now) ?? new Date(now);
   const weeks     = weekBuckets(items, startDate);
 
   if (isLoading) {
@@ -108,8 +112,7 @@ export function TasksAgendaMode({
   // dia reaplica o prazo por dentro do campo (ajuste no render) e o rascunho
   // digitado sobrevive à troca.
   const diaSelecionado = weeks[selectedDay]?.date ?? startDate;
-  const dueDoDia = new Date(diaSelecionado);
-  dueDoDia.setHours(23, 59, 0, 0);
+  const dueDoDia = comporLocal(localDayKey(diaSelecionado) ?? '', '23:59');
 
   const cardProps = (item: WorkItem) => ({
     item,
@@ -200,7 +203,7 @@ export function TasksAgendaMode({
         ref={quickAddRef as React.RefObject<HTMLInputElement> | undefined}
         onAdd={onCreate}
         defaultStatus="todo"
-        defaultDueDate={dueDoDia.toISOString()}
+        defaultDueDate={dueDoDia}
         placeholder={`Adicionar em ${format(diaSelecionado, 'dd/MM')}… (Enter para criar)`}
       />
 
@@ -220,7 +223,7 @@ export function TasksAgendaMode({
               {lista.map(item => g.id === 'alarmes' ? (
                 <div key={item.id} className="flex min-w-0 items-center gap-2">
                   <span className="w-14 shrink-0 text-xs tabular-nums text-muted-foreground">
-                    {item.remind_at ? format(new Date(item.remind_at), 'HH:mm') : ''}
+                    {item.remind_at ? horaLocal(item.remind_at) : ''}
                   </span>
                   <div className="min-w-0 flex-1">
                     <WorkItemCard {...cardProps(item)} />

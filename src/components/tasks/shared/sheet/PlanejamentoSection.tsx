@@ -15,13 +15,13 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { Calendar } from '@/components/ui/calendar';
-import { comporLocal, diaLocal } from '../localDateTime';
+import { comporLocal } from '../localDateTime';
+import { localDayKey } from '../../../../lib/localDay';
 import {
-  avaliarLembrete,
-  formatPlanejamentoDate,
-  formatPlanejamentoTime,
-  type TomAviso,
-} from './planejamento';
+  formatWorkItemFieldDate,
+  formatWorkItemTime,
+} from '../../../../hooks/tasks/workItemFormat';
+import { avaliarLembrete, type TomAviso } from './planejamento';
 
 const COR_AVISO: Record<TomAviso, string> = {
   success: 'text-success',
@@ -68,8 +68,8 @@ export function PlanejamentoSection({
   const avisoIso = avisoDia ? comporLocal(avisoDia, avisoHora) : null;
   const aviso = lembreteElegivel ? avaliarLembrete(avisoIso, prazoIso) : null;
   const agendado = Boolean(lembreteElegivel && avisoDia);
-  const avisadoData = formatPlanejamentoDate(avisadoEm);
-  const avisadoHora = formatPlanejamentoTime(avisadoEm);
+  const avisadoData = formatWorkItemFieldDate(avisadoEm);
+  const avisadoHora = formatWorkItemTime(avisadoEm);
 
   return (
     <section data-testid="sheet-planejamento" className="flex flex-col gap-2">
@@ -93,7 +93,7 @@ export function PlanejamentoSection({
                 >
                   <CalendarIcon className="mr-2 h-4 w-4 shrink-0" />
                   <span id="sheet-prazo-valor" className="truncate">
-                    {(prazoIso && formatPlanejamentoDate(prazoIso)) || 'Sem prazo'}
+                    {(prazoIso && formatWorkItemFieldDate(prazoIso)) || 'Sem prazo'}
                   </span>
                 </Button>
               </PopoverTrigger>
@@ -102,7 +102,7 @@ export function PlanejamentoSection({
                   mode="single"
                   locale={ptBR}
                   selected={prazoDia ? new Date(`${prazoDia}T12:00:00`) : undefined}
-                  onSelect={(d) => onPrazoDia(d ? diaLocal(d.toISOString()) : null)}
+                  onSelect={(d) => onPrazoDia(d ? localDayKey(d) : null)}
                 />
                 <div className="border-t border-border/50 p-2">
                   <Button variant="ghost" size="sm" onClick={() => onPrazoDia(null)}>
@@ -139,7 +139,7 @@ export function PlanejamentoSection({
                       ? <BellRing className="mr-2 h-4 w-4 shrink-0 text-destructive" />
                       : <CalendarIcon className="mr-2 h-4 w-4 shrink-0" />}
                     <span id="sheet-alarme-valor" className="truncate">
-                      {(avisoIso && formatPlanejamentoDate(avisoIso)) || 'Sem alarme'}
+                      {(avisoIso && formatWorkItemFieldDate(avisoIso)) || 'Sem alarme'}
                     </span>
                   </Button>
                 </PopoverTrigger>
@@ -148,7 +148,7 @@ export function PlanejamentoSection({
                     mode="single"
                     locale={ptBR}
                     selected={avisoDia ? new Date(`${avisoDia}T12:00:00`) : undefined}
-                    onSelect={(d) => onAvisoDia(d ? diaLocal(d.toISOString()) : null)}
+                    onSelect={(d) => onAvisoDia(d ? localDayKey(d) : null)}
                   />
                   <div className="border-t border-border/50 p-2">
                     <Button variant="ghost" size="sm" onClick={() => onAvisoDia(null)}>

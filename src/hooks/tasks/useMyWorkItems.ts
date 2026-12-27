@@ -41,6 +41,7 @@ import {
   countDoing,
 } from './workItemMachine';
 import { bucketByDue, bucketByStatus, isOverdue, kpis } from './workItemAggregates';
+import { diaNoModulo, instanteNoModulo, somarDiasAoDia } from '../../lib/fusoDoModulo';
 import type { WorkItem, WorkItemStatus, Priority, WorkItemContact } from './workItem.types';
 
 export type { WorkItemContact };
@@ -134,12 +135,13 @@ export function assertRemindNotInPast(iso: string | null | undefined, now: Date 
   }
 }
 
-/** Amanha as 09:00 no fuso local (etapa 16). */
+/**
+ * Amanha as 09:00 (etapa 16) no fuso do MODULO (HK-12): o mesmo 9h de Sao Paulo
+ * da SLA, nao o 9h do aparelho de quem clicou.
+ */
 export function tomorrowAtNine(now: Date = new Date()): Date {
-  const d = new Date(now);
-  d.setDate(d.getDate() + 1);
-  d.setHours(9, 0, 0, 0);
-  return d;
+  const hoje = diaNoModulo(now);
+  return (hoje === null ? null : instanteNoModulo(somarDiasAoDia(hoje, 1), '09:00')) ?? new Date(NaN);
 }
 
 /**

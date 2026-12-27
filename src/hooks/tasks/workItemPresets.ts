@@ -1,5 +1,6 @@
 /**
- * Presets de PRAZO e LEMBRETE no fuso local (etapa 161) e a coerência
+ * Presets de PRAZO e LEMBRETE no fuso do módulo (etapa 161; HK-12: o fuso da
+ * SLA, America/Sao_Paulo, e não o do aparelho) e a coerência
  * prazo × lembrete (etapa 162).
  *
  * Reproduz, em funções puras, os presets que o QuickAdd já oferece inline nos
@@ -12,29 +13,24 @@
  * Nada aqui escreve no banco: devolve `Date`/ISO para quem for montar o insert.
  */
 import { tomorrowAtNine } from './useMyWorkItems';
+import { diaDaSemanaDoDia, diaNoModulo, instanteNoModulo, somarDiasAoDia } from '../../lib/fusoDoModulo';
 
 /** Presets do chip de prazo (`due_date`). */
 export type DuePreset = 'today' | 'tomorrow' | 'nextWeek';
 /** Presets do chip de lembrete (`remind_at`). */
 export type RemindPreset = 'in1h' | 'tomorrow9' | 'nextMonday9';
 
-/** Meia-noite local do dia de `now`. */
-function inicioDoDiaLocal(now: Date): Date {
-  return new Date(now.getFullYear(), now.getMonth(), now.getDate());
-}
-
-/** 23:59 locais do dia de `d` — a convenção de "dia inteiro" do módulo. */
-function fimDoDiaLocal(d: Date): Date {
-  return new Date(d.getFullYear(), d.getMonth(), d.getDate(), 23, 59, 0, 0);
+/** `HH:mm` do dia `hoje + dias` (calendário do módulo) como instante. */
+function noDiaDoModulo(now: Date, dias: number, hora: string): Date {
+  const hoje = diaNoModulo(now);
+  return (hoje === null ? null : instanteNoModulo(somarDiasAoDia(hoje, dias), hora)) ?? new Date(NaN);
 }
 
 const DIAS_DO_PRESET: Record<DuePreset, number> = { today: 0, tomorrow: 1, nextWeek: 7 };
 
-/** Prazo do preset, às 23:59 locais do dia correspondente. */
+/** Prazo do preset, às 23:59 (fuso do módulo) do dia correspondente — a convenção de "dia inteiro". */
 export function duePresetDate(preset: DuePreset, now: Date = new Date()): Date {
-  const d = inicioDoDiaLocal(now);
-  d.setDate(d.getDate() + DIAS_DO_PRESET[preset]);
-  return fimDoDiaLocal(d);
+  return noDiaDoModulo(now, DIAS_DO_PRESET[preset], '23:59');
 }
 
 /** `toISOString()` do prazo do preset — o que vai para `due_date`. */
@@ -42,13 +38,11 @@ export function duePresetISO(preset: DuePreset, now: Date = new Date()): string 
   return duePresetDate(preset, now).toISOString();
 }
 
-/** Próxima segunda-feira às 09:00 locais — sempre a PRÓXIMA, nunca o mesmo dia. */
+/** Próxima segunda-feira às 09:00 (fuso do módulo) — sempre a PRÓXIMA, nunca o mesmo dia. */
 export function nextMondayAtNine(now: Date = new Date()): Date {
-  const d = new Date(now);
-  const delta = (8 - d.getDay()) % 7 || 7;
-  d.setDate(d.getDate() + delta);
-  d.setHours(9, 0, 0, 0);
-  return d;
+  const hoje = diaNoModulo(now);
+  const delta = hoje === null ? 0 : (8 - diaDaSemanaDoDia(hoje)) % 7 || 7;
+  return noDiaDoModulo(now, delta, '09:00');
 }
 
 /** Alvo de `remind_at` do preset: agora + 1 h · amanhã 9h · próxima segunda 9h. */

@@ -40,6 +40,7 @@ import {
 } from './sheet/painel';
 import type { Priority, WorkItem, WorkItemStatus } from '../../../hooks/tasks/workItem.types';
 import type { UpdatePatch } from '../../../hooks/tasks/useMyWorkItems';
+import { tomorrowAtNine } from '../../../hooks/tasks/useMyWorkItems';
 
 /** Abaixo de `md` o Sheet desce para a base (etapa 23) — mesmo corte do quadro. */
 const PRIORIDADES: Priority[] = ['low', 'medium', 'high', 'urgent'];
@@ -101,12 +102,7 @@ type Rascunho = Partial<{
  * novo alarme na hora (a prop `item` não é reconstruída após adiar).
  */
 function quandoAdiar(minutes: number | 'tomorrow9'): Date {
-  if (minutes === 'tomorrow9') {
-    const d = new Date();
-    d.setDate(d.getDate() + 1);
-    d.setHours(9, 0, 0, 0);
-    return d;
-  }
+  if (minutes === 'tomorrow9') return tomorrowAtNine(); // HK-12: 9h no fuso do módulo, como o hook
   return new Date(Date.now() + Math.max(1, minutes) * 60_000);
 }
 
