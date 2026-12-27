@@ -186,17 +186,29 @@ drop policy if exists tarefa_feriados_ler on public.tarefa_feriados;
 create policy tarefa_feriados_ler on public.tarefa_feriados
   for select to authenticated using (removido_em is null);  -- feriado não é dado de ninguém; removido não conta
 
+-- Configuração do sistema (o que é decisão do dono, nunca no código); as chaves estão na parte dos
+-- times e papéis. Nasce aqui porque o calendário já lê `calendario_local`.
+create table if not exists public.tarefa_config (
+  chave         text primary key check (chave ~ '^[a-z0-9_]+$'),
+  valor         jsonb not null,
+  descricao     text,
+  atualizado_em timestamptz not null default now()
+);
+
 -- Dia útil = seg–sex fora do espelho de feriados (mesma régua do
 -- `eh_dia_util_br()` do DP V3, que também é ISODOW 1–5 menos feriado).
+-- 0.23.4: feriado de cidade ou estado só conta onde o sistema trabalha (`calendario_local`):
+-- 25/01 é feriado na capital paulista, não em outra unidade. A lista é a mesma da função de baixo.
 create or replace function public.tarefas_eh_dia_util(p_data date)
 returns boolean
-language sql
+language plpgsql
 stable
 security definer
 set search_path = ''
 as $$
-  select extract(isodow from p_data) between 1 and 5
-     and not exists (select 1 from public.tarefa_feriados f where f.data = p_data and f.removido_em is null);
+begin
+  return public.tarefas_dia_util(p_data, public.tarefas_feriados_do_espelho());
+end;
 $$;
 
 -- Prazo em horas úteis (RN-16, régua da Parte 5.11): fuso America/Sao_Paulo,
@@ -327,8 +339,9 @@ grant execute on function public.tarefas_horas_uteis_entre(timestamptz, timestam
 -- 22023, como as funções de cima. Como consumir: docs/dias-uteis.md (no kit).
 
 -- Feriados do espelho que valem num local: os nacionais (ou sem uf/cidade) e os
--- do estado/cidade informados. Sem `p_uf` devolve o espelho inteiro — o
--- calendário da empresa, a mesma régua de `tarefas_eh_dia_util(date)`.
+-- do estado/cidade informados. Sem `p_uf` vale o lugar do sistema (0.23.4):
+-- tarefa_config.calendario_local = {"uf": "SP", "cidade": "São Paulo"}, escrito como o DP
+-- escreve. Sem essa configuração devolve o espelho inteiro, como até a 0.23.3.
 create or replace function public.tarefas_feriados_do_espelho(
   p_uf text default null,
   p_cidade text default null
@@ -338,16 +351,23 @@ language sql
 stable
 set search_path = ''
 as $$
+  with local as (
+    select nullif(btrim(p_uf), '') as uf, p_cidade as cidade where nullif(btrim(p_uf), '') is not null
+    union all
+    select nullif(btrim(c.valor->>'uf'), ''), c.valor->>'cidade'
+      from public.tarefa_config c where c.chave = 'calendario_local' and nullif(btrim(p_uf), '') is null
+  )
   select coalesce(array_agg(f.data order by f.data), '{}'::date[])
     from (select distinct a.data
             from public.tarefa_feriados a
+            left join local l on true
            where a.removido_em is null
-             and (nullif(btrim(p_uf), '') is null
+             and (l.uf is null
                or a.origem = 'nacional'
                or (nullif(btrim(a.uf), '') is null and nullif(btrim(a.cidade), '') is null)
-               or ((nullif(btrim(a.uf), '') is null or lower(btrim(a.uf)) = lower(btrim(p_uf)))
+               or ((nullif(btrim(a.uf), '') is null or lower(btrim(a.uf)) = lower(l.uf))
                    and (nullif(btrim(a.cidade), '') is null
-                        or lower(btrim(a.cidade)) = lower(btrim(coalesce(p_cidade, ''))))))) f;
+                        or lower(btrim(a.cidade)) = lower(btrim(coalesce(l.cidade, ''))))))) f;
 $$;
 
 -- Dia útil = segunda a sexta fora da lista.
@@ -1577,12 +1597,6 @@ create table if not exists public.tarefa_times_dp (
 );
 
 -- Configuração do motor que depende de decisão do dono. Valor em JSON.
-create table if not exists public.tarefa_config (
-  chave         text primary key check (chave ~ '^[a-z0-9_]+$'),
-  valor         jsonb not null,
-  descricao     text,
-  atualizado_em timestamptz not null default now()
-);
 insert into public.tarefa_config (chave, valor, descricao) values
   ('papel_coordenador', '"coordenador"'::jsonb,
    'Papel (cargo do DP ou perfil do promo-acessos) do coordenador do time dono do quadro: recebe "Papel X sem ocupante" e "Tratar robô parado". Proposta do plano 200; o dono confirma o nome.'),
@@ -2202,6 +2216,9 @@ begin
   if v_id is null or v_sistema is null or (p_tipo = 'acesso.provisionar' and v_papel is null) then
     raise exception 'acesso_sem_colaborador_sistema_ou_perfil' using errcode = '22023';
   end if;
+  if p_dados->>'_historico' = 'true' then               -- 0.23.4: liberação antiga não pode voltar
+    raise exception 'acesso_nao_vai_como_historico' using errcode = '22023';
+  end if;
   if '#tudo' in (v_sistema, v_papel) then                 -- reservado para a marca de papel tirado
     raise exception 'acesso_nome_reservado' using errcode = '22023';
   end if;
@@ -2728,6 +2745,7 @@ declare
   v_falhas text[] := '{}';
   v_saiu boolean := false;
   v_foto record;                                       -- as listas antes do efeito, para desfazer com ele
+  v_historico boolean := false;                        -- 0.23.4
 begin
   if p_evento_id is null or coalesce(btrim(p_tipo), '') = '' then
     raise exception 'evento sem evento_id ou tipo' using errcode = '22023';
@@ -2904,9 +2922,13 @@ begin
     end;
   end if;
 
+  -- 0.23.4: aviso de antes de este sistema passar a receber. O espelho acima já ficou em dia, pela hora
+  -- do fato; pedido, regra e robô não rodam: não nasce tarefa de coisa velha e ninguém é avisado.
+  v_historico := coalesce(p_dados->>'_historico', '') = 'true';
+
   -- Pedido de outro sistema (A-20, robô "criar tarefa" de lá): tarefa.solicitada v1.
   -- O mesmo pedido (sistema_dono + solicitacao_id) vira uma tarefa só, mesmo com outro evento_id.
-  if p_tipo = 'tarefa.solicitada' and (v_so is null or 'solicitada' = any (v_so)) then
+  if p_tipo = 'tarefa.solicitada' and not v_historico and (v_so is null or 'solicitada' = any (v_so)) then
   begin
     if nullif(btrim(p_dados->>'sistema_destino'), '') is null or nullif(btrim(p_dados->>'titulo'), '') is null
        or nullif(btrim(p_dados->>'solicitacao_id'), '') is null then
@@ -2959,7 +2981,7 @@ begin
   end if;
 
   -- Criar
-  for r in select * from public.regras_tarefa where ativa and evento = p_tipo order by criado_em, id loop
+  for r in select * from public.regras_tarefa where ativa and evento = p_tipo and not v_historico order by criado_em, id loop
     continue when v_so is not null and not ('criar:' || r.id) = any (v_so);
     select v_criadas as criadas, v_retidas as retidas, v_avisos as avisos, v_ja_fechadas as ja_fechadas, v_vagas as vagas into v_foto;
     begin
@@ -3052,7 +3074,7 @@ begin
 
   -- Concluir (trava 3: tarefa já concluída ignora o evento repetido do mesmo fato).
   perform set_config('promo_tarefas.via_evento', 'sim', true);
-  for r in select * from public.regras_tarefa where ativa and evento_conclusao = p_tipo order by criado_em, id loop
+  for r in select * from public.regras_tarefa where ativa and evento_conclusao = p_tipo and not v_historico order by criado_em, id loop
     continue when v_so is not null and not ('concluir:' || r.id) = any (v_so);
     select v_concluidas as concluidas into v_foto;
     begin
@@ -3095,7 +3117,7 @@ begin
   -- pela mesma chave de negócio e roda na hora (ex.: credito.decidido move o pedido
   -- para "Liberado"). O mesmo fato com outro evento_id não roda de novo (chave da
   -- execução); sem tarefa aberta, fica registrado "nada_a_mover" no resultado.
-  for rb in select * from public.tarefa_robos x where x.ativo and x.gatilho = 'evento' and x.evento = p_tipo
+  for rb in select * from public.tarefa_robos x where x.ativo and x.gatilho = 'evento' and x.evento = p_tipo and not v_historico
              order by x.criado_em, x.id loop
     continue when v_so is not null and not ('robo:' || rb.id) = any (v_so);
     select v_robos as robos into v_foto;
