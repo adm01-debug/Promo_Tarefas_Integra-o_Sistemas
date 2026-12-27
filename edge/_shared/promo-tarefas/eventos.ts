@@ -373,7 +373,7 @@ export function criarHandlerRecebedor(opts: {
     if ('resposta' in lido) return lido.resposta;
     const r = lerEnvelope(lido.corpo);
     if ('erro' in r) return recusaDoEnvelope(r);
-    const semDireito = conferirRemetente({ remetente: lido.remetente, tipo: r.envelope.tipo, modo: opts.modoRemetente, registro: opts.registro });
+    const semDireito = conferirRemetente({ remetente: lido.remetente, tipo: r.envelope.tipo, origem: r.envelope.origem, modo: opts.modoRemetente, registro: opts.registro });
     if (semDireito) {
       registradorDe(opts.logErro)('eventos-inbox: remetente recusado', lido.remetente ?? 'chave comum', r.envelope.tipo);
       return semDireito;

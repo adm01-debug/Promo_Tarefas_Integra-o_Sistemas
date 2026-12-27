@@ -1,0 +1,44 @@
+{
+  "tipo": "cotacao.respondida",
+  "versao": 1,
+  "valido": {
+    "ids": {
+      "gifts_orcamento_id": "orc-1",
+      "gifts_item_id": "item-1",
+      "dp_colaborador_id": "colab-1",
+      "supply_cotacao_id": "cot-1",
+      "singu_fornecedor_id": "forn-1"
+    },
+    "dados": {
+      "resultado": "cotado",
+      "revisao": 1,
+      "custo_unitario": 22.5,
+      "quantidade_cotada": 100,
+      "validade_ate": "2027-01-20",
+      "prazo_entrega_dias_uteis": 10,
+      "frete_incluso": false,
+      "ipi_incluso": true,
+      "gravacao_inclusa": false
+    }
+  },
+  "invalido": {
+    "ids": {
+      "gifts_orcamento_id": "orc-1",
+      "gifts_item_id": "item-1",
+      "dp_colaborador_id": "colab-1",
+      "supply_cotacao_id": "cot-1",
+      "singu_fornecedor_id": "forn-1"
+    },
+    "dados": {
+      "resultado": "cotado",
+      "custo_unitario": 22.5,
+      "quantidade_cotada": 100,
+      "validade_ate": "2027-01-20",
+      "prazo_entrega_dias_uteis": 10,
+      "frete_incluso": false,
+      "ipi_incluso": true,
+      "gravacao_inclusa": false
+    }
+  },
+  "por_que_invalido": "dados.revisao: sem ela o custo de um pedido antigo valeria para o item que ja mudou"
+}

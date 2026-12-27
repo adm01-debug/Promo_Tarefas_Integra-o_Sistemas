@@ -1,0 +1,121 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "promo-tarefas/contratos/eventos/cotacao.solicitada/v1",
+  "title": "O vendedor precisa do custo de um item que nao esta no catalogo",
+  "description": "Do Gifts para o Supply (E709). Vira pedido e tarefa em Compras. Nao leva cliente, preco de venda nem o custo que o vendedor digitou.",
+  "type": "object",
+  "required": [
+    "ids",
+    "dados"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "ids": {
+      "type": "object",
+      "required": [
+        "gifts_orcamento_id",
+        "gifts_item_id",
+        "dp_colaborador_id"
+      ],
+      "properties": {
+        "gifts_orcamento_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "gifts_item_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "dp_colaborador_id": {
+          "type": "string",
+          "minLength": 1,
+          "description": "o vendedor"
+        },
+        "singu_fornecedor_id": {
+          "type": "string",
+          "minLength": 1,
+          "description": "so quando o vendedor indicou o fornecedor"
+        }
+      },
+      "additionalProperties": false
+    },
+    "dados": {
+      "type": "object",
+      "required": [
+        "revisao",
+        "orcamento_numero",
+        "descricao",
+        "quantidade"
+      ],
+      "properties": {
+        "revisao": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "comeca em 1 e sobe a cada mudanca do vendedor; revisao antiga ou repetida nao muda nada"
+        },
+        "orcamento_numero": {
+          "type": "string",
+          "minLength": 1
+        },
+        "descricao": {
+          "type": "string",
+          "minLength": 1
+        },
+        "quantidade": {
+          "type": "number",
+          "minimum": 0,
+          "description": "maior que zero; quem recebe confere"
+        },
+        "responder_ate": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "date-time"
+        },
+        "observacao": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "foto_ref": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "referencia interna da foto no Gifts, nunca link publico"
+        },
+        "gravacao": {
+          "type": [
+            "object",
+            "null"
+          ],
+          "properties": {
+            "tecnica": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "local": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "cores": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "minimum": 1
+            }
+          },
+          "additionalProperties": false
+        }
+      },
+      "additionalProperties": false
+    }
+  }
+}

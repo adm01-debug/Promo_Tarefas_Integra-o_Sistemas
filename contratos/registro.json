@@ -144,6 +144,40 @@
       "chave_negocio": "compra:{supply_pedido_compra_id}:emitida"
     },
     {
+      "tipo": "cotacao.solicitada",
+      "versao": 1,
+      "evento_matriz": 0,
+      "dono": "Promo_Gifts_V4",
+      "destinos": [
+        "Promo_Supply_V2"
+      ],
+      "chave_negocio": "cotacao:{gifts_orcamento_id}:{gifts_item_id}:solicitada:{revisao}",
+      "schema": "contratos/eventos/cotacao.solicitada/v1.json"
+    },
+    {
+      "tipo": "cotacao.cancelada",
+      "versao": 1,
+      "evento_matriz": 0,
+      "dono": "Promo_Gifts_V4",
+      "destinos": [
+        "Promo_Supply_V2"
+      ],
+      "chave_negocio": "cotacao:{gifts_orcamento_id}:{gifts_item_id}:cancelada:{revisao}",
+      "schema": "contratos/eventos/cotacao.cancelada/v1.json"
+    },
+    {
+      "tipo": "cotacao.respondida",
+      "versao": 1,
+      "evento_matriz": 0,
+      "dono": "Promo_Supply_V2",
+      "destinos": [
+        "Promo_Gifts_V4"
+      ],
+      "chave_negocio": "cotacao:{gifts_orcamento_id}:{gifts_item_id}:r{revisao}",
+      "so_identificado": true,
+      "schema": "contratos/eventos/cotacao.respondida/v1.json"
+    },
+    {
       "tipo": "compra.previsao_alterada",
       "versao": 1,
       "evento_matriz": 0,

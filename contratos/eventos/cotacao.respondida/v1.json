@@ -1,0 +1,100 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "promo-tarefas/contratos/eventos/cotacao.respondida/v1",
+  "title": "Compras respondeu o custo do item, ou nao achou fornecedor",
+  "description": "Do Supply para o Gifts (E709). Vira custo de compra no orcamento: por isso so entra com a chave propria do Supply, nunca com a comum. resultado 'cotado' leva ids.supply_cotacao_id, ids.singu_fornecedor_id, custo_unitario, quantidade_cotada, validade_ate, prazo_entrega_dias_uteis, frete_incluso, ipi_incluso e gravacao_inclusa; 'sem_fornecedor' leva motivo. O kit confere so os tipos: quem recebe confere o que cada resultado exige, e so usa a revisao que esta valendo.",
+  "type": "object",
+  "required": [
+    "ids",
+    "dados"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "ids": {
+      "type": "object",
+      "required": [
+        "gifts_orcamento_id",
+        "gifts_item_id",
+        "dp_colaborador_id"
+      ],
+      "properties": {
+        "gifts_orcamento_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "gifts_item_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "dp_colaborador_id": {
+          "type": "string",
+          "minLength": 1,
+          "description": "o vendedor que pediu"
+        },
+        "supply_cotacao_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "singu_fornecedor_id": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "additionalProperties": false
+    },
+    "dados": {
+      "type": "object",
+      "required": [
+        "resultado",
+        "revisao"
+      ],
+      "properties": {
+        "resultado": {
+          "type": "string",
+          "enum": [
+            "cotado",
+            "sem_fornecedor"
+          ]
+        },
+        "revisao": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "comeca em 1 e sobe a cada mudanca do vendedor; revisao antiga ou repetida nao muda nada"
+        },
+        "custo_unitario": {
+          "type": "number",
+          "minimum": 0,
+          "description": "maior que zero; quem recebe confere"
+        },
+        "quantidade_cotada": {
+          "type": "number",
+          "minimum": 0,
+          "description": "maior que zero; quem recebe confere"
+        },
+        "validade_ate": {
+          "type": "string",
+          "format": "date"
+        },
+        "prazo_entrega_dias_uteis": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "frete_incluso": {
+          "type": "boolean"
+        },
+        "ipi_incluso": {
+          "type": "boolean"
+        },
+        "gravacao_inclusa": {
+          "type": "boolean"
+        },
+        "motivo": {
+          "type": "string",
+          "minLength": 1,
+          "description": "so em sem_fornecedor; sem dado de pessoa"
+        }
+      },
+      "additionalProperties": false
+    }
+  }
+}

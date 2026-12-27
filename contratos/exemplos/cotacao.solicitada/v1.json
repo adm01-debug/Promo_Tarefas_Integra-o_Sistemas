@@ -1,0 +1,44 @@
+{
+  "tipo": "cotacao.solicitada",
+  "versao": 1,
+  "valido": {
+    "ids": {
+      "gifts_orcamento_id": "orc-1",
+      "gifts_item_id": "item-1",
+      "dp_colaborador_id": "colab-1"
+    },
+    "dados": {
+      "revisao": 1,
+      "orcamento_numero": "ORC-1",
+      "descricao": "Caixa de madeira 20x20",
+      "quantidade": 100,
+      "responder_ate": "2027-01-12T21:00:00Z",
+      "gravacao": {
+        "tecnica": "laser",
+        "local": "tampa",
+        "cores": 1
+      }
+    }
+  },
+  "invalido": {
+    "ids": {
+      "gifts_orcamento_id": "orc-1",
+      "gifts_item_id": "item-1",
+      "dp_colaborador_id": "colab-1"
+    },
+    "dados": {
+      "revisao": 1,
+      "orcamento_numero": "ORC-1",
+      "descricao": "Caixa de madeira 20x20",
+      "quantidade": 100,
+      "responder_ate": "2027-01-12T21:00:00Z",
+      "gravacao": {
+        "tecnica": "laser",
+        "local": "tampa",
+        "cores": 1
+      },
+      "preco_venda": 45.3
+    }
+  },
+  "por_que_invalido": "dados.preco_venda: Compras nao recebe preco de venda"
+}

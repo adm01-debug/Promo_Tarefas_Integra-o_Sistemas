@@ -56,6 +56,10 @@ Para ligar o automático num sistema, nesta ordem: as pessoas reais do DP já en
 
 **Logística e Estoque:** regra nova R-32, "Planejar o frete", assim que o pedido é fechado; a R-27a é o segundo aviso, quando fica pronto. `compra.previsao_alterada` (Supply -> Estoki, Loggi e Champions): a data prevista já vai em `compra.emitida` v2, e este aviso diz quando ela muda. Compra cancelada sai em `compra.encerrada`.
 
+**Item fora do catálogo:** `cotacao.solicitada` e `cotacao.cancelada` (Gifts -> Supply) e `cotacao.respondida` (Supply -> Gifts). A resposta vira custo de compra: só entra com a chave própria do Supply (`PROMO_EVENTOS_DE_SUPPLY` no Gifts), nunca com a comum.
+
+**Quem é quem:** com a chave de um sistema, o aviso não pode dizer que veio de outro: `403 origem_nao_confere`. Nome livre em `origem` continua passando; o que prova quem mandou é a chave.
+
 **Prazo:** conta só o expediente (segunda a sexta, 8h às 18h) mesmo onde o calendário de feriados do DP ainda não chegou; antes, ali, contava hora corrida. Prazo de tarefa que já existe não muda.
 
 **Quem cobre a pessoa:** `dp_substituto_id` em `ferias.aprovada`, `ferias.alterada` e `ferias.iniciada`, e `ausencia.alterada` (DP -> Singu) para as outras ausências. O motivo nunca sai do DP.

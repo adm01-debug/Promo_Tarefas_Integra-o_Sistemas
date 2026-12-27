@@ -1,0 +1,25 @@
+{
+  "tipo": "cotacao.cancelada",
+  "versao": 1,
+  "valido": {
+    "ids": {
+      "gifts_orcamento_id": "orc-1",
+      "gifts_item_id": "item-1"
+    },
+    "dados": {
+      "revisao": 2,
+      "motivo": "item_removido"
+    }
+  },
+  "invalido": {
+    "ids": {
+      "gifts_orcamento_id": "orc-1",
+      "gifts_item_id": "item-1"
+    },
+    "dados": {
+      "revisao": 2,
+      "motivo": "desisti"
+    }
+  },
+  "por_que_invalido": "dados.motivo: fora da lista"
+}

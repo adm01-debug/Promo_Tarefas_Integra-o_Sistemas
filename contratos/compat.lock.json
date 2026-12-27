@@ -376,6 +376,100 @@
     ],
     "enums": {}
   },
+  "cotacao.solicitada@1": {
+    "obrigatorios": [
+      "cotacao.solicitada.dados",
+      "cotacao.solicitada.dados.descricao",
+      "cotacao.solicitada.dados.orcamento_numero",
+      "cotacao.solicitada.dados.quantidade",
+      "cotacao.solicitada.dados.revisao",
+      "cotacao.solicitada.ids",
+      "cotacao.solicitada.ids.dp_colaborador_id",
+      "cotacao.solicitada.ids.gifts_item_id",
+      "cotacao.solicitada.ids.gifts_orcamento_id"
+    ],
+    "propriedades": [
+      "cotacao.solicitada.dados",
+      "cotacao.solicitada.dados.descricao",
+      "cotacao.solicitada.dados.foto_ref",
+      "cotacao.solicitada.dados.gravacao",
+      "cotacao.solicitada.dados.gravacao.cores",
+      "cotacao.solicitada.dados.gravacao.local",
+      "cotacao.solicitada.dados.gravacao.tecnica",
+      "cotacao.solicitada.dados.observacao",
+      "cotacao.solicitada.dados.orcamento_numero",
+      "cotacao.solicitada.dados.quantidade",
+      "cotacao.solicitada.dados.responder_ate",
+      "cotacao.solicitada.dados.revisao",
+      "cotacao.solicitada.ids",
+      "cotacao.solicitada.ids.dp_colaborador_id",
+      "cotacao.solicitada.ids.gifts_item_id",
+      "cotacao.solicitada.ids.gifts_orcamento_id",
+      "cotacao.solicitada.ids.singu_fornecedor_id"
+    ],
+    "enums": {}
+  },
+  "cotacao.cancelada@1": {
+    "obrigatorios": [
+      "cotacao.cancelada.dados",
+      "cotacao.cancelada.dados.motivo",
+      "cotacao.cancelada.dados.revisao",
+      "cotacao.cancelada.ids",
+      "cotacao.cancelada.ids.gifts_item_id",
+      "cotacao.cancelada.ids.gifts_orcamento_id"
+    ],
+    "propriedades": [
+      "cotacao.cancelada.dados",
+      "cotacao.cancelada.dados.motivo",
+      "cotacao.cancelada.dados.revisao",
+      "cotacao.cancelada.ids",
+      "cotacao.cancelada.ids.gifts_item_id",
+      "cotacao.cancelada.ids.gifts_orcamento_id"
+    ],
+    "enums": {
+      "cotacao.cancelada.dados.motivo": [
+        "item_removido",
+        "orcamento_perdido",
+        "orcamento_vencido"
+      ]
+    }
+  },
+  "cotacao.respondida@1": {
+    "obrigatorios": [
+      "cotacao.respondida.dados",
+      "cotacao.respondida.dados.resultado",
+      "cotacao.respondida.dados.revisao",
+      "cotacao.respondida.ids",
+      "cotacao.respondida.ids.dp_colaborador_id",
+      "cotacao.respondida.ids.gifts_item_id",
+      "cotacao.respondida.ids.gifts_orcamento_id"
+    ],
+    "propriedades": [
+      "cotacao.respondida.dados",
+      "cotacao.respondida.dados.custo_unitario",
+      "cotacao.respondida.dados.frete_incluso",
+      "cotacao.respondida.dados.gravacao_inclusa",
+      "cotacao.respondida.dados.ipi_incluso",
+      "cotacao.respondida.dados.motivo",
+      "cotacao.respondida.dados.prazo_entrega_dias_uteis",
+      "cotacao.respondida.dados.quantidade_cotada",
+      "cotacao.respondida.dados.resultado",
+      "cotacao.respondida.dados.revisao",
+      "cotacao.respondida.dados.validade_ate",
+      "cotacao.respondida.ids",
+      "cotacao.respondida.ids.dp_colaborador_id",
+      "cotacao.respondida.ids.gifts_item_id",
+      "cotacao.respondida.ids.gifts_orcamento_id",
+      "cotacao.respondida.ids.singu_fornecedor_id",
+      "cotacao.respondida.ids.supply_cotacao_id"
+    ],
+    "enums": {
+      "cotacao.respondida.dados.resultado": [
+        "cotado",
+        "sem_fornecedor"
+      ]
+    }
+  },
   "compra.previsao_alterada@1": {
     "obrigatorios": [
       "compra.previsao_alterada.dados",
