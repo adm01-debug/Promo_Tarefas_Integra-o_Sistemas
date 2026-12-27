@@ -2055,7 +2055,7 @@ begin
     chefe_id = excluded.chefe_id, cargo_id = excluded.cargo_id, situacao = excluded.situacao,
     dp_atualizado_em = excluded.dp_atualizado_em, atualizado_em = now();
   return jsonb_strip_nulls(jsonb_build_object('colaborador_id', v_id, 'aplicado', true,
-    'login_recebido_de', public.tarefas_passar_login(v_id),
+    'login', public.acesso_ligar_login(v_id),
     'aviso', case when v_time is null and coalesce(p_dados->>'departamento_id', p_dados->>'departamento') is not null
                   then 'departamento_sem_de_para' end));
 end;
@@ -2157,62 +2157,10 @@ begin
 end;
 $$;
 
--- Recontratado é pessoa nova no DP, com o mesmo e-mail (0.23.3). O login deste sistema continuava
--- com a ficha desligada, e a pessoa não entrava nunca. Passa para a ficha nova quando não há dúvida:
--- a antiga é de desligado, é a única com esse e-mail e o login é mesmo desse e-mail. Papel não passa.
--- O que ficar em dúvida aparece em `acesso_login_com_outra_pessoa`. Devolve a pessoa de quem veio.
-create or replace function public.tarefas_passar_login(p_colaborador uuid)
-returns uuid
-language plpgsql
-security definer
-set search_path = ''
-as $$
-declare
-  n public.acesso_usuario%rowtype;
-  a public.acesso_usuario%rowtype;
-  v_conta uuid;
-begin
-  select * into n from public.acesso_usuario where colaborador_id = p_colaborador for update;
-  if not found or not n.ativo or btrim(n.email) = '' or coalesce(n.auth_user_id, n.user_id) is not null then
-    return null;
-  end if;
-  if (select count(*) from public.acesso_usuario u
-       where lower(btrim(u.email)) = lower(btrim(n.email)) and u.colaborador_id is distinct from p_colaborador
-         and (u.ativo or coalesce(u.auth_user_id, u.user_id) is not null)) <> 1 then
-    return null;
-  end if;
-  select * into a from public.acesso_usuario u
-   where lower(btrim(u.email)) = lower(btrim(n.email)) and u.colaborador_id <> p_colaborador
-     and not u.ativo and u.situacao = 'desligado' and coalesce(u.auth_user_id, u.user_id) is not null
-     for update;
-  if not found then
-    return null;
-  end if;
-  v_conta := coalesce(a.auth_user_id, a.user_id);
-  if not exists (select 1 from auth.users c where c.id = v_conta and lower(btrim(c.email)) = lower(btrim(n.email))) then
-    return null;
-  end if;
-  update public.acesso_usuario set auth_user_id = null, user_id = null, atualizado_em = now()
-   where colaborador_id = a.colaborador_id;
-  update public.acesso_usuario set auth_user_id = v_conta, user_id = v_conta, atualizado_em = now()
-   where colaborador_id = p_colaborador;
-  perform public.acesso_auditar('acesso_usuario', p_colaborador::text, 'login_passou_para_ficha_nova', null,
-    jsonb_build_object('colaborador_id', a.colaborador_id), jsonb_build_object('colaborador_id', p_colaborador), 'evento_dp');
-  return a.colaborador_id;
-end;
-$$;
-
--- Pessoa ativa sem login, com o mesmo e-mail de uma linha que tem login: alguém precisa decidir.
-create or replace view public.acesso_login_com_outra_pessoa with (security_invoker = true) as
-  select n.colaborador_id, n.nome, n.email, o.colaborador_id as login_esta_com, o.situacao as situacao_de_quem_tem, o.ativo as quem_tem_ativo
-    from public.acesso_usuario n
-    join public.acesso_usuario o on lower(btrim(o.email)) = lower(btrim(n.email))
-                                and o.colaborador_id is distinct from n.colaborador_id
-                                and coalesce(o.auth_user_id, o.user_id) is not null
-   where n.ativo and n.colaborador_id is not null and btrim(n.email) <> ''
-     and coalesce(n.auth_user_id, n.user_id) is null;
-revoke all on public.acesso_login_com_outra_pessoa from public, anon, authenticated;
-grant select on public.acesso_login_com_outra_pessoa to service_role;
+-- 0.23.4: a ligação do login passou para o modelo de acessos (seção 3.5), com chave própria em cada
+-- sistema. As duas peças da 0.23.3 saem.
+drop view if exists public.acesso_login_com_outra_pessoa;
+drop function if exists public.tarefas_passar_login(uuid);
 
 -- acesso.provisionar | acesso.revogar (Central de Acessos do DP) -> acesso_papeis.
 -- 0.23.3: só o Departamento Pessoal dá papel a alguém. Quem confere é a edge, pela chave que
@@ -2301,7 +2249,6 @@ revoke all on function public.tarefas_aplicar_colaborador(text, jsonb) from publ
 revoke all on function public.tarefas_aplicar_ferias(text, jsonb) from public, anon, authenticated;
 revoke all on function public.tarefas_aplicar_acesso(text, uuid, jsonb) from public, anon, authenticated;
 revoke all on function public.tarefas_tirar_acesso(text, uuid, jsonb) from public, anon, authenticated;
-revoke all on function public.tarefas_passar_login(uuid) from public, anon, authenticated;
 revoke all on function public.tarefas_aplicar_carteira(uuid, jsonb) from public, anon, authenticated;
 grant execute on function public.tarefas_config(text, jsonb) to service_role;
 grant execute on function public.tarefas_disponivel(uuid) to service_role;
@@ -4869,6 +4816,7 @@ begin
   v_conta := v_conta || jsonb_build_object('executadas', v_n, 'prazos_enfileirados', v_prazos);
   -- O que falhou no recebimento volta aqui (0.23.3): os efeitos do kit e, se houver, a caixa de eventos.
   v_n := public.tarefas_reprocessar_erros(p_limite, p_agora);
+  perform public.acesso_ligar_logins();                -- login que nasceu depois da pessoa (0.23.4)
   if to_regprocedure('public.eventos_reprocessar_erros(integer)') is not null then
     v_n := v_n + public.eventos_reprocessar_erros(p_limite);
   end if;

@@ -3,7 +3,8 @@
 -- scripts/testar-banco.sh aplica este arquivo apenas no cluster descartável que
 -- ele mesmo cria quando não há Docker.
 create schema if not exists auth;
-create table if not exists auth.users (id uuid primary key, email text);
+create table if not exists auth.users (id uuid primary key, email text, email_confirmed_at timestamptz default now(),
+  deleted_at timestamptz, banned_until timestamptz);
 create or replace function auth.uid() returns uuid language sql stable as
   $$ select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid $$;
 -- Papéis do Supabase usados pelas policies e pelos GRANT dos modelos.

@@ -37,6 +37,21 @@ Nas funções muda só o registro de contratos. Muda:
 | Site, Singu e Champions | Subir os arquivos antes de ligar `exigir`: em `exigir`, a 0.23.0 e a 0.23.1 recusam o contrato novo e o campo novo. Em `off` ou `avisar`, aceitam os dois |
 | Pessoas que já estão no espelho | O nome chega no próximo aviso do DP sobre cada uma. Para vir de uma vez, o DP reenvia `colaborador.atualizado` |
 
+## 0.23.4: o login de cada sistema se liga à pessoa
+
+A pessoa nasce no Departamento Pessoal; o login, em cada sistema. Sem ligar os dois, a pessoa entra e nenhum papel vale. Só o modelo de **acessos** muda no banco (e a rotina dos robôs, no de tarefas).
+
+- **Sozinho, só sem dúvida nenhuma:** e-mail da empresa igual ao do login, login confirmado e sem bloqueio, uma pessoa e um login com aquele e-mail. **Nasce desligado em cada sistema.**
+- **Administrador, nunca sozinho:** pessoa com papel `admin` ou `*` vai para a lista; quem liga é gente.
+- **O resto é lista** (`acesso_login_pendencias`), com o motivo, para quem tem o papel `admin` do sistema `acesso`. Ele liga (`acesso_login_ligar`, dizendo quem pediu) e desliga (`acesso_login_desligar`, dizendo o motivo), nunca a si mesmo. Quem entrou e não foi reconhecido pede com `acesso_login_pedir`.
+- Tudo fica em `acesso_auditoria` (entidade `acesso_login`): quem pediu, quem ligou, quem desligou, quem mudou a configuração.
+- Ninguém muda mais o e-mail do próprio cadastro: ele virou a chave da ligação.
+- Sai o que a 0.23.3 fazia para o recontratado (`tarefas_passar_login`, `acesso_login_com_outra_pessoa`): agora é o mesmo caminho, com a mesma chave.
+
+Para ligar o automático num sistema, nesta ordem: as pessoas reais do DP já entraram; alguém conferiu que **o cadastro de login daquele sistema é fechado** (Supabase, Authentication, "Allow new users to sign up" desligado, e nenhum provedor social aberto); então `select acesso_login_configurar(true, '{promobrindes.com.br}', '<quem conferiu>', '<quem mudou>')`. Com o cadastro aberto, quem criasse um login com o e-mail de outra pessoa herdaria os papéis dela.
+
+O primeiro administrador de acessos de cada sistema é ligado pelo próprio sistema (`service_role`), com o sim do dono.
+
 ## 0.23.3: ordem dos avisos, chave por remetente, ciclo do lead e contrato desligado
 
 - **banco, modelo de tarefas:** se o aviso que conclui chegar antes do que abre, a tarefa não nasce para ficar aberta para sempre. Decide a **hora do fato**, não a de chegada: fim de antes não engole a tarefa, e fim atrasado não fecha a que nasceu depois dele;
