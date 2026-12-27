@@ -52,6 +52,8 @@ Para ligar o automático num sistema, nesta ordem: as pessoas reais do DP já en
 
 **Material para o cliente** (imagem do Magic Up, revista): `material.preparado` (Gifts -> Champions, com os canais que o vendedor escolheu) e `material.envio_solicitado` (Champions -> Zapp, um por canal, também para orçamento). O resultado é o `mensagem.status` que já existe, com `origem_registro_id` = `champions_envio_id` (e o `gifts_envio_id`, para o Gifts). Arquivo só por referência interna; link é recusado na porta. SMS fora até o dono aprovar o gasto. O validador de contratos passa a conferir `pattern` e `maxLength`.
 
+**Dinheiro:** `pedido.cancelado` diz se o material já foi comprado e quem da direção aprovou; cada setor responde com `pedido.cancelamento_atendido`; `credito_cliente.alterado` (Finance -> Champions); `comissao.apurada` diz quem paga (`destino_pagamento`: `conta_a_pagar` ou `folha`), decidido no DP e trazido em `comissao.percentual.definido`. Finance e DP recebem os dois; **só o indicado lança**.
+
 **Prazo:** conta só o expediente (segunda a sexta, 8h às 18h) mesmo onde o calendário de feriados do DP ainda não chegou; antes, ali, contava hora corrida. Prazo de tarefa que já existe não muda.
 
 **Quem cobre a pessoa:** `dp_substituto_id` em `ferias.aprovada`, `ferias.alterada` e `ferias.iniciada`, e `ausencia.alterada` (DP -> Singu) para as outras ausências. O motivo nunca sai do DP.

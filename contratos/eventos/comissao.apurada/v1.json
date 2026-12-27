@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "promo-tarefas/contratos/eventos/comissao.apurada/v1",
   "title": "Comissao de um pedido calculada, firmada ou estornada",
-  "description": "Evento 32 da matriz. Regras do dono (14 e 15/12/2026): nasce provisoria na formalizacao, firma 15 dias depois do pedido, e estornada no cancelamento ou devolucao total; paga pela folha. O DP so lanca situacao = firme. Um aviso por pessoa: closer e SDR nunca somados no mesmo. O percentual vem do DP. Valor de remuneracao: nao ecoar em log nem em tela de outra pessoa.",
+  "description": "Evento 32 da matriz. Regras do dono (14 e 15/12/2026): nasce provisoria na formalizacao, firma 15 dias depois do pedido, e estornada no cancelamento ou devolucao total. O DP e o Finance so lancam situacao = firme. QUEM PAGA (0.23.4): destino_pagamento, decidido no DP pelo vinculo da pessoa e trazido em comissao.percentual.definido. conta_a_pagar = age o Finance; folha = age o DP. Os dois recebem; o que nao e o indicado registra e nao lanca nada, para nunca pagar duas vezes. Sem saber o destino, o Champions nao publica: abre pendencia. Mudou o destino depois de publicada: estorna e publica outra. Um aviso por pessoa: closer e SDR nunca somados no mesmo. O percentual vem do DP. Valor de remuneracao: nao ecoar em log nem em tela de outra pessoa.",
   "type": "object",
   "required": [
     "ids",
@@ -42,7 +42,8 @@
         "percentual",
         "base_calculo",
         "valor",
-        "apurada_em"
+        "apurada_em",
+        "destino_pagamento"
       ],
       "properties": {
         "papel": {
@@ -91,6 +92,27 @@
         "motivo_codigo": {
           "type": "string",
           "minLength": 1
+        },
+        "destino_pagamento": {
+          "type": "string",
+          "enum": [
+            "conta_a_pagar",
+            "folha"
+          ],
+          "description": "0.23.4: quem paga. So o indicado lanca"
+        },
+        "vinculo": {
+          "type": "string",
+          "enum": [
+            "clt",
+            "pj",
+            "estagiario",
+            "temporario",
+            "intermitente",
+            "aprendiz",
+            "representante"
+          ],
+          "description": "0.23.4: vinculo da pessoa no Departamento Pessoal"
         }
       },
       "additionalProperties": false

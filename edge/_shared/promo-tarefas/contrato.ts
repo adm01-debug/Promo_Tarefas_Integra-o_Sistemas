@@ -114,9 +114,10 @@ function conferir(esquema: Esquema, valor: unknown, caminho: string, c: Coletor)
     const obj = valor as Record<string, unknown>;
     const props = (esquema.properties ?? {}) as Record<string, Esquema>;
     for (const nome of (esquema.required ?? []) as string[]) {
-      // `null` nao satisfaz campo obrigatorio: e exatamente o buraco que o
-      // contrato existe para fechar (custo_incorrido: 0 vale, null nao).
-      if (obj[nome] === undefined || obj[nome] === null) falhar(c, `${caminho}.${nome}`, 'obrigatorio', 'obrigatorio e ausente');
+      // `null` nao satisfaz campo obrigatorio, a nao ser que o contrato o aceite por escrito
+      // no tipo (0.23.4: custo_incorrido null = quem mandou nao sabe; ausente continua recusado).
+      const aceitaNulo = ([] as unknown[]).concat(props[nome]?.type ?? []).includes('null');
+      if (obj[nome] === undefined || (obj[nome] === null && !aceitaNulo)) falhar(c, `${caminho}.${nome}`, 'obrigatorio', 'obrigatorio e ausente');
     }
     if (esquema.additionalProperties === false) {
       for (const nome of Object.keys(obj)) {

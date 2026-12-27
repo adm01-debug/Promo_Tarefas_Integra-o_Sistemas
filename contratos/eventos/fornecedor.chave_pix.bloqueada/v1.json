@@ -187,17 +187,11 @@
           "description": "Quem bloqueou; o CHECK de bloqueio nao exige esta coluna, por isso pode vir nula."
         },
         "bloqueada_em": {
-          "type": [
-            "string",
-            "null"
-          ],
+          "type": "string",
           "description": "Quando a chave foi bloqueada."
         },
         "motivo_bloqueio": {
-          "type": [
-            "string",
-            "null"
-          ],
+          "type": "string",
           "description": "Por que foi bloqueada; pelo menos 5 caracteres quando status='bloqueada' (CHECK)."
         }
       }

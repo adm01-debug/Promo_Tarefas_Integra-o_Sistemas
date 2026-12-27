@@ -1,0 +1,83 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "promo-tarefas/contratos/eventos/credito_cliente.alterado/v1",
+  "title": "O credito de um cliente nasceu, foi usado ou estornado",
+  "description": "Do Finance, dono do dinheiro, para o Champions, que mostra ao vendedor quanto o cliente tem. Nasce do sinal de pedido cancelado depois da compra, com aprovacao da direcao (regra do dono, 27/12/2026). valor e sempre maior que zero, tambem no uso e no estorno; saldo e o que sobra depois deste movimento. Vale o de ocorrido_em mais novo.",
+  "type": "object",
+  "required": [
+    "ids",
+    "dados"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "ids": {
+      "type": "object",
+      "required": [
+        "finance_credito_id",
+        "finance_movimento_id",
+        "singu_empresa_id"
+      ],
+      "properties": {
+        "finance_credito_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "finance_movimento_id": {
+          "type": "string",
+          "minLength": 1,
+          "description": "um por movimento"
+        },
+        "singu_empresa_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "champions_cancelamento_id": {
+          "type": "string",
+          "format": "uuid",
+          "description": "o de pedido.cancelado, quando o credito nasceu dele"
+        }
+      },
+      "additionalProperties": false
+    },
+    "dados": {
+      "type": "object",
+      "required": [
+        "movimento",
+        "valor",
+        "saldo",
+        "ocorrido_em"
+      ],
+      "properties": {
+        "movimento": {
+          "type": "string",
+          "enum": [
+            "criado",
+            "usado",
+            "estornado"
+          ]
+        },
+        "valor": {
+          "type": "number",
+          "minimum": 0
+        },
+        "saldo": {
+          "type": "number",
+          "minimum": 0
+        },
+        "ocorrido_em": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "pedido_origem_numero": {
+          "type": "string",
+          "minLength": 1
+        },
+        "pedido_uso_numero": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "additionalProperties": false
+    }
+  }
+}

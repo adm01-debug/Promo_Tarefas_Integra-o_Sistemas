@@ -1,0 +1,106 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "promo-tarefas/contratos/eventos/pedido.cancelamento_atendido/v1",
+  "title": "O setor parou, ou nao conseguiu parar, o que fazia para o pedido cancelado",
+  "description": "Resposta a pedido.cancelado, de quem estava fazendo alguma coisa para o item. O Champions mostra quem parou, quem nao conseguiu e quem ainda nao respondeu, e soma o custo. O Finance so registra o custo: o sinal nao muda com ele. Quem mandou custo null e depois soube o valor manda de novo com revisao maior; vale a maior. motivo e obrigatorio em nao_deu_para_parar (o validador nao cobra: quem recebe recusa sem ele).",
+  "type": "object",
+  "required": [
+    "ids",
+    "dados"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "ids": {
+      "type": "object",
+      "required": [
+        "champions_cancelamento_id",
+        "champions_pedido_id",
+        "champions_item_id"
+      ],
+      "properties": {
+        "champions_cancelamento_id": {
+          "type": "string",
+          "format": "uuid",
+          "description": "o de pedido.cancelado"
+        },
+        "champions_pedido_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "champions_item_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "design_os_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "supply_pedido_compra_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "fast_ordem_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "loggi_coleta_id": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "additionalProperties": false
+    },
+    "dados": {
+      "type": "object",
+      "required": [
+        "setor",
+        "situacao",
+        "custo_incorrido",
+        "revisao",
+        "atendido_em"
+      ],
+      "properties": {
+        "setor": {
+          "type": "string",
+          "enum": [
+            "arte",
+            "compra",
+            "gravacao",
+            "expedicao",
+            "transporte"
+          ],
+          "description": "os mesmos de fase_em_que_cancelou"
+        },
+        "situacao": {
+          "type": "string",
+          "enum": [
+            "parado",
+            "nada_a_parar",
+            "nao_deu_para_parar"
+          ]
+        },
+        "custo_incorrido": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "description": "0 = nada foi gasto; null = ainda nao se sabe"
+        },
+        "motivo": {
+          "type": "string",
+          "minLength": 1,
+          "description": "ex.: o fornecedor ja despachou; sem dado de pessoa"
+        },
+        "revisao": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "atendido_em": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "additionalProperties": false
+    }
+  }
+}
