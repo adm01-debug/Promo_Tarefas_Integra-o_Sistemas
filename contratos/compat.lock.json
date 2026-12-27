@@ -978,7 +978,11 @@
       "ocorrencia.aberta.dados.compra_numero",
       "ocorrencia.aberta.dados.motivo",
       "ocorrencia.aberta.dados.ocorrencia_id",
+      "ocorrencia.aberta.dados.quantidade_desconhecida_motivo",
+      "ocorrencia.aberta.dados.quantidade_devolvida",
       "ocorrencia.aberta.dados.quantidade_divergente",
+      "ocorrencia.aberta.dados.quantidade_em_falta",
+      "ocorrencia.aberta.dados.quantidade_recusada",
       "ocorrencia.aberta.ids",
       "ocorrencia.aberta.ids.champions_item_id",
       "ocorrencia.aberta.ids.champions_pedido_id",
@@ -2242,9 +2246,11 @@
     ],
     "propriedades": [
       "compra.coleta_autorizada.dados",
+      "compra.coleta_autorizada.dados.apesar_da_ocorrencia",
       "compra.coleta_autorizada.dados.autorizada_em",
       "compra.coleta_autorizada.dados.compra_numero",
       "compra.coleta_autorizada.dados.disponivel_a_partir_de",
+      "compra.coleta_autorizada.dados.motivo_codigo",
       "compra.coleta_autorizada.dados.peso_kg",
       "compra.coleta_autorizada.dados.tipo_coleta",
       "compra.coleta_autorizada.dados.volumes",
@@ -2254,6 +2260,12 @@
       "compra.coleta_autorizada.ids.supply_pedido_compra_id"
     ],
     "enums": {
+      "compra.coleta_autorizada.dados.motivo_codigo": [
+        "fornecedor_ja_resolveu",
+        "ocorrencia_de_outra_entrega",
+        "outro",
+        "urgencia_do_cliente"
+      ],
       "compra.coleta_autorizada.dados.tipo_coleta": [
         "externa",
         "interna"

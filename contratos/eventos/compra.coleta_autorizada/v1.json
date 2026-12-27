@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "promo-tarefas/contratos/eventos/compra.coleta_autorizada/v1",
   "title": "Compra liberada para coleta no fornecedor",
-  "description": "Evento 18 da matriz de integracoes. Dono: Promo_Supply_V2. O comprador marcou a compra como liberada para coleta no fornecedor: o Loggi planeja a coleta e o Finance libera a parcela cujo gatilho e coleta liberada. So ids, datas, numeros e codigos: nenhum texto livre, dado pessoal ou preco.",
+  "description": "Evento 18 da matriz de integracoes. Dono: Promo_Supply_V2. O comprador marcou a compra como liberada para coleta no fornecedor: o Loggi planeja a coleta e o Finance libera a parcela cujo gatilho e coleta liberada. So ids, datas, numeros e codigos: nenhum texto livre, dado pessoal ou preco. Pode sair mais de uma por compra (0.23.4): a segunda, dada apesar de uma ocorrencia aberta, solta a parcela retida no Finance e leva apesar_da_ocorrencia e motivo_codigo. O Loggi nao cria outra coleta por causa dela: a compra e a mesma. O texto livre e quem decidiu ficam so no Supply.",
   "type": "object",
   "required": [
     "ids",
@@ -66,6 +66,20 @@
           "type": "string",
           "minLength": 1,
           "description": "numero da compra (OC) como as pessoas falam, para o titulo da tarefa"
+        },
+        "apesar_da_ocorrencia": {
+          "type": "boolean",
+          "description": "0.23.4: so vai quando e verdadeiro"
+        },
+        "motivo_codigo": {
+          "type": "string",
+          "enum": [
+            "ocorrencia_de_outra_entrega",
+            "fornecedor_ja_resolveu",
+            "urgencia_do_cliente",
+            "outro"
+          ],
+          "description": "0.23.4: obrigatorio quando apesar_da_ocorrencia e verdadeiro; quem recebe confere, e sem ele nao solta a parcela"
         }
       },
       "additionalProperties": false

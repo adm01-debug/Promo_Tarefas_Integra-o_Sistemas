@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "promo-tarefas/contratos/eventos/ocorrencia.aberta/v1",
   "title": "Divergencia no recebimento: retem o saldo do fornecedor (RN-34)",
-  "description": "Evento 22 da matriz de integracoes. Dono: Estoki_V2.",
+  "description": "Evento 22 da matriz de integracoes. Dono: Estoki_V2. A mesma ocorrencia_id pode vir mais de uma vez (correcao ou reabertura): vale a ultima, pela hora do evento. quantidade_divergente null (0.23.4) = ninguem sabe quanto falta: o saldo do fornecedor fica retido inteiro ate alguem dizer. Null nunca e zero. Zero so aparece em aviso que corrige um anterior, e quer dizer que nao falta mais nada. Quantidade ausente = nao se sabe ou nao se aplica, nunca zero.",
   "type": "object",
   "required": [
     "ids",
@@ -50,7 +50,32 @@
           "description": "id da ocorrencia no Estoki"
         },
         "quantidade_divergente": {
-          "type": "number"
+          "type": [
+            "number",
+            "null"
+          ],
+          "minimum": 0,
+          "description": "sempre presente. null = quantidade desconhecida; 0 = nao falta mais nada (so em correcao)"
+        },
+        "quantidade_desconhecida_motivo": {
+          "type": "string",
+          "minLength": 1,
+          "description": "por que nao se sabe; so com quantidade_divergente null"
+        },
+        "quantidade_em_falta": {
+          "type": "number",
+          "minimum": 0,
+          "description": "nao chegaram"
+        },
+        "quantidade_recusada": {
+          "type": "number",
+          "minimum": 0,
+          "description": "chegaram e foram reprovadas"
+        },
+        "quantidade_devolvida": {
+          "type": "number",
+          "minimum": 0,
+          "description": "voltaram ao fornecedor"
         },
         "motivo": {
           "type": "string",
