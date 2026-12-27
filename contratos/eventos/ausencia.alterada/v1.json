@@ -1,0 +1,75 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "promo-tarefas/contratos/eventos/ausencia.alterada/v1",
+  "title": "A pessoa vai faltar por um periodo que nao e de ferias, e quem a cobre",
+  "description": "Do Departamento Pessoal, para quem precisa cobrir a pessoa. Um aviso so para comeco, mudanca e fim: vale o de alterada_em mais novo. O MOTIVO NAO VAI, NUNCA: a origem guarda dado de saude, e nem o nome deste aviso diz que e doenca. Sem fim_previsto = sem data de volta; nao invente uma. Ferias tem os avisos proprios (ferias.*).",
+  "type": "object",
+  "required": [
+    "ids",
+    "dados"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "ids": {
+      "type": "object",
+      "required": [
+        "dp_ausencia_id",
+        "dp_colaborador_id"
+      ],
+      "properties": {
+        "dp_ausencia_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "dp_colaborador_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "dp_substituto_id": {
+          "type": "string",
+          "minLength": 1,
+          "description": "quem cobre a pessoa no periodo. Ausente = ninguem cobre"
+        }
+      },
+      "additionalProperties": false
+    },
+    "dados": {
+      "type": "object",
+      "required": [
+        "situacao",
+        "data_inicio",
+        "alterada_em"
+      ],
+      "properties": {
+        "situacao": {
+          "type": "string",
+          "enum": [
+            "marcada",
+            "encerrada",
+            "cancelada"
+          ],
+          "description": "marcada = vale o periodo; encerrada = a pessoa voltou; cancelada = nao aconteceu"
+        },
+        "data_inicio": {
+          "type": "string",
+          "format": "date"
+        },
+        "data_fim_prevista": {
+          "type": "string",
+          "format": "date",
+          "description": "ausente = sem data de volta"
+        },
+        "data_fim": {
+          "type": "string",
+          "format": "date",
+          "description": "so em encerrada"
+        },
+        "alterada_em": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "additionalProperties": false
+    }
+  }
+}
