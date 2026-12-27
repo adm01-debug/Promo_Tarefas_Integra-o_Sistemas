@@ -1,0 +1,34 @@
+{
+  "tipo": "ocorrencia.aberta",
+  "versao": 1,
+  "valido": {
+    "ids": {
+      "supply_pedido_compra_id": "compra-1",
+      "champions_item_id": "item-1",
+      "singu_fornecedor_id": "forn-1"
+    },
+    "dados": {
+      "ocorrencia_id": "oc-1",
+      "quantidade_divergente": null,
+      "quantidade_desconhecida_motivo": "Volume fechado, contagem amanhã",
+      "motivo": "Caixa violada",
+      "aberta_em": "2027-01-12T13:00:00Z",
+      "compra_numero": "OC-1"
+    }
+  },
+  "invalido": {
+    "ids": {
+      "supply_pedido_compra_id": "compra-1",
+      "champions_item_id": "item-1",
+      "singu_fornecedor_id": "forn-1"
+    },
+    "dados": {
+      "ocorrencia_id": "oc-1",
+      "quantidade_desconhecida_motivo": "Volume fechado, contagem amanhã",
+      "motivo": "Caixa violada",
+      "aberta_em": "2027-01-12T13:00:00Z",
+      "compra_numero": "OC-1"
+    }
+  },
+  "por_que_invalido": "dados.quantidade_divergente: quem nao sabe manda null; ausente alguem leria como zero e soltaria o saldo"
+}
