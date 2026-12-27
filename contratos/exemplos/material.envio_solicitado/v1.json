@@ -3,6 +3,7 @@
   "versao": 1,
   "valido": {
     "ids": {
+      "champions_envio_id": "2b6f1c1e-90aa-4d3a-8a55-1f4f0b7c9a10",
       "gifts_envio_id": "7d1c0a52-3b1e-4a57-9d55-2f4f0b7c9a10",
       "gifts_material_id": "material-1",
       "singu_empresa_id": "empresa-1",
@@ -23,12 +24,12 @@
         }
       ],
       "canal": "whatsapp",
-      "tentativa": 1,
       "solicitado_em": "2027-01-11T13:05:00Z"
     }
   },
   "invalido": {
     "ids": {
+      "champions_envio_id": "2b6f1c1e-90aa-4d3a-8a55-1f4f0b7c9a10",
       "gifts_envio_id": "7d1c0a52-3b1e-4a57-9d55-2f4f0b7c9a10",
       "gifts_material_id": "material-1",
       "singu_empresa_id": "empresa-1",
@@ -49,7 +50,6 @@
         }
       ],
       "canal": "sms",
-      "tentativa": 1,
       "solicitado_em": "2027-01-11T13:05:00Z"
     }
   },

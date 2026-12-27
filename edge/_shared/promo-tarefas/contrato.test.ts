@@ -217,7 +217,7 @@ Deno.test('material: o arquivo vai so por referencia interna; link, caminho que 
     muda(p);
     return validarContrato('material.envio_solicitado', 1, p).falhas.map((f) => `${f.campo} ${f.motivo}`);
   };
-  for (const ref of ['https://x.invalid/a.pdf', 'gifts:https://x.invalid/a.pdf', 'veja gifts:b/a.pdf', 'gifts:b/../segredo.pdf', 'gifts:b/a.pdf\nhttps://x.invalid', 'gifts:b/a b.pdf']) {
+  for (const ref of ['https://x.invalid/a.pdf', 'gifts:https://x.invalid/a.pdf', 'veja gifts:b/a.pdf', 'gifts:b/../segredo.pdf', 'gifts:b/a.pdf\nhttps://x.invalid', 'gifts:b/a b.pdf', 'supply:b/a.pdf']) {
     assertEquals(com((p) => { p.dados.arquivos[0].ref = ref; }), ['dados.arquivos[0].ref formato_invalido'], ref);
   }
   assertEquals(com((p) => { p.dados.mensagem = 'x'.repeat(1001); }), ['dados.mensagem valor_invalido']);

@@ -933,7 +933,7 @@
       "destinos": [
         "Zapp_Web_V2"
       ],
-      "chave_negocio": "material:{gifts_envio_id}:{canal}:{tentativa}",
+      "chave_negocio": "envio:{champions_envio_id}",
       "schema": "contratos/eventos/material.envio_solicitado/v1.json"
     },
     {

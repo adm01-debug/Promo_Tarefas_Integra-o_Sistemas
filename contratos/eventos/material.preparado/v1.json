@@ -23,7 +23,7 @@
         "gifts_envio_id": {
           "type": "string",
           "format": "uuid",
-          "description": "nasce no Gifts e vai ate o fim; volta em mensagem.status como origem_registro_id"
+          "description": "id deste material separado para este cliente; volta em mensagem.status"
         },
         "gifts_material_id": {
           "type": "string",
@@ -81,7 +81,7 @@
         "arquivos": {
           "type": "array",
           "minItems": 1,
-          "description": "de 1 a 10; juntos ate 20 MB (limite do e-mail)",
+          "description": "de 1 a 10; ate 16 MB cada um (limite do WhatsApp no Zapp) e 18 MB juntos (limite do e-mail)",
           "items": {
             "type": "object",
             "required": [
