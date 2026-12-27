@@ -931,7 +931,8 @@
       "evento_matriz": 0,
       "dono": "Promo_Champions_V2.1",
       "destinos": [
-        "Zapp_Web_V2"
+        "Zapp_Web_V2",
+        "Singu_V2 (prova de que o envio existe, antes de entregar telefone ou e-mail ao Zapp)"
       ],
       "chave_negocio": "envio:{champions_envio_id}",
       "schema": "contratos/eventos/material.envio_solicitado/v1.json"
