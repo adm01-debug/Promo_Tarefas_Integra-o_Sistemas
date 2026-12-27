@@ -1,0 +1,69 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "promo-tarefas/contratos/eventos/pedido.cancelamento_consultado/v1",
+  "title": "Compras diz se o material do pedido ja foi comprado",
+  "description": "Do Supply para o Champions, em resposta a pedido.cancelamento_solicitado. Decide se o sinal volta inteiro: por isso so entra com a chave propria do Supply, nunca com a comum. Vira material_comprado em pedido.cancelado: comprado = sim, nao_comprado = nao, sem_registro = nao_confirmado (nunca tratar como nao). Vale a resposta de consultado_em mais novo. Sem champions_item_id a resposta e do pedido inteiro, uma so: comprado se qualquer item ja foi comprado; nao_comprado so quando Compras confirmou todos. nao_comprado nunca sai sozinho do sistema: so depois de uma pessoa de Compras responder; sem resposta em 4 horas uteis, sai sem_registro. A trava vence em trava_ate; quando cai, o Supply manda outra resposta com compra_travada = false, e o nao_comprado antigo deixa de valer.",
+  "type": "object",
+  "required": [
+    "ids",
+    "dados"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "ids": {
+      "type": "object",
+      "required": [
+        "champions_pedido_id",
+        "champions_cancelamento_id"
+      ],
+      "properties": {
+        "champions_pedido_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "champions_cancelamento_id": {
+          "type": "string",
+          "format": "uuid",
+          "description": "o mesmo no pedido, na resposta, na decisao e no pedido.cancelado"
+        },
+        "champions_item_id": {
+          "type": "string",
+          "minLength": 1,
+          "description": "o do pedido de cancelamento, se veio"
+        }
+      },
+      "additionalProperties": false
+    },
+    "dados": {
+      "type": "object",
+      "required": [
+        "resposta",
+        "consultado_em"
+      ],
+      "properties": {
+        "resposta": {
+          "type": "string",
+          "enum": [
+            "comprado",
+            "nao_comprado",
+            "sem_registro"
+          ]
+        },
+        "consultado_em": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "compra_travada": {
+          "type": "boolean",
+          "description": "a compra deste pedido ficou parada ate a decisao"
+        },
+        "trava_ate": {
+          "type": "string",
+          "format": "date-time",
+          "description": "so com compra_travada = true: ate quando se pode confiar no nao_comprado"
+        }
+      },
+      "additionalProperties": false
+    }
+  }
+}

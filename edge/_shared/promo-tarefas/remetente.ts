@@ -73,14 +73,15 @@ export function conferirRemetente(opts: {
   }
   const sistema = registro.sistemas?.[opts.remetente];
   if (!sistema) return recusa('remetente_desconhecido', `"${opts.remetente}" não está em sistemas, no registro de contratos`);
+  // Tipo fora do registro segue: quem decide sobre ele é o modo do contrato (`exigir` recusa).
+  // "promo-tarefas (...)" no dono = qualquer sistema que tem o kit pode publicar.
+  const publica = contratos.length === 0
+    || contratos.some((e) => e.dono.startsWith('promo-tarefas') || e.dono.includes(sistema));
+  if (!publica) return recusa('tipo_de_outro_sistema', `${sistema} não publica ${opts.tipo}`);
   // Só nome curto de OUTRO sistema é recusado: nome livre ("promo-supply", "erp") continua passando.
   const dito = (opts.origem ?? '').trim().toLowerCase();
   if (dito !== opts.remetente && registro.sistemas?.[dito]) {
     return recusa('origem_nao_confere', `a chave é de "${opts.remetente}" e o aviso diz que veio de "${dito}"`);
   }
-  // Tipo fora do registro segue: quem decide sobre ele é o modo do contrato (`exigir` recusa).
-  if (contratos.length === 0) return null;
-  // "promo-tarefas (...)" no dono = qualquer sistema que tem o kit pode publicar.
-  const publica = contratos.some((e) => e.dono.startsWith('promo-tarefas') || e.dono.includes(sistema));
-  return publica ? null : recusa('tipo_de_outro_sistema', `${sistema} não publica ${opts.tipo}`);
+  return null;
 }

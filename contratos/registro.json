@@ -399,6 +399,40 @@
       "schema": "contratos/eventos/pedido.alterado/v1.json"
     },
     {
+      "tipo": "pedido.cancelamento_solicitado",
+      "versao": 1,
+      "evento_matriz": 0,
+      "dono": "Promo_Champions_V2.1",
+      "destinos": [
+        "Promo_Supply_V2"
+      ],
+      "chave_negocio": "cancelamento:{champions_cancelamento_id}:solicitado",
+      "schema": "contratos/eventos/pedido.cancelamento_solicitado/v1.json"
+    },
+    {
+      "tipo": "pedido.cancelamento_consultado",
+      "versao": 1,
+      "evento_matriz": 0,
+      "dono": "Promo_Supply_V2",
+      "destinos": [
+        "Promo_Champions_V2.1"
+      ],
+      "chave_negocio": "cancelamento:{champions_cancelamento_id}:consultado:{consultado_em}",
+      "so_identificado": true,
+      "schema": "contratos/eventos/pedido.cancelamento_consultado/v1.json"
+    },
+    {
+      "tipo": "pedido.cancelamento_decidido",
+      "versao": 1,
+      "evento_matriz": 0,
+      "dono": "Promo_Champions_V2.1",
+      "destinos": [
+        "Promo_Supply_V2"
+      ],
+      "chave_negocio": "cancelamento:{champions_cancelamento_id}:decidido",
+      "schema": "contratos/eventos/pedido.cancelamento_decidido/v1.json"
+    },
+    {
       "tipo": "pedido.cancelado",
       "versao": 1,
       "evento_matriz": 33,
