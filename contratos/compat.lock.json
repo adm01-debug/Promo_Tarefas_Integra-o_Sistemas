@@ -1085,6 +1085,7 @@
     "propriedades": [
       "pedido.alterado.dados",
       "pedido.alterado.dados.alterado_para",
+      "pedido.alterado.dados.alterado_para.gravacao_externa",
       "pedido.alterado.dados.alterado_para.prazo",
       "pedido.alterado.dados.alterado_para.quantidade",
       "pedido.alterado.dados.custo_incorrido",
