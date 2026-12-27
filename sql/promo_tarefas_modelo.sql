@@ -2119,6 +2119,9 @@ end;
 $$;
 
 -- acesso.provisionar | acesso.revogar (Central de Acessos do DP) -> acesso_papeis.
+-- 0.23.3: só o Departamento Pessoal dá papel a alguém. Quem confere é a edge, pela chave que
+-- assinou, e o banco exige que ela tenha dito: `tarefas_processar_acesso` (tarefas-inbox) ou
+-- `evento_inbox.remetente` (eventos-inbox). Edge de versão anterior não diz, e é recusada.
 -- Provisionar garante a linha do colaborador em acesso_usuario (sem login ainda).
 create or replace function public.tarefas_aplicar_acesso(p_tipo text, p_evento_id uuid, p_dados jsonb)
 returns jsonb
@@ -2132,6 +2135,10 @@ declare
   v_papel   text := nullif(btrim(p_dados->>'perfil'), '');
   v_n       int;
 begin
+  if coalesce(current_setting('promo_tarefas.remetente', true), '') <> 'dp' then
+    raise exception 'acesso_so_pelo_dp' using errcode = '42501',
+      hint = 'acesso.* só entra pelas funções de borda da 0.23.3, com a chave PROMO_EVENTOS_DE_DP';
+  end if;
   if v_id is null or v_sistema is null or (p_tipo = 'acesso.provisionar' and v_papel is null) then
     raise exception 'acesso_sem_colaborador_sistema_ou_perfil' using errcode = '22023';
   end if;
@@ -2979,6 +2986,38 @@ revoke all on public.tarefa_inbox_sem_tratador from public, anon, authenticated;
 grant select on public.tarefa_inbox_sem_tratador to service_role;
 revoke all on function public.tarefas_processar_evento(uuid, text, text, jsonb) from public, anon, authenticated;
 grant execute on function public.tarefas_processar_evento(uuid, text, text, jsonb) to service_role;
+
+-- Porta dos papéis de acesso (0.23.3): `p_remetente` é o sistema que a edge identificou pela
+-- chave, nunca o `origem` do aviso, que é texto de quem manda.
+create or replace function public.tarefas_processar_acesso(
+  p_evento_id uuid,
+  p_tipo text,
+  p_origem text,
+  p_dados jsonb,
+  p_remetente text
+)
+returns jsonb
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_resultado jsonb;
+begin
+  if p_tipo is null or p_tipo not in ('acesso.provisionar', 'acesso.revogar') then
+    raise exception 'tipo_nao_e_de_acesso: %', p_tipo using errcode = '22023';
+  end if;
+  if p_remetente is distinct from 'dp' then
+    raise exception 'acesso_so_pelo_dp' using errcode = '42501';
+  end if;
+  perform set_config('promo_tarefas.remetente', 'dp', true);
+  v_resultado := public.tarefas_processar_evento(p_evento_id, p_tipo, p_origem, p_dados);
+  perform set_config('promo_tarefas.remetente', '', true);
+  return v_resultado;
+end;
+$$;
+revoke all on function public.tarefas_processar_acesso(uuid, text, text, jsonb, text) from public, anon, authenticated;
+grant execute on function public.tarefas_processar_acesso(uuid, text, text, jsonb, text) to service_role;
 
 -- Atualização vinda de fora (edge `tarefas-api`, ex.: "Minhas tarefas" do Zapp, §2.4):
 -- confere a versão (quem tem a versão velha perde: 409) e os campos travados.

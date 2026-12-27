@@ -9,6 +9,8 @@ export interface EventoRegistrado {
   dono: string;
   /** Só este sistema publica: dois publicadores dariam duas tarefas. Ver check-publicador.mjs. */
   publicador_unico?: string;
+  /** Dá poder a alguém: só entra com a chave própria de quem publica. Ver remetente.ts. */
+  so_identificado?: boolean;
   destinos: string[];
   /** Formato da chave de negocio do publish (E015). Ver chaveNegocio.ts. */
   chave_negocio?: string;
@@ -30,6 +32,8 @@ export interface Descontinuacao {
 
 export interface Registro {
   versao_registro: number;
+  /** Nome curto de cada sistema (PROMO_EVENTOS_DE_<NOME>) e o repositório dele. Ver remetente.ts. */
+  sistemas?: Record<string, string>;
   atualizado_em: string;
   eventos: EventoRegistrado[];
 }
@@ -37,6 +41,29 @@ export interface Registro {
 export const REGISTRO: Registro = {
   "versao_registro": 1,
   "atualizado_em": "2026-12-27",
+  "sistemas": {
+    "dp": "Departamento_Pessoal_V3",
+    "singu": "Singu_V2",
+    "champions": "Promo_Champions_V2.1",
+    "gifts": "Promo_Gifts_V4",
+    "supply": "Promo_Supply_V2",
+    "finance": "Promo_Finance_V2",
+    "estoki": "Estoki_V2",
+    "loggi": "Loggi_Flow_V2",
+    "lalamove": "Lalamove_V2",
+    "design": "Promo_Design_V2",
+    "fast": "Fast_Gravacoes_V2",
+    "zapp": "Zapp_Web_V2",
+    "hello": "Hello_V3",
+    "fuxico": "Fuxico_V2",
+    "lux": "Promo_Lux_V2",
+    "site": "Promo_Brindes_V1",
+    "site_premium": "Promo_Brindes_Premium_V1",
+    "sicoob": "Brindes_Sicoob_V2",
+    "fator_x": "Fator_X_V2",
+    "task_gifts": "Task_Gifts_V2",
+    "promo_360": "Promo_360_V1"
+  },
   "eventos": [
     {
       "tipo": "acesso.provisionar",
@@ -46,7 +73,8 @@ export const REGISTRO: Registro = {
       "destinos": [
         "todos os sistemas (receptor acesso-sync, componente promo-acessos)"
       ],
-      "schema": "contratos/eventos/acesso.provisionar/v1.json"
+      "schema": "contratos/eventos/acesso.provisionar/v1.json",
+      "so_identificado": true
     },
     {
       "tipo": "acesso.revogar",
@@ -56,7 +84,8 @@ export const REGISTRO: Registro = {
       "destinos": [
         "todos os sistemas (receptor acesso-sync, componente promo-acessos)"
       ],
-      "schema": "contratos/eventos/acesso.revogar/v1.json"
+      "schema": "contratos/eventos/acesso.revogar/v1.json",
+      "so_identificado": true
     },
     {
       "tipo": "calendario.feriado.criado",
