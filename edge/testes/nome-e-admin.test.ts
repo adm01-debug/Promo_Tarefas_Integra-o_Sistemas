@@ -70,6 +70,35 @@ Deno.test('o nome vem do DP: o social vence o de cadastro, e aviso sem nome não
   assertEquals(await nome(), 'Ana Prado', 'aviso mais velho não vale');
 });
 
+Deno.test('nome social: aviso sem o campo não troca pelo de cadastro; vazio diz que a pessoa deixou de usar', async () => {
+  await zerar();
+  assertEquals(await nome(BIA), 'Bia Lima');
+  // O DP mudou o nome de cadastro e não mandou nome_social: continua o social.
+  await evento('colaborador.atualizado', recorte(BIA, { nome: 'Beatriz Lima Prado', atualizado_em: '2027-01-05T12:00:00Z' }));
+  assertEquals(await nome(BIA), 'Bia Lima');
+  await evento('colaborador.cargo.alterado', recorte(BIA, { nome: 'Beatriz Lima Prado', atualizado_em: '2027-01-06T12:00:00Z' }));
+  assertEquals(await nome(BIA), 'Bia Lima');
+  await evento('colaborador.atualizado', recorte(BIA, { nome: 'Beatriz Lima Prado', nome_social: 'Bia Prado', atualizado_em: '2027-01-07T12:00:00Z' }));
+  assertEquals(await nome(BIA), 'Bia Prado');
+  for (const [vazio, dia] of [[null, '08'], ['  ', '09']]) {
+    await evento('colaborador.atualizado', recorte(BIA, { nome: 'Beatriz Lima Prado', nome_social: vazio, atualizado_em: `2027-01-${dia}T12:00:00Z` }));
+    assertEquals(await nome(BIA), 'Beatriz Lima Prado');
+  }
+});
+
+Deno.test('regra com {nome} no título escreve o nome social, mesmo quando o aviso só traz o de cadastro', async () => {
+  await zerar();
+  await q(`insert into public.regras_tarefa (sistema, nome, evento, tipo, titulo_modelo, time_id, responsavel, chave_negocio)
+           values ('dp', 'Boas-vindas', 'colaborador.atualizado', 'x', 'Falar com {nome}', 'compras', '{"tipo":"fila"}', 'x:{colaborador_id}:{atualizado_em}'),
+                  ('dp', 'Lead', 'lead.captado', 'y', 'Ligar para {nome}', 'compras', '{"tipo":"fila"}', 'y:{lead_captado_id}')`);
+  const titulo = async (r: Record<string, any>) => (await q(`select titulo from public.tarefas where id = $1`, [r.criadas[0]]))[0].titulo;
+  assertEquals(await titulo(await evento('colaborador.atualizado', recorte(BIA, { nome: 'Beatriz Lima', nome_social: 'Bia Lima', atualizado_em: '2027-01-05T12:00:00Z' }))), 'Falar com Bia Lima');
+  assertEquals(await titulo(await evento('colaborador.atualizado', recorte(BIA, { nome: 'Beatriz Lima', atualizado_em: '2027-01-06T12:00:00Z' }))), 'Falar com Bia Lima');
+  assertEquals(await titulo(await evento('colaborador.atualizado', recorte(ANA, { nome: 'Ana Souza', atualizado_em: '2027-01-05T12:00:00Z' }))), 'Falar com Ana Souza');
+  // Nome de quem não é colaborador passa como veio.
+  assertEquals(await titulo(await evento('lead.captado', { lead_captado_id: 'l1', nome: 'Cliente Novo' })), 'Ligar para Cliente Novo');
+});
+
 Deno.test('colegas do time saem com nome; de outro time, desligado ou sem login, não', async () => {
   await zerar();
   const lista = async (id: string) =>
@@ -114,6 +143,17 @@ Deno.test('administrador cobre a ausência por delegação, e grava regra de out
   assertEquals((await salvar()).ok, true);
   await q(`update public.acesso_delegacao set revogada_em = now()`);
   assertEquals(await salvar(), { ok: false, error: 'sem_permissao' });
+
+  // Quem emprestou foi desligado ou venceu: o que ele delegou cai na hora, nos dois caminhos.
+  await q(`update public.acesso_delegacao set revogada_em = null`);
+  const cobre = async () => (await como(BIA, `select public.acesso_pode('tarefa', 'editar', $1, null, null, 'D') as r`, [ANA]))[0].r;
+  assertEquals([(await salvar()).ok, await cobre()], [true, true]);
+  await evento('colaborador.desligado', recorte(ANA, { atualizado_em: '2027-01-05T12:00:00Z' }));
+  assertEquals([await salvar(), await cobre()], [{ ok: false, error: 'sem_permissao' }, false]);
+  await q(`update public.acesso_usuario set ativo = true, valido_ate = now() - interval '1 minute' where colaborador_id = $1`, [ANA]);
+  assertEquals([await salvar(), await cobre()], [{ ok: false, error: 'sem_permissao' }, false]);
+  await q(`update public.acesso_usuario set valido_ate = null where colaborador_id = $1`, [ANA]);
+  assertEquals([(await salvar()).ok, await cobre()], [true, true]);
 });
 
 Deno.test({ name: 'fim: fecha a conexão', fn: async () => { await db.end(); }, sanitizeResources: false, sanitizeOps: false });

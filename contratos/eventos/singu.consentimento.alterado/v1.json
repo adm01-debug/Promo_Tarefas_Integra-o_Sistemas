@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "promo-tarefas/contratos/eventos/singu.consentimento.alterado/v1",
   "title": "O contato autorizou ou recusou receber mensagem por um canal",
-  "description": "Evento 41 da matriz. O Singu e o dono da autorizacao; quem envia para de enviar assim que recebe. Recusa vale para marketing; mensagem do pedido em andamento (transacional) so para com finalidade \"todas\".",
+  "description": "Evento 41 da matriz. O Singu e o dono da autorizacao; quem envia para de enviar assim que recebe. Recusa de marketing ou de contato comercial nao para o pedido: mensagem do pedido em andamento (transacional) so para com finalidade \"todas\".",
   "type": "object",
   "required": [
     "ids",
@@ -57,8 +57,10 @@
           "type": "string",
           "enum": [
             "marketing",
+            "contato_comercial",
             "todas"
-          ]
+          ],
+          "description": "marketing = campanha e divulgacao; contato_comercial = isso e tambem o vendedor procurar a pessoa (0.23.2, e o que o formulario do site pede); todas = nem mensagem de pedido em andamento"
         },
         "alterado_em": {
           "type": "string",
