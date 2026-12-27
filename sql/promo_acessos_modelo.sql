@@ -35,7 +35,8 @@ create table if not exists public.acesso_usuario (
   user_id         uuid unique,                            -- espelho canonico de auth_user_id
   colaborador_id  uuid unique,                            -- pessoa (DP V3)
   dp_colaborador_id uuid unique,                          -- nome canonico da pessoa no E027
-  nome            text,                                   -- nome social, ou o de cadastro (DP V3, 0.23.2)
+  nome            text,                                   -- o que se mostra: social, ou o de cadastro (DP V3, 0.23.2)
+  nome_social     text,                                   -- so para saber que `nome` e o social (0.23.2)
   email           text not null default '',
   ativo           boolean not null default true,
   valido_ate      timestamptz,
@@ -59,6 +60,7 @@ begin
   execute 'alter table public.acesso_usuario add column if not exists auth_user_id uuid';
   execute 'alter table public.acesso_usuario add column if not exists dp_colaborador_id uuid';
   execute 'alter table public.acesso_usuario add column if not exists nome text';
+  execute 'alter table public.acesso_usuario add column if not exists nome_social text';
   execute 'alter table public.acesso_usuario add column if not exists departamento_id text';
   execute 'alter table public.acesso_usuario add column if not exists time_id text';
   execute 'alter table public.acesso_usuario add column if not exists chefe_id uuid';
@@ -224,7 +226,8 @@ as $$
 $$;
 
 -- Papeis ativos do colaborador, com a delegacao somada (quem esta de ferias
--- empresta os papeis). `p_sistema` nulo = todos.
+-- empresta os papeis). `p_sistema` nulo = todos. Quem emprestou tem de continuar ativo e no
+-- prazo (0.23.2): com a pessoa desligada, o que ela delegou cai junto, na hora.
 create or replace function public.acesso_meus_papeis(p_sistema text default null)
 returns table (sistema text, papel text, origem text)
 language sql
@@ -244,6 +247,9 @@ as $$
   delegado as (
     select p.sistema, p.papel, 'delegado'::text as origem
       from public.acesso_delegacao d
+      join public.acesso_usuario dono on dono.colaborador_id = d.de_colaborador
+                                     and dono.ativo
+                                     and (dono.valido_ate is null or dono.valido_ate > now())
       join public.acesso_papeis p on p.colaborador_id = d.de_colaborador
       , eu
      where d.para_colaborador = eu.id
@@ -318,6 +324,9 @@ begin
   if p_escopo = 'D' then
     return exists (
       select 1 from public.acesso_delegacao d
+        join public.acesso_usuario dono on dono.colaborador_id = d.de_colaborador
+                                       and dono.ativo
+                                       and (dono.valido_ate is null or dono.valido_ate > now())
        where d.para_colaborador = v_eu
          and d.de_colaborador = p_alvo
          and d.revogada_em is null
