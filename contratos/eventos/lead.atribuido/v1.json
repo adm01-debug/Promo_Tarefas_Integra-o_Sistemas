@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "promo-tarefas/contratos/eventos/lead.atribuido/v1",
   "title": "O lead ganhou um vendedor",
-  "description": "Regra 4 do manual: abre \"Primeiro contato\" para o vendedor (1 hora util) e fecha \"Distribuir lead\" (regra 3). A carteira do Singu vence: sem dono la, vale o rodizio ou a escolha do coordenador.",
+  "description": "Regra 4 do manual: abre \"Primeiro contato\" para o vendedor (1 hora util) e fecha \"Distribuir lead\" (regra 3). A carteira do Singu vence: sem dono la, vale o rodizio ou a escolha do coordenador. O site recebe para saber que o pedido dele ja tem vendedor.",
   "type": "object",
   "required": [
     "ids",
@@ -33,6 +33,11 @@
         "singu_empresa_id": {
           "type": "string",
           "minLength": 1
+        },
+        "lead_captado_id": {
+          "type": "string",
+          "minLength": 1,
+          "description": "o da porta de entrada (formulario, conversa, ligacao), para ela casar com o lead.captado que mandou. Va sempre que o lead tiver vindo do site: sem ele, o site nao acha o pedido"
         }
       },
       "additionalProperties": false

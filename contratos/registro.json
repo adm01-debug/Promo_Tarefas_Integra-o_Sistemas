@@ -1,6 +1,6 @@
 {
   "versao_registro": 1,
-  "atualizado_em": "2026-12-26",
+  "atualizado_em": "2026-12-27",
   "eventos": [
     {
       "tipo": "acesso.provisionar",
@@ -803,10 +803,23 @@
       "destinos": [
         "Promo_Champions_V2.1 (quadro Leads do componente promo-tarefas)",
         "Singu_V2",
-        "Zapp_Web_V2"
+        "Zapp_Web_V2",
+        "Promo_Brindes_V1"
       ],
       "chave_negocio": "lead:{singu_lead_id}:atribuicao:{atribuicao_id}",
       "schema": "contratos/eventos/lead.atribuido/v1.json"
+    },
+    {
+      "tipo": "lead.consentimento.retirado",
+      "versao": 1,
+      "evento_matriz": 41,
+      "dono": "a porta de entrada onde a pessoa retirou: Promo_Brindes_V1 e Promo_Brindes_Premium_V1; as outras portas de lead.captado quando tiverem esse pedido",
+      "destinos": [
+        "Singu_V2",
+        "Promo_Champions_V2.1"
+      ],
+      "chave_negocio": "lead:{lead_captado_id}:consentimento_retirado",
+      "schema": "contratos/eventos/lead.consentimento.retirado/v1.json"
     },
     {
       "tipo": "interacao.registrada",

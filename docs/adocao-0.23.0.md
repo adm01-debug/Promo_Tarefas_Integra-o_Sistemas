@@ -20,18 +20,20 @@ O código das funções é **idêntico** nas duas. A 0.23.1 muda:
 | Champions, Loggi e Departamento Pessoal | Só antes de ligar `exigir`: em `exigir`, a 0.23.0 recusa o que não conhece |
 | Zapp, que copia as telas | Recebe os rótulos e o teto na próxima subida |
 
-## 0.23.2: nome da pessoa e administrador
+## 0.23.2: nome da pessoa, administrador e retirada de consentimento
 
-O código das funções é **idêntico** ao da 0.23.1. Muda:
+Nas funções muda só o registro de contratos. Muda:
 
 - **banco, modelo de acessos:** `acesso_usuario` ganha `nome`, e entra `acesso_colegas_do_time()`, que devolve os colegas do time com nome. Quem já tinha uma função com esse nome (Supply) passa a ter a do kit;
 - **banco, modelo de tarefas:** o aviso `colaborador.*` do DP grava o nome (o social, se houver). O administrador do módulo, papel `admin` ou `*` no sistema `tarefa`, configura regra, robô e modelo de aviso de qualquer time. Aprovar texto de aviso continua só com quem o dono listar;
-- telas: sem lista de colegas do sistema, o painel da tarefa usa a do time, e o comentário mostra o nome em vez de "Colega".
+- telas: sem lista de colegas do sistema, o painel da tarefa usa a do time, e o comentário mostra o nome em vez de "Colega";
+- registro de contratos: entra `lead.consentimento.retirado` (site -> Singu e Champions), e `lead.atribuido` ganha `lead_captado_id`, opcional, com o site entre os destinos. **Não cadastre o site como destino ainda:** ele não tem a porta de entrada.
 
 | Situação | O que fazer |
 |---|---|
 | Banco com a parte de acessos e de tarefas (Finance, Gifts, Supply, Zapp e, no futuro, Estoki e Champions) | Uma migration nova com os dois modelos, nesta ordem: acessos, tarefas. Quem tem ajuste próprio por cima (Supply) repete o ajuste no fim |
 | Banco só com eventos | Nada |
+| Site, Singu e Champions | Subir os arquivos antes de ligar `exigir`: em `exigir`, a 0.23.0 e a 0.23.1 recusam o contrato novo e o campo novo. Em `off` ou `avisar`, aceitam os dois |
 | Pessoas que já estão no espelho | O nome chega no próximo aviso do DP sobre cada uma. Para vir de uma vez, o DP reenvia `colaborador.atualizado` |
 
 ## Três regras
