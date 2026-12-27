@@ -1,8 +1,8 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "promo-tarefas/contratos/eventos/orcamento.enviado/v1",
-  "title": "Orcamento enviado ao cliente pelo Gifts (WhatsApp, e-mail ou os dois) e espelhado no Champions",
-  "description": "Evento 7 da matriz. Dono: Promo_Gifts_V4 (decisao do dono em 14/12/2026: o envio e feito no Gifts; o Champions espelha para follow-up, cadencia e conversao em venda; o Singu registra no historico).",
+  "title": "O vendedor mandou o orcamento ao cliente (pedido de envio)",
+  "description": "Evento 7 da matriz. Dono: Promo_Gifts_V4 (decisao do dono em 14/12/2026: o envio e feito no Gifts; o Champions espelha para follow-up, cadencia e conversao em venda; o Singu registra no historico). Desde 27/12/2026 (decisao do dono): nasce no Gifts quando o vendedor clica em enviar e e o PEDIDO; o caminho e Gifts, Champions, Zapp, sem link publico. O Champions registra e repassa por material.envio_solicitado; quem confirma que saiu e o mensagem.status do Zapp. Sem singu_contato_id o envio nao tem para quem ir: o Champions abre pendencia.",
   "type": "object",
   "required": [
     "ids",
@@ -68,7 +68,8 @@
         },
         "enviado_em": {
           "type": "string",
-          "format": "date-time"
+          "format": "date-time",
+          "description": "quando o vendedor pediu"
         },
         "validade": {
           "type": "string",

@@ -2598,11 +2598,13 @@
       "material.preparado.dados.arquivos[].nome",
       "material.preparado.dados.arquivos[].ref",
       "material.preparado.dados.arquivos[].sha256",
+      "material.preparado.dados.canais",
       "material.preparado.dados.mensagem",
       "material.preparado.dados.preparado_em",
       "material.preparado.dados.tipo",
       "material.preparado.dados.titulo",
       "material.preparado.ids",
+      "material.preparado.ids.champions_cadencia_id",
       "material.preparado.ids.dp_colaborador_id",
       "material.preparado.ids.gifts_envio_id",
       "material.preparado.ids.gifts_material_id",
@@ -2616,6 +2618,10 @@
         "image/jpeg",
         "image/png",
         "image/webp"
+      ],
+      "material.preparado.dados.canais[]": [
+        "email",
+        "whatsapp"
       ],
       "material.preparado.dados.tipo": [
         "imagem_magic_up",
@@ -2658,6 +2664,7 @@
       "material.envio_solicitado.ids",
       "material.envio_solicitado.ids.champions_envio_id",
       "material.envio_solicitado.ids.champions_oportunidade_id",
+      "material.envio_solicitado.ids.champions_orcamento_id",
       "material.envio_solicitado.ids.dp_colaborador_id",
       "material.envio_solicitado.ids.gifts_envio_id",
       "material.envio_solicitado.ids.gifts_material_id",
@@ -2678,6 +2685,7 @@
       ],
       "material.envio_solicitado.dados.tipo": [
         "imagem_magic_up",
+        "orcamento",
         "revista"
       ]
     }
