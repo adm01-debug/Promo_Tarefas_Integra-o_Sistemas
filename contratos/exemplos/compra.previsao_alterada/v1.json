@@ -1,0 +1,30 @@
+{
+  "tipo": "compra.previsao_alterada",
+  "versao": 1,
+  "valido": {
+    "ids": {
+      "supply_pedido_compra_id": "compra-1"
+    },
+    "dados": {
+      "previsao_chegada": "2027-01-20T12:00:00Z",
+      "alterada_em": "2027-01-12T13:00:00Z",
+      "revisao": 2,
+      "previsao_anterior": "2027-01-15T12:00:00Z",
+      "compra_numero": "OC-1",
+      "motivo": "Fornecedor atrasou a produção"
+    }
+  },
+  "invalido": {
+    "ids": {
+      "supply_pedido_compra_id": "compra-1"
+    },
+    "dados": {
+      "previsao_chegada": "2027-01-20T12:00:00Z",
+      "alterada_em": "2027-01-12T13:00:00Z",
+      "previsao_anterior": "2027-01-15T12:00:00Z",
+      "compra_numero": "OC-1",
+      "motivo": "Fornecedor atrasou a produção"
+    }
+  },
+  "por_que_invalido": "dados.revisao: sem ela, dois avisos fora de ordem deixam valendo a data velha"
+}

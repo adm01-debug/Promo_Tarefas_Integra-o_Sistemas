@@ -209,7 +209,7 @@
     },
     "edge/_shared/promo-tarefas": {
       "destino": "supabase/functions/_shared/promo-tarefas",
-      "hash": "df46af27f7449e70a44763fa375ca462c7bbf3366bade1b7f826b8663c2bf960",
+      "hash": "3938588d4a1cbb982013e7c7cb637327a710d14ccfa71054734494bba1ba9e73",
       "arquivos": {
         "api.ts": "3580c8b752bf56c98e890f7dfb6ca99a841453c6e58f829a7dbb72880f46ada5",
         "assinatura.compativel.test.ts": "c8c9b11787eb89cd1a0a6feb87b350ccb90a23fc435779f4de732d221048c3b2",
@@ -222,7 +222,7 @@
         "contrato.receptor.test.ts": "ca0bccb083ae9424eb731f6ae83e7709d32064cffc7aea238ee302e793d23cf0",
         "contrato.test.ts": "e09dbbb1919743094a31773a247844c45d65a0f175162da7dcae79fc566a47b3",
         "contrato.ts": "bb2284bf7d80e8fcfc09470c6f247949e7bc0f33d5c7c1ef1ae3ba3872d4b312",
-        "contratos.gerado.ts": "a790cb0c73c913c2db7902d0baf25cd8696affe20ab43c343399d3062498d9ec",
+        "contratos.gerado.ts": "3008695b32f3aa3620bd93c58f533b4f42e87bda71035cbb7cf58cb218d6eee9",
         "despachante-cron.test.ts": "8378ee55af43f21ff3bb9ac916294ec80285aee2c443fc2c6bb77340403d60f8",
         "despachante-segredo-destino.test.ts": "3c46b068ba3ad076a6796f868671815fbcfe6510078d255f95bfdc0bb0494f3a",
         "envelope.test.ts": "b53629c48dbcc72606cf2a4726680ac5a221a9295394dfc99d5efa59ae76e6f1",
