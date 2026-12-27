@@ -37,12 +37,13 @@ Nas funções muda só o registro de contratos. Muda:
 | Site, Singu e Champions | Subir os arquivos antes de ligar `exigir`: em `exigir`, a 0.23.0 e a 0.23.1 recusam o contrato novo e o campo novo. Em `off` ou `avisar`, aceitam os dois |
 | Pessoas que já estão no espelho | O nome chega no próximo aviso do DP sobre cada uma. Para vir de uma vez, o DP reenvia `colaborador.atualizado` |
 
-## 0.23.3: ordem dos avisos, ciclo do lead e contrato desligado
+## 0.23.3: ordem dos avisos, chave por remetente, ciclo do lead e contrato desligado
 
 - **banco, modelo de tarefas:** se o aviso que conclui chegar antes do que abre, a tarefa não nasce para ficar aberta para sempre. Decide a **hora do fato**, não a de chegada: fim de antes não engole a tarefa, e fim atrasado não fecha a que nasceu depois dele;
 - **função `tarefas-inbox`:** passa a mandar a hora do fato junto dos dados (`_ocorrido_em`). Banco antigo só guarda o campo. Função antiga com banco novo: tudo como antes. A melhora só vale com os dois na 0.23.3;
 - **banco, modelo de eventos:** aviso que esperou um destino e foi republicado sai com a hora do fato, e não a da republicação; `contratos_produzidos` ganha `ativo`, com quem e quando mudou, e `eventos_contrato_ativar(tipo, ativo, quem)`. Todo contrato já gravado fica ligado;
-- registro de contratos: `lead.fila.alterada` (Singu -> Champions), `lead.repassado` (Champions -> Singu), `lead.dados.corrigidos` (site -> Singu); `lead.atribuido` passa a ser do Singu e ganha o repasse;
+- **chave por remetente:** a porta passa a saber quem mandou. Cada sistema que envia ganha a própria variável em quem recebe, `PROMO_EVENTOS_DE_<SISTEMA>` (nomes em `sistemas`, no registro de contratos), e só entra com o que ele publica. `acesso.provisionar` e `acesso.revogar` **só entram com a chave do Departamento Pessoal**; o banco confere de novo;
+- registro de contratos: `fornecedor.cadastro.alterado` (Singu -> Finance); `lead.fila.alterada` (Singu -> Champions), `lead.repassado` (Champions -> Singu), `lead.dados.corrigidos` (site -> Singu); `lead.atribuido` passa a ser do Singu e ganha o repasse;
 - regras R-03 e R-04 com os avisos novos. A semente não reescreve o que já foi carregado: quem já semeou o Champions ajusta as duas na tela;
 - `scripts/check-publicador.mjs`: reprova se dois sistemas publicarem o mesmo aviso de lead.
 
@@ -50,7 +51,16 @@ Nas funções muda só o registro de contratos. Muda:
 |---|---|
 | Quem já vai aplicar os modelos da 0.23.2 (Finance, Gifts, Supply, Zapp) | Aplicar os desta versão no lugar: trazem tudo da 0.23.2. Ordem: acessos, eventos, tarefas, semente |
 | Banco só com eventos | Quem publica aviso que abre ou fecha tarefa em outro sistema (Singu, por exemplo): aplicar o modelo de eventos, pela hora na republicação. Os demais, só se forem usar o `ativo` do contrato |
+| Quem usa o módulo de tarefas ou recebe acesso do DP | Cadastrar `PROMO_EVENTOS_DE_DP` **antes** de aplicar o modelo de tarefas desta versão, com as funções novas no ar. Sem ela, ou com função antiga, o acesso que o DP mandar é recusado e fica na fila dele |
 | Singu, Champions e Zapp | Subir os arquivos antes de ligar `exigir`: as versões anteriores recusam os contratos e campos novos nesse modo |
+
+### Trocar a chave comum pela chave de cada um
+
+1. Em quem recebe: subir as funções desta versão e cadastrar `PROMO_EVENTOS_DE_<SISTEMA>` com uma chave **nova** para cada remetente. A comum (`PROMO_EVENTOS_WEBHOOK_SECRETS`, `PROMO_TAREFAS_WEBHOOK_SECRETS`) segue valendo, menos para `acesso.*`.
+2. Em cada remetente: pôr a chave nova no cofre, no lugar da comum daquele destino.
+3. Todos trocados: `PROMO_EVENTOS_REMETENTE=exigir` em quem recebe, e apagar a comum.
+
+A mesma chave em dois sistemas não identifica nenhum e vale como comum. Recusas: `403 tipo_de_outro_sistema`, `403 remetente_nao_identificado`, `403 remetente_desconhecido`.
 
 ## Três regras
 
