@@ -2571,6 +2571,119 @@
       ]
     }
   },
+  "material.preparado@1": {
+    "obrigatorios": [
+      "material.preparado.dados",
+      "material.preparado.dados.arquivos",
+      "material.preparado.dados.arquivos[].bytes",
+      "material.preparado.dados.arquivos[].mime",
+      "material.preparado.dados.arquivos[].nome",
+      "material.preparado.dados.arquivos[].ref",
+      "material.preparado.dados.arquivos[].sha256",
+      "material.preparado.dados.preparado_em",
+      "material.preparado.dados.tipo",
+      "material.preparado.dados.titulo",
+      "material.preparado.ids",
+      "material.preparado.ids.dp_colaborador_id",
+      "material.preparado.ids.gifts_envio_id",
+      "material.preparado.ids.gifts_material_id",
+      "material.preparado.ids.singu_contato_id",
+      "material.preparado.ids.singu_empresa_id"
+    ],
+    "propriedades": [
+      "material.preparado.dados",
+      "material.preparado.dados.arquivos",
+      "material.preparado.dados.arquivos[].bytes",
+      "material.preparado.dados.arquivos[].mime",
+      "material.preparado.dados.arquivos[].nome",
+      "material.preparado.dados.arquivos[].ref",
+      "material.preparado.dados.arquivos[].sha256",
+      "material.preparado.dados.mensagem",
+      "material.preparado.dados.preparado_em",
+      "material.preparado.dados.tipo",
+      "material.preparado.dados.titulo",
+      "material.preparado.ids",
+      "material.preparado.ids.dp_colaborador_id",
+      "material.preparado.ids.gifts_envio_id",
+      "material.preparado.ids.gifts_material_id",
+      "material.preparado.ids.gifts_orcamento_id",
+      "material.preparado.ids.singu_contato_id",
+      "material.preparado.ids.singu_empresa_id"
+    ],
+    "enums": {
+      "material.preparado.dados.arquivos[].mime": [
+        "application/pdf",
+        "image/jpeg",
+        "image/png",
+        "image/webp"
+      ],
+      "material.preparado.dados.tipo": [
+        "imagem_magic_up",
+        "revista"
+      ]
+    }
+  },
+  "material.envio_solicitado@1": {
+    "obrigatorios": [
+      "material.envio_solicitado.dados",
+      "material.envio_solicitado.dados.arquivos",
+      "material.envio_solicitado.dados.arquivos[].bytes",
+      "material.envio_solicitado.dados.arquivos[].mime",
+      "material.envio_solicitado.dados.arquivos[].nome",
+      "material.envio_solicitado.dados.arquivos[].ref",
+      "material.envio_solicitado.dados.arquivos[].sha256",
+      "material.envio_solicitado.dados.canal",
+      "material.envio_solicitado.dados.solicitado_em",
+      "material.envio_solicitado.dados.tentativa",
+      "material.envio_solicitado.dados.tipo",
+      "material.envio_solicitado.dados.titulo",
+      "material.envio_solicitado.ids",
+      "material.envio_solicitado.ids.dp_colaborador_id",
+      "material.envio_solicitado.ids.gifts_envio_id",
+      "material.envio_solicitado.ids.gifts_material_id",
+      "material.envio_solicitado.ids.singu_contato_id",
+      "material.envio_solicitado.ids.singu_empresa_id"
+    ],
+    "propriedades": [
+      "material.envio_solicitado.dados",
+      "material.envio_solicitado.dados.arquivos",
+      "material.envio_solicitado.dados.arquivos[].bytes",
+      "material.envio_solicitado.dados.arquivos[].mime",
+      "material.envio_solicitado.dados.arquivos[].nome",
+      "material.envio_solicitado.dados.arquivos[].ref",
+      "material.envio_solicitado.dados.arquivos[].sha256",
+      "material.envio_solicitado.dados.canal",
+      "material.envio_solicitado.dados.mensagem",
+      "material.envio_solicitado.dados.solicitado_em",
+      "material.envio_solicitado.dados.tentativa",
+      "material.envio_solicitado.dados.tipo",
+      "material.envio_solicitado.dados.titulo",
+      "material.envio_solicitado.ids",
+      "material.envio_solicitado.ids.champions_oportunidade_id",
+      "material.envio_solicitado.ids.dp_colaborador_id",
+      "material.envio_solicitado.ids.gifts_envio_id",
+      "material.envio_solicitado.ids.gifts_material_id",
+      "material.envio_solicitado.ids.gifts_orcamento_id",
+      "material.envio_solicitado.ids.singu_contato_id",
+      "material.envio_solicitado.ids.singu_empresa_id"
+    ],
+    "enums": {
+      "material.envio_solicitado.dados.arquivos[].mime": [
+        "application/pdf",
+        "image/jpeg",
+        "image/png",
+        "image/webp"
+      ],
+      "material.envio_solicitado.dados.canal": [
+        "email",
+        "whatsapp"
+      ],
+      "material.envio_solicitado.dados.tipo": [
+        "imagem_magic_up",
+        "revista"
+      ]
+    }
+  },
   "mensagem.status@1": {
     "obrigatorios": [
       "mensagem.status.dados",
