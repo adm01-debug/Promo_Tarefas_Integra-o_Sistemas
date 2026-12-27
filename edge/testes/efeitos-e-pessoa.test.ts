@@ -152,7 +152,7 @@ Deno.test('desligado editado depois continua fora; aviso velho não derruba quem
 Deno.test('papel: vale o fato mais novo, chegue na ordem que chegar', async () => {
   const acesso = (tipo: string, dia: string, extra: Record<string, unknown> = {}) => q(
     `select public.tarefas_processar_acesso(gen_random_uuid(), $1, 'dp', $2::jsonb, 'dp') as r`,
-    ['acesso.' + tipo, JSON.stringify({ dp_colaborador_id: ANA, sistema: 'finance', perfil: 'fiscal', _ocorrido_em: `2027-01-${dia}T12:00:00Z`, ...extra })])
+    ['acesso.' + tipo, JSON.stringify({ dp_colaborador_id: ANA, sistema: 'finance', perfil: 'fiscal', vigencia: { inicio: '2026-12-01T00:00:00Z' }, _ocorrido_em: `2027-01-${dia}T12:00:00Z`, ...extra })])
     .then((r) => r[0].r.aplicado ?? r[0].r.revogados);
   await zerar();
   await q(`delete from public.acesso_papeis`);
@@ -160,7 +160,7 @@ Deno.test('papel: vale o fato mais novo, chegue na ordem que chegar', async () =
   assertEquals([await acesso('revogar', '01'), await papeis(ANA)], [0, ['fiscal']], 'retirada velha não derruba a liberação nova');
   assertEquals([await acesso('revogar', '04'), await acesso('provisionar', '03'), await papeis(ANA)], [1, false, []], 'liberação velha não religa');
   assertEquals([await acesso('provisionar', '05'), await papeis(ANA)], [true, ['fiscal']]);
-  assertEquals([await acesso('provisionar', '02', { vigencia: { fim: '2027-01-03T00:00:00Z' } }), await papeis(ANA)], [false, ['fiscal']]);
+  assertEquals([await acesso('provisionar', '02', { vigencia: { inicio: '2026-12-01T00:00:00Z', fim: '2027-01-03T00:00:00Z' } }), await papeis(ANA)], [false, ['fiscal']]);
   assertEquals((await q(`select valido_ate from public.acesso_papeis where papel = 'fiscal'`))[0].valido_ate, null, 'a vigência nova fica');
   // A retirada chega antes de o papel existir aqui: de um papel, e do sistema inteiro.
   await q(`delete from public.acesso_papeis`);
