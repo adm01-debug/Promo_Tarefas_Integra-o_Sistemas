@@ -2461,7 +2461,9 @@
     ],
     "propriedades": [
       "lead.consentimento.retirado.dados",
+      "lead.consentimento.retirado.dados.comprovado_por",
       "lead.consentimento.retirado.dados.origem_sistema",
+      "lead.consentimento.retirado.dados.pediu_apagamento",
       "lead.consentimento.retirado.dados.retirado_em",
       "lead.consentimento.retirado.ids",
       "lead.consentimento.retirado.ids.lead_captado_id",
@@ -2469,6 +2471,10 @@
       "lead.consentimento.retirado.ids.singu_lead_id"
     ],
     "enums": {
+      "lead.consentimento.retirado.dados.comprovado_por": [
+        "email",
+        "telefone"
+      ],
       "lead.consentimento.retirado.dados.origem_sistema": [
         "fuxico",
         "hello",

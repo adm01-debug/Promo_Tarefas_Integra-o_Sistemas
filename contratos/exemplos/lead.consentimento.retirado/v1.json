@@ -7,7 +7,9 @@
     },
     "dados": {
       "retirado_em": "2027-01-11T13:00:00Z",
-      "origem_sistema": "site"
+      "origem_sistema": "site",
+      "comprovado_por": "email",
+      "pediu_apagamento": true
     }
   },
   "invalido": {
