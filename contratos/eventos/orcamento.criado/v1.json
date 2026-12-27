@@ -84,6 +84,32 @@
               },
               "valor_unitario": {
                 "type": "number"
+              },
+              "gravacao_externa": {
+                "type": "boolean",
+                "description": "0.23.4: true = o fornecedor entrega o item com todas as gravacoes prontas; o Champions repassa com o mesmo nome no pedido.formalizado v2"
+              },
+              "personalizacoes": {
+                "type": "array",
+                "description": "0.23.4: como em pedido.formalizado v2, uma linha por gravacao",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "tecnica": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "local": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "gravacao_externa": {
+                      "type": "boolean",
+                      "description": "true = esta gravacao ja vem feita pelo fornecedor"
+                    }
+                  },
+                  "additionalProperties": true
+                }
               }
             },
             "additionalProperties": true

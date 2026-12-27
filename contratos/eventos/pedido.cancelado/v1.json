@@ -63,8 +63,11 @@
           "minLength": 1
         },
         "custo_incorrido": {
-          "type": "number",
-          "description": "quanto ja foi gasto; 0 quando nada foi gasto, nunca ausente"
+          "type": [
+            "number",
+            "null"
+          ],
+          "description": "quanto ja foi gasto. 0 so quando se sabe que nada foi gasto; null (0.23.4) = quem mandou nao sabe, e cada setor informa o seu. Nunca ausente, e null nunca e zero"
         },
         "destino_do_sinal": {
           "type": "string",

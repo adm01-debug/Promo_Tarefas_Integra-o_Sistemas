@@ -203,10 +203,9 @@ $$;
 -- expediente das 08:00 às 18:00 de segunda a sexta, feriado pula para o próximo
 -- dia útil. Começar fora do expediente conta a partir da próxima abertura.
 --
--- Degradação prevista: com o espelho de feriados VAZIO a função devolve
--- `p_inicio + p_horas` em horas corridas, nunca null. Sem o calendário do DP não
--- há como contar hora útil, e um prazo errado em hora útil é pior que um prazo
--- corrido explícito — a tarefa nasce com prazo de qualquer jeito (hoje nasce sem).
+-- Expediente único do dono (27/12/2026): segunda a sexta, 8h às 18h, sem feriado, em todo sistema.
+-- Até a 0.23.3, com o espelho de feriados vazio, isto virava hora corrida e o prazo vencia de
+-- madrugada ou no domingo. Agora só falta o feriado, até o calendário do DP chegar.
 create or replace function public.tarefas_prazo_horas_uteis(
   p_inicio timestamptz,
   p_horas numeric
@@ -234,10 +233,6 @@ begin
   if p_horas <= 0 then
     return p_inicio;
   end if;
-  if not exists (select 1 from public.tarefa_feriados f where f.removido_em is null) then
-    return p_inicio + (p_horas * interval '1 hour');
-  end if;
-
   v_local := p_inicio at time zone c_fuso;
   v_resta := p_horas;
 
@@ -265,8 +260,8 @@ end;
 $$;
 
 -- Horas uteis entre dois instantes: o inverso de tarefas_prazo_horas_uteis, na
--- MESMA regua (fuso, expediente 08:00-18:00, seg-sex, feriados do espelho) e com a
--- mesma degradacao (espelho vazio = horas corridas). As constantes repetem as de
+-- MESMA regua (fuso, expediente 08:00-18:00, seg-sex, feriados do espelho).
+-- As constantes repetem as de
 -- cima de proposito; o teste de ida e volta (edge/testes/ponte.test.ts) cobra que
 -- horas_uteis_entre(t, prazo_horas_uteis(t, h)) = h, entao as duas nao se separam.
 -- fim <= inicio devolve 0 (concluiu antes do prazo = no prazo); null ou +-infinity
@@ -300,10 +295,6 @@ begin
   if v_fim::date - v_ini::date > 4000 then
     raise exception 'horas_uteis_entre_longe_demais: % a %', p_inicio, p_fim using errcode = '22023';
   end if;
-  if not exists (select 1 from public.tarefa_feriados f where f.removido_em is null) then
-    return extract(epoch from (p_fim - p_inicio)) / 3600;
-  end if;
-
   return coalesce((
     select sum(greatest(0, extract(epoch from (least(v_fim, g.dia + c_fecha) - greatest(v_ini, g.dia + c_abre))) / 3600))
       from (select d::date as dia from generate_series(v_ini::date, v_fim::date, interval '1 day') as d) g
@@ -327,7 +318,7 @@ grant execute on function public.tarefas_horas_uteis_entre(timestamptz, timestam
 -- `horasUteis.ts` (tela e edge) e são PURAS: a lista de feriados, a janela de
 -- expediente e o fuso entram por parâmetro; nenhuma lê tabela nem relógio. Por
 -- isso não precisam de SECURITY DEFINER. Lista vazia = só o fim de semana não é
--- útil (aqui NÃO existe a degradação "espelho vazio = horas corridas" de
+-- útil (a mesma régua, desde a 0.23.4, de
 -- `tarefas_prazo_horas_uteis`, que continua valendo só para o prazo da tarefa).
 --
 -- Os feriados do sistema vêm de `tarefas_feriados_do_espelho(uf, cidade)`:

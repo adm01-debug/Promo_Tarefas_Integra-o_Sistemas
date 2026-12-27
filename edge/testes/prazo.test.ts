@@ -4,7 +4,7 @@
  *
  * A régua é a da Parte 5.11: fuso America/Sao_Paulo, expediente 08:00–18:00 de
  * segunda a sexta, feriado do espelho `tarefa_feriados` pula para o próximo dia
- * útil, e espelho vazio devolve horas corridas (degradação prevista, nunca null).
+ * útil, e com o espelho vazio só o feriado passa despercebido (0.23.4).
  */
 import pg from 'npm:pg@8.13.1';
 import { assert, assertEquals, assertRejects } from 'jsr:@std/assert@1';
@@ -76,10 +76,10 @@ Deno.test('aceite: sexta 17:00 + 8 h úteis com a segunda feriada cai na terça 
   assertEquals(await prazo('2026-12-18 17:00-03', 8), '2026-12-21 15:00');
 });
 
-Deno.test('aceite (c): espelho de feriados vazio devolve horas corridas, nunca null', async () => {
+Deno.test('sem calendário de feriados, conta o expediente do mesmo jeito: só o feriado passa despercebido (0.23.4)', async () => {
   await semCalendario();
-  assertEquals(await prazo('2026-12-24 17:00-03', 8), '2026-12-25 01:00');   // 17:00 + 8 h corridas
-  assertEquals(await prazo('2026-12-19 10:00-03', 2), '2026-12-19 12:00');   // sábado também corre
+  assertEquals(await prazo('2026-12-24 17:00-03', 8), '2026-12-25 15:00');   // o Natal ainda não chegou do DP
+  assertEquals(await prazo('2026-12-19 10:00-03', 2), '2026-12-21 10:00');   // sábado não corre
 });
 
 Deno.test('começar fora do expediente conta da próxima abertura', async () => {

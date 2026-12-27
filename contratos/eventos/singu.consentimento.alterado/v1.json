@@ -60,7 +60,7 @@
             "contato_comercial",
             "todas"
           ],
-          "description": "marketing = campanha e divulgacao; contato_comercial = isso e tambem o vendedor procurar a pessoa (0.23.2, e o que o formulario do site pede); todas = nem mensagem de pedido em andamento"
+          "description": "marketing = campanha e divulgacao; contato_comercial = tudo o que e comercial: campanha, oferta, lembrete de orcamento, pesquisa, retomada de contato e o vendedor procurar a pessoa (e o que o formulario do site pede). Nestas duas, mensagem do pedido em andamento (entrega, aprovacao de arte, cobranca) continua. todas = nem essa"
         },
         "alterado_em": {
           "type": "string",

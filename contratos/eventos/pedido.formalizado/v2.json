@@ -472,7 +472,7 @@
               },
               "gravacao_externa": {
                 "type": "boolean",
-                "description": "true = gravada pelo fornecedor"
+                "description": "true = TODAS as gravacoes do item sao do fornecedor: o Supply leva personalizacoes na ordem de compra e ninguem abre O.S. de gravacao na Promo. Ausente = a Promo grava ao menos uma; na mistura vem ausente, e quem diz qual e de quem e personalizacoes[].gravacao_externa. Terceiro contratado pela Promo nao entra aqui: Design ou Supply decidem depois"
               },
               "quantidade": {
                 "type": "number",
@@ -523,6 +523,10 @@
                       "type": "number",
                       "minimum": 0,
                       "description": "pecas com esta gravacao"
+                    },
+                    "gravacao_externa": {
+                      "type": "boolean",
+                      "description": "0.23.4: true = esta gravacao ja vem feita pelo fornecedor. Ausente = a Promo faz"
                     }
                   },
                   "additionalProperties": false

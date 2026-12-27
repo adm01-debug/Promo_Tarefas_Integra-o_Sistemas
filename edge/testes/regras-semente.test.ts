@@ -39,7 +39,7 @@ async function zerar() {
   await q(`truncate public.tarefa_eventos, public.tarefa_checklist, public.tarefa_papeis_vagos, public.tarefas, public.regras_tarefa,
                     public.tarefa_colunas, public.tarefa_quadros, public.tarefa_inbox, public.acesso_usuario, public.acesso_papeis,
                     public.tarefa_carteira, public.tarefa_ferias, public.tarefa_feriados, public.tarefa_rodizio_posicao restart identity cascade`);
-  // Um feriado qualquer liga a régua de horas úteis (espelho vazio = horas corridas).
+  // Um feriado qualquer, para a régua de horas úteis ter o que pular.
   await q(`insert into public.tarefa_feriados (data, nome, origem) values ('2027-12-25', 'Natal', 'nacional')`);
 }
 
