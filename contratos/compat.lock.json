@@ -3956,7 +3956,8 @@
       "ferias.aprovada.ids.dp_colaborador_id",
       "ferias.aprovada.ids.dp_empresa_id",
       "ferias.aprovada.ids.dp_ferias_id",
-      "ferias.aprovada.ids.dp_periodo_aquisitivo_id"
+      "ferias.aprovada.ids.dp_periodo_aquisitivo_id",
+      "ferias.aprovada.ids.dp_substituto_id"
     ],
     "enums": {
       "ferias.aprovada.dados.status": [
@@ -4000,7 +4001,8 @@
       "ferias.iniciada.ids.dp_colaborador_id",
       "ferias.iniciada.ids.dp_empresa_id",
       "ferias.iniciada.ids.dp_ferias_id",
-      "ferias.iniciada.ids.dp_periodo_aquisitivo_id"
+      "ferias.iniciada.ids.dp_periodo_aquisitivo_id",
+      "ferias.iniciada.ids.dp_substituto_id"
     ],
     "enums": {
       "ferias.iniciada.dados.status": [
@@ -4132,7 +4134,8 @@
       "ferias.alterada.ids.dp_colaborador_id",
       "ferias.alterada.ids.dp_empresa_id",
       "ferias.alterada.ids.dp_ferias_id",
-      "ferias.alterada.ids.dp_periodo_aquisitivo_id"
+      "ferias.alterada.ids.dp_periodo_aquisitivo_id",
+      "ferias.alterada.ids.dp_substituto_id"
     ],
     "enums": {
       "ferias.alterada.dados.status": [
