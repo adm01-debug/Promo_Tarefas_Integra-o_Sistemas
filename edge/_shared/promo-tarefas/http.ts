@@ -69,10 +69,11 @@ export async function lerPostAssinado(
     corpo: texto,
     agoraMs,
   });
-  // Uma chave em dois sistemas não identifica nenhum: vale como chave comum.
+  // Chave em dois sistemas, ou que também está na lista comum, não identifica ninguém: vale como
+  // comum. Sem isso, cadastrar a comum no lugar da chave do DP deixaria qualquer um passar por ele.
   const donos: string[] = [];
   for (const [nome, chaves] of Object.entries(remetentes)) if ((await conferir(chaves)).ok) donos.push(nome);
-  const remetente = donos.length === 1 ? donos[0] : null;
+  const remetente = donos.length === 1 && !(await conferir(segredos)).ok ? donos[0] : null;
   const conferida = await conferir([...segredos, ...Object.values(remetentes).flat()]);
   if (!conferida.ok) {
     // sem segredo é erro de configuração do sistema, não do remetente

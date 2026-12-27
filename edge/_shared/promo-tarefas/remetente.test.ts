@@ -90,6 +90,18 @@ Deno.test('a mesma chave em dois sistemas não identifica nenhum, e sistema fora
   assertEquals(await mandar(estranho['tarefas-inbox'], 'k', 'compra.emitida'), '403 remetente_desconhecido');
 });
 
+Deno.test('a chave comum cadastrada por engano como a do DP não faz ninguém passar por ele', async () => {
+  for (const porta of PORTAS) {
+    for (const dp of [[COMUM], [COMUM, 'nova-do-dp']]) {
+      const p = portas({ remetentes: { dp } });
+      assertEquals(await mandar(p[porta], COMUM, 'acesso.provisionar', 'dp'), '403 remetente_nao_identificado', porta);
+      assertEquals(p.chegou.length, 0);
+      assertEquals(await mandar(p[porta], COMUM, 'compra.emitida'), 200, 'o resto segue como chave comum');
+      if (dp.length > 1) assertEquals(await mandar(p[porta], 'nova-do-dp', 'acesso.provisionar'), 200, 'a nova, só do DP, identifica');
+    }
+  }
+});
+
 Deno.test('o banco recebe quem mandou, e só nos papéis de acesso usa a função nova', async () => {
   const chamadas: Array<[string, unknown]> = [];
   const banco = criarBancoSupabase({ rpc: (fn, args) => { chamadas.push([fn, args.p_remetente]); return Promise.resolve({ data: {}, error: null }); } });
