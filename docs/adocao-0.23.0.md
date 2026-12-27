@@ -20,6 +20,20 @@ O código das funções é **idêntico** nas duas. A 0.23.1 muda:
 | Champions, Loggi e Departamento Pessoal | Só antes de ligar `exigir`: em `exigir`, a 0.23.0 recusa o que não conhece |
 | Zapp, que copia as telas | Recebe os rótulos e o teto na próxima subida |
 
+## 0.23.2: nome da pessoa e administrador
+
+O código das funções é **idêntico** ao da 0.23.1. Muda:
+
+- **banco, modelo de acessos:** `acesso_usuario` ganha `nome`, e entra `acesso_colegas_do_time()`, que devolve os colegas do time com nome. Quem já tinha uma função com esse nome (Supply) passa a ter a do kit;
+- **banco, modelo de tarefas:** o aviso `colaborador.*` do DP grava o nome (o social, se houver). O administrador do módulo, papel `admin` ou `*` no sistema `tarefa`, configura regra, robô e modelo de aviso de qualquer time. Aprovar texto de aviso continua só com quem o dono listar;
+- telas: sem lista de colegas do sistema, o painel da tarefa usa a do time, e o comentário mostra o nome em vez de "Colega".
+
+| Situação | O que fazer |
+|---|---|
+| Banco com a parte de acessos e de tarefas (Finance, Gifts, Supply, Zapp e, no futuro, Estoki e Champions) | Uma migration nova com os dois modelos, nesta ordem: acessos, tarefas. Quem tem ajuste próprio por cima (Supply) repete o ajuste no fim |
+| Banco só com eventos | Nada |
+| Pessoas que já estão no espelho | O nome chega no próximo aviso do DP sobre cada uma. Para vir de uma vez, o DP reenvia `colaborador.atualizado` |
+
 ## Três regras
 
 1. **Deixe `PROMO_EVENTOS_CONTRATO` em `off` ou `avisar`** até os sistemas que enviam para você terem subido. Em `exigir`, cópia antiga recusa `pedido.formalizado@2` e os contratos novos.

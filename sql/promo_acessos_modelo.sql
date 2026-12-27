@@ -35,6 +35,7 @@ create table if not exists public.acesso_usuario (
   user_id         uuid unique,                            -- espelho canonico de auth_user_id
   colaborador_id  uuid unique,                            -- pessoa (DP V3)
   dp_colaborador_id uuid unique,                          -- nome canonico da pessoa no E027
+  nome            text,                                   -- nome social, ou o de cadastro (DP V3, 0.23.2)
   email           text not null default '',
   ativo           boolean not null default true,
   valido_ate      timestamptz,
@@ -57,6 +58,7 @@ begin
   execute 'alter table public.acesso_usuario add column if not exists user_id uuid';
   execute 'alter table public.acesso_usuario add column if not exists auth_user_id uuid';
   execute 'alter table public.acesso_usuario add column if not exists dp_colaborador_id uuid';
+  execute 'alter table public.acesso_usuario add column if not exists nome text';
   execute 'alter table public.acesso_usuario add column if not exists departamento_id text';
   execute 'alter table public.acesso_usuario add column if not exists time_id text';
   execute 'alter table public.acesso_usuario add column if not exists chefe_id uuid';
@@ -416,6 +418,26 @@ create policy acesso_usuario_ler_time on public.acesso_usuario
   using (
     time_id is not null and time_id = public.acesso_meu_time_id()
   );
+
+-- Colegas do meu time, com nome, para a tela citar e mostrar quem e quem (0.23.2). Vale
+-- tambem para o sistema que fecha a leitura da tabela a so a propria linha. O drop e porque
+-- `create or replace` nao muda as colunas devolvidas (o Supply ja tinha uma, sem o nome).
+drop function if exists public.acesso_colegas_do_time();
+create function public.acesso_colegas_do_time()
+returns table (colaborador_id uuid, nome text, email text, cargo_id text, departamento_id text)
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select u.colaborador_id, u.nome, u.email, u.cargo_id, u.departamento_id
+    from public.acesso_usuario u
+   where u.ativo
+     and u.time_id is not null
+     and u.time_id = public.acesso_meu_time_id()
+$$;
+revoke all on function public.acesso_colegas_do_time() from public, anon;
+grant execute on function public.acesso_colegas_do_time() to authenticated, service_role;
 
 -- O app atualiza apenas contato proprio (email/apelido do perfil); ativo, papel,
 -- chefe e time sao do DP.
