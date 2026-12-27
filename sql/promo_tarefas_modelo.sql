@@ -2046,7 +2046,7 @@ begin
     chefe_id = excluded.chefe_id, cargo_id = excluded.cargo_id, situacao = excluded.situacao,
     dp_atualizado_em = excluded.dp_atualizado_em, atualizado_em = now();
   return jsonb_strip_nulls(jsonb_build_object('colaborador_id', v_id, 'aplicado', true,
-    'login', public.acesso_ligar_login(v_id),
+    'login', (select l from public.acesso_ligar_login(v_id) l where l = 'ligado'),   -- o que falta não vai a quem mandou
     'aviso', case when v_time is null and coalesce(p_dados->>'departamento_id', p_dados->>'departamento') is not null
                   then 'departamento_sem_de_para' end));
 end;
