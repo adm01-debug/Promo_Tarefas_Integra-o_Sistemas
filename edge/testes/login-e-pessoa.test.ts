@@ -57,7 +57,7 @@ Deno.test('nasce desligado, e só liga com o domínio e com quem conferiu que o 
   await zerar();
   await novoLogin(conta(ANA), email('ana'));
   const r = await evento('colaborador.criado', ficha(ANA, 'ana'));
-  assertEquals([r.aplicado.login, await loginDe(ANA)], ['email_fora_da_empresa', null]);
+  assertEquals(['login' in r.aplicado, await situacao(ANA), await loginDe(ANA)], [false, 'email_fora_da_empresa', null]);
   await assertRejects(() => automatico(true, [], 'Fulano'), Error, 'acesso_login_config_trava');
   await assertRejects(() => automatico(true, ['empresa.invalid'], ' '), Error, 'acesso_login_config_trava');
   await automatico(false, ['empresa.invalid'], 'Fulano');
@@ -71,7 +71,7 @@ Deno.test('sem dúvida nenhuma, liga na hora do aviso, e também quando o login 
   await novoLogin(conta(ANA), ' ANA@empresa.invalid');
   assertEquals([(await evento('colaborador.criado', ficha(ANA, 'ana'))).aplicado.login, await loginDe(ANA)], ['ligado', conta(ANA)]);
   assertEquals((await como(conta(ANA), `select public.acesso_meu_colaborador_id() as eu`))[0].eu, ANA);
-  assertEquals((await evento('colaborador.criado', ficha(BIA, 'bia'))).aplicado.login, 'sem_login_com_este_email');
+  assertEquals([(await evento('colaborador.criado', ficha(BIA, 'bia'))).aplicado.login, await situacao(BIA)], [undefined, 'sem_login_com_este_email']);
   await novoLogin(conta(BIA), email('bia'));
   await q(`select public.tarefas_robos_rodar(10)`);
   assertEquals(await loginDe(BIA), conta(BIA));
