@@ -437,7 +437,10 @@ begin
           nullif(current_setting('promo_eventos.remetente', true), ''))
   on conflict (evento_id) do nothing;
   v_novo := found;
-  if v_novo then
+  -- O gatilho da caixa ja tratou o aviso na hora. Se falhou, nao repete no mesmo instante (0.23.3): o
+  -- tratador rodaria duas vezes a cada falha. Volta por eventos_reprocessar_erros.
+  if v_novo and (p_processar is not null
+                 or not exists (select 1 from public.evento_inbox_erros x where x.evento_id = p_evento_id)) then
     begin
       perform public.evento_inbox_processar(p_evento_id, p_processar);
     exception when others then

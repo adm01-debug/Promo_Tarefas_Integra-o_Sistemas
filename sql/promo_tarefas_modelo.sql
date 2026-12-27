@@ -2673,7 +2673,7 @@ grant execute on function public.tarefas_trata_tipo(text) to service_role;
 -- Efeito de um aviso que falhou sem derrubar os outros (0.23.3). `efeito`: cadastro, papeis,
 -- solicitada, criar:<regra>, concluir:<regra>, robo:<robo>. Parado = resolvido_em nulo.
 create table if not exists public.tarefa_inbox_erros (
-  evento_id    uuid not null references public.tarefa_inbox(evento_id),
+  evento_id    uuid not null references public.tarefa_inbox(evento_id) on delete cascade,
   efeito       text not null,
   erro         text not null,
   tentativas   int not null default 1,

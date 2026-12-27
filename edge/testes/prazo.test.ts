@@ -172,7 +172,7 @@ Deno.test('data pronta no evento (prazo_campo) vence o SLA da regra', async () =
 
 Deno.test('calendario.feriado.criado espelha o dia e calendario.feriado.removido tira', async () => {
   await semCalendario();
-  await q('truncate public.tarefa_inbox');
+  await q('truncate public.tarefa_inbox cascade');
   await processar('30000000-0000-4000-8000-00000000000a', 'calendario.feriado.criado',
     { data: '2027-04-21', nome: 'Tiradentes', origem: 'nacional' });
   assertEquals((await q<{ nome: string; origem: string }>(
