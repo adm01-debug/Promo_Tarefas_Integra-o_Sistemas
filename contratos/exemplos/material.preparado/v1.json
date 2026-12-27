@@ -22,7 +22,11 @@
           "sha256": "0000000000000000000000000000000000000000000000000000000000000000"
         }
       ],
-      "preparado_em": "2027-01-11T13:00:00Z"
+      "preparado_em": "2027-01-11T13:00:00Z",
+      "canais": [
+        "whatsapp",
+        "email"
+      ]
     }
   },
   "invalido": {
@@ -46,7 +50,11 @@
           "sha256": "0000000000000000000000000000000000000000000000000000000000000000"
         }
       ],
-      "preparado_em": "2027-01-11T13:00:00Z"
+      "preparado_em": "2027-01-11T13:00:00Z",
+      "canais": [
+        "whatsapp",
+        "email"
+      ]
     }
   },
   "por_que_invalido": "dados.arquivos[0].ref: regra do dono, nada por link publico; o arquivo vai so por referencia interna"

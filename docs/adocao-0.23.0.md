@@ -50,6 +50,8 @@ A pessoa nasce no Departamento Pessoal; o login, em cada sistema. Sem ligar os d
 
 Para ligar o automático num sistema, nesta ordem: as pessoas reais do DP já entraram; alguém conferiu que **o cadastro de login daquele sistema é fechado** (Supabase, Authentication, "Allow new users to sign up" desligado, e nenhum provedor social aberto); então `select acesso_login_configurar(true, '{promobrindes.com.br}', '<quem conferiu>', '<quem mudou>')`. Com o cadastro aberto, quem criasse um login com o e-mail de outra pessoa herdaria os papéis dela.
 
+**Material para o cliente** (imagem do Magic Up, revista): `material.preparado` (Gifts -> Champions, com os canais que o vendedor escolheu) e `material.envio_solicitado` (Champions -> Zapp, um por canal, também para orçamento). O resultado é o `mensagem.status` que já existe, com `origem_registro_id` = `champions_envio_id` (e o `gifts_envio_id`, para o Gifts). Arquivo só por referência interna; link é recusado na porta. SMS fora até o dono aprovar o gasto. O validador de contratos passa a conferir `pattern` e `maxLength`.
+
 O primeiro administrador de acessos de cada sistema é ligado pelo próprio sistema (`service_role`), com o sim do dono.
 
 ## 0.23.3: ordem dos avisos, chave por remetente, ciclo do lead e contrato desligado

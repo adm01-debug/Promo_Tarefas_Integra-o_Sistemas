@@ -1,8 +1,8 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "promo-tarefas/contratos/eventos/material.preparado/v1",
-  "title": "O vendedor separou uma imagem ou revista para um cliente",
-  "description": "Do Gifts para o Champions, que registra na oportunidade e pergunta ao vendedor por onde mandar. Nada foi enviado ainda: por isso nao ha canal aqui. O Gifts nunca manda direto ao cliente. Os arquivos ficam disponiveis para busca por 7 dias.",
+  "title": "O vendedor mandou uma imagem ou revista para um cliente",
+  "description": "Do Gifts para o Champions, que registra e pede o envio ao Zapp (material.envio_solicitado, um por canal). O Gifts nunca manda direto ao cliente. Isto e o pedido: quem confirma que saiu e o mensagem.status do Zapp. Orcamento nao usa este aviso: usa orcamento.enviado. Os arquivos ficam disponiveis para busca por 7 dias.",
   "type": "object",
   "required": [
     "ids",
@@ -23,7 +23,7 @@
         "gifts_envio_id": {
           "type": "string",
           "format": "uuid",
-          "description": "nasce no Gifts e vai ate o fim; volta em mensagem.status como origem_registro_id"
+          "description": "id deste material separado para este cliente; volta em mensagem.status"
         },
         "gifts_material_id": {
           "type": "string",
@@ -47,6 +47,11 @@
           "type": "string",
           "minLength": 1,
           "description": "so para mostrar junto do orcamento. Material que sai DENTRO do envio do orcamento nao usa este contrato"
+        },
+        "champions_cadencia_id": {
+          "type": "string",
+          "minLength": 1,
+          "description": "cadencia de follow-up escolhida pelo vendedor entre as do Champions; ausente = a padrao, como no orcamento.enviado"
         }
       },
       "additionalProperties": false
@@ -76,12 +81,24 @@
           "type": "string",
           "minLength": 1,
           "maxLength": 1000,
-          "description": "texto do vendedor; ele pode mudar no Champions"
+          "description": "texto do vendedor"
+        },
+        "canais": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "string",
+            "enum": [
+              "whatsapp",
+              "email"
+            ]
+          },
+          "description": "escolhidos pelo vendedor na tela de envio. Com eles, o Champions repassa ao Zapp sem perguntar de novo; sem eles, pergunta. SMS fica fora ate o dono aprovar o gasto"
         },
         "arquivos": {
           "type": "array",
           "minItems": 1,
-          "description": "de 1 a 10; juntos ate 20 MB (limite do e-mail)",
+          "description": "de 1 a 10; ate 16 MB cada um (limite do WhatsApp no Zapp) e 18 MB juntos (limite do e-mail)",
           "items": {
             "type": "object",
             "required": [
@@ -95,7 +112,7 @@
               "ref": {
                 "type": "string",
                 "maxLength": 500,
-                "pattern": "^gifts:[A-Za-z0-9_-]+/[A-Za-z0-9_./-]+$",
+                "pattern": "^gifts:(?!.*[.][.])[A-Za-z0-9_-]+/[A-Za-z0-9_./-]+$",
                 "description": "referencia interna do Gifts (gifts:<bucket>/<caminho>). Nunca um endereco: link e recusado aqui na porta. Quem envia busca o arquivo na funcao material-arquivo do Gifts, servidor a servidor, com a propria chave"
               },
               "nome": {

@@ -931,9 +931,10 @@
       "evento_matriz": 0,
       "dono": "Promo_Champions_V2.1",
       "destinos": [
-        "Zapp_Web_V2"
+        "Zapp_Web_V2",
+        "Singu_V2 (prova de que o envio existe, antes de entregar telefone ou e-mail ao Zapp)"
       ],
-      "chave_negocio": "material:{gifts_envio_id}:{canal}:{tentativa}",
+      "chave_negocio": "envio:{champions_envio_id}",
       "schema": "contratos/eventos/material.envio_solicitado/v1.json"
     },
     {
@@ -943,7 +944,7 @@
       "dono": "Zapp_Web_V2 (WhatsApp, SMS e o e-mail que ele envia) e Fuxico_V2 (e-mail)",
       "destinos": [
         "o sistema que pediu o envio (Promo_Champions_V2.1, Promo_Gifts_V4, Promo_Supply_V2, Promo_Finance_V2, Loggi_Flow_V2, Lalamove_V2); de material.envio_solicitado: Promo_Champions_V2.1 e Promo_Gifts_V4",
-        "Singu_V2 (so situacao descadastro)"
+        "Singu_V2 (situacao descadastro, e o envio de orcamento, com gifts_orcamento_id)"
       ],
       "chave_negocio": "mensagem:{mensagem_id}:{situacao}",
       "schema": "contratos/eventos/mensagem.status/v1.json"

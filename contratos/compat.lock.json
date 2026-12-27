@@ -2598,11 +2598,13 @@
       "material.preparado.dados.arquivos[].nome",
       "material.preparado.dados.arquivos[].ref",
       "material.preparado.dados.arquivos[].sha256",
+      "material.preparado.dados.canais",
       "material.preparado.dados.mensagem",
       "material.preparado.dados.preparado_em",
       "material.preparado.dados.tipo",
       "material.preparado.dados.titulo",
       "material.preparado.ids",
+      "material.preparado.ids.champions_cadencia_id",
       "material.preparado.ids.dp_colaborador_id",
       "material.preparado.ids.gifts_envio_id",
       "material.preparado.ids.gifts_material_id",
@@ -2616,6 +2618,10 @@
         "image/jpeg",
         "image/png",
         "image/webp"
+      ],
+      "material.preparado.dados.canais[]": [
+        "email",
+        "whatsapp"
       ],
       "material.preparado.dados.tipo": [
         "imagem_magic_up",
@@ -2634,13 +2640,11 @@
       "material.envio_solicitado.dados.arquivos[].sha256",
       "material.envio_solicitado.dados.canal",
       "material.envio_solicitado.dados.solicitado_em",
-      "material.envio_solicitado.dados.tentativa",
       "material.envio_solicitado.dados.tipo",
       "material.envio_solicitado.dados.titulo",
       "material.envio_solicitado.ids",
+      "material.envio_solicitado.ids.champions_envio_id",
       "material.envio_solicitado.ids.dp_colaborador_id",
-      "material.envio_solicitado.ids.gifts_envio_id",
-      "material.envio_solicitado.ids.gifts_material_id",
       "material.envio_solicitado.ids.singu_contato_id",
       "material.envio_solicitado.ids.singu_empresa_id"
     ],
@@ -2655,11 +2659,12 @@
       "material.envio_solicitado.dados.canal",
       "material.envio_solicitado.dados.mensagem",
       "material.envio_solicitado.dados.solicitado_em",
-      "material.envio_solicitado.dados.tentativa",
       "material.envio_solicitado.dados.tipo",
       "material.envio_solicitado.dados.titulo",
       "material.envio_solicitado.ids",
+      "material.envio_solicitado.ids.champions_envio_id",
       "material.envio_solicitado.ids.champions_oportunidade_id",
+      "material.envio_solicitado.ids.champions_orcamento_id",
       "material.envio_solicitado.ids.dp_colaborador_id",
       "material.envio_solicitado.ids.gifts_envio_id",
       "material.envio_solicitado.ids.gifts_material_id",
@@ -2680,6 +2685,7 @@
       ],
       "material.envio_solicitado.dados.tipo": [
         "imagem_magic_up",
+        "orcamento",
         "revista"
       ]
     }
@@ -2706,6 +2712,7 @@
       "mensagem.status.ids",
       "mensagem.status.ids.champions_cadencia_id",
       "mensagem.status.ids.champions_pedido_id",
+      "mensagem.status.ids.gifts_envio_id",
       "mensagem.status.ids.gifts_orcamento_id",
       "mensagem.status.ids.mensagem_id",
       "mensagem.status.ids.origem_registro_id",
@@ -2728,9 +2735,11 @@
         "bloqueado",
         "caixa_cheia",
         "canal_desligado",
+        "contato_sem_canal",
         "destino_invalido",
         "erro_do_provedor",
-        "sem_consentimento"
+        "sem_consentimento",
+        "vendedor_sem_conta"
       ],
       "mensagem.status.dados.origem_sistema": [
         "champions",
@@ -3947,7 +3956,8 @@
       "ferias.aprovada.ids.dp_colaborador_id",
       "ferias.aprovada.ids.dp_empresa_id",
       "ferias.aprovada.ids.dp_ferias_id",
-      "ferias.aprovada.ids.dp_periodo_aquisitivo_id"
+      "ferias.aprovada.ids.dp_periodo_aquisitivo_id",
+      "ferias.aprovada.ids.dp_substituto_id"
     ],
     "enums": {
       "ferias.aprovada.dados.status": [
@@ -3991,7 +4001,8 @@
       "ferias.iniciada.ids.dp_colaborador_id",
       "ferias.iniciada.ids.dp_empresa_id",
       "ferias.iniciada.ids.dp_ferias_id",
-      "ferias.iniciada.ids.dp_periodo_aquisitivo_id"
+      "ferias.iniciada.ids.dp_periodo_aquisitivo_id",
+      "ferias.iniciada.ids.dp_substituto_id"
     ],
     "enums": {
       "ferias.iniciada.dados.status": [
@@ -4123,7 +4134,8 @@
       "ferias.alterada.ids.dp_colaborador_id",
       "ferias.alterada.ids.dp_empresa_id",
       "ferias.alterada.ids.dp_ferias_id",
-      "ferias.alterada.ids.dp_periodo_aquisitivo_id"
+      "ferias.alterada.ids.dp_periodo_aquisitivo_id",
+      "ferias.alterada.ids.dp_substituto_id"
     ],
     "enums": {
       "ferias.alterada.dados.status": [

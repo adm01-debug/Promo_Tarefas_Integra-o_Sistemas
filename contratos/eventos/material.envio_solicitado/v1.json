@@ -1,8 +1,8 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "promo-tarefas/contratos/eventos/material.envio_solicitado/v1",
-  "title": "O vendedor escolheu por onde mandar o material ao cliente",
-  "description": "Do Champions para o Zapp. Um aviso por canal: o vendedor pode mandar por WhatsApp agora e por e-mail depois. O resultado volta em mensagem.status, com origem_registro_id = gifts_envio_id e origem_sistema = champions; nao ha evento proprio de resultado. SMS fica fora ate o dono aprovar o gasto. Contato sem o canal: falhou, destino_invalido. Sem consentimento: falhou, sem_consentimento.",
+  "title": "Mande este material ao cliente por este canal",
+  "description": "Do Champions para o Zapp, um aviso por canal, sem perguntar de novo ao vendedor o que ele ja escolheu no Gifts. Vale para imagem, revista e orcamento. O texto e o titulo daqui valem sobre os do aviso de origem. O resultado volta em mensagem.status, com origem_registro_id = champions_envio_id e origem_sistema = champions; nao ha evento proprio de resultado. No e-mail so existem enviada e falhou. SMS fica fora ate o dono aprovar o gasto.",
   "type": "object",
   "required": [
     "ids",
@@ -13,17 +13,21 @@
     "ids": {
       "type": "object",
       "required": [
-        "gifts_envio_id",
-        "gifts_material_id",
+        "champions_envio_id",
         "singu_empresa_id",
         "singu_contato_id",
         "dp_colaborador_id"
       ],
       "properties": {
+        "champions_envio_id": {
+          "type": "string",
+          "format": "uuid",
+          "description": "um por canal e por clique; aviso repetido nao envia de novo, devolve o resultado ja gravado. Volta em mensagem.status como origem_registro_id"
+        },
         "gifts_envio_id": {
           "type": "string",
           "format": "uuid",
-          "description": "nasce no Gifts e vai ate o fim; volta em mensagem.status como origem_registro_id"
+          "description": "o do material.preparado, quando o material veio do Gifts; volta em mensagem.status"
         },
         "gifts_material_id": {
           "type": "string",
@@ -41,16 +45,21 @@
         "dp_colaborador_id": {
           "type": "string",
           "minLength": 1,
-          "description": "vendedor"
+          "description": "vendedor; diz por qual WhatsApp ou conta de e-mail sai"
         },
         "gifts_orcamento_id": {
           "type": "string",
           "minLength": 1,
-          "description": "so para mostrar junto do orcamento. Material que sai DENTRO do envio do orcamento nao usa este contrato"
+          "description": "quando o orcamento veio do Gifts, ou para mostrar o material junto dele"
         },
         "champions_oportunidade_id": {
           "type": "string",
           "minLength": 1
+        },
+        "champions_orcamento_id": {
+          "type": "string",
+          "minLength": 1,
+          "description": "sempre que tipo = orcamento; o PDF e um arquivo so, champions:quote-pdfs/<caminho>"
         }
       },
       "additionalProperties": false
@@ -61,7 +70,6 @@
         "tipo",
         "titulo",
         "canal",
-        "tentativa",
         "arquivos",
         "solicitado_em"
       ],
@@ -70,7 +78,8 @@
           "type": "string",
           "enum": [
             "imagem_magic_up",
-            "revista"
+            "revista",
+            "orcamento"
           ]
         },
         "titulo": {
@@ -91,15 +100,10 @@
             "email"
           ]
         },
-        "tentativa": {
-          "type": "integer",
-          "minimum": 1,
-          "description": "1 na primeira vez; soma 1 quando o vendedor manda de novo pelo mesmo canal"
-        },
         "arquivos": {
           "type": "array",
           "minItems": 1,
-          "description": "de 1 a 10; juntos ate 20 MB (limite do e-mail)",
+          "description": "de 1 a 10; ate 16 MB cada um (limite do WhatsApp no Zapp) e 18 MB juntos (limite do e-mail)",
           "items": {
             "type": "object",
             "required": [
@@ -113,8 +117,8 @@
               "ref": {
                 "type": "string",
                 "maxLength": 500,
-                "pattern": "^gifts:[A-Za-z0-9_-]+/[A-Za-z0-9_./-]+$",
-                "description": "referencia interna do Gifts (gifts:<bucket>/<caminho>). Nunca um endereco: link e recusado aqui na porta. Quem envia busca o arquivo na funcao material-arquivo do Gifts, servidor a servidor, com a propria chave"
+                "pattern": "^(gifts|champions):(?!.*[.][.])[A-Za-z0-9_-]+/[A-Za-z0-9_./-]+$",
+                "description": "referencia interna do sistema dono do arquivo (<sistema>:<bucket>/<caminho>). Nunca um endereco: link e recusado aqui na porta. Quem envia busca o arquivo na funcao do dono, servidor a servidor, com a propria chave"
               },
               "nome": {
                 "type": "string",
