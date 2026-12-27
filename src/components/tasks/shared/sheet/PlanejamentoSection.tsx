@@ -79,17 +79,20 @@ export function PlanejamentoSection({
 
       <div className="grid gap-3 sm:grid-cols-2">
         <div data-testid="planejamento-prazo" className="rounded-lg border border-border/70 bg-input/30 p-3">
-          <Label className="text-xs text-muted-foreground">Até quando concluir</Label>
+          {/* FP-7: o botão é nomeado pelo rótulo + o valor, para o leitor de
+              tela distinguir o prazo do lembrete quando caem no mesmo dia. */}
+          <Label id="planejamento-prazo-rotulo" className="text-xs text-muted-foreground">Até quando concluir</Label>
           <div className="mt-1.5 flex items-center gap-2">
             <Popover>
               <PopoverTrigger asChild>
                 <Button
                   variant="outline"
                   data-testid="sheet-prazo"
+                  aria-labelledby="planejamento-prazo-rotulo sheet-prazo-valor"
                   className="h-10 min-w-0 flex-1 justify-start border-border/70 bg-background/60 font-normal"
                 >
                   <CalendarIcon className="mr-2 h-4 w-4 shrink-0" />
-                  <span className="truncate">
+                  <span id="sheet-prazo-valor" className="truncate">
                     {(prazoIso && formatPlanejamentoDate(prazoIso)) || 'Sem prazo'}
                   </span>
                 </Button>
@@ -120,7 +123,7 @@ export function PlanejamentoSection({
         </div>
 
         <div data-testid="planejamento-lembrete" className="rounded-lg border border-border/70 bg-input/30 p-3">
-          <Label className="text-xs text-muted-foreground">Quando avisar você</Label>
+          <Label id="planejamento-lembrete-rotulo" className="text-xs text-muted-foreground">Quando avisar você</Label>
           {lembreteElegivel ? (
             <div className="mt-1.5 flex items-center gap-2">
               <Popover>
@@ -128,13 +131,14 @@ export function PlanejamentoSection({
                   <Button
                     variant="outline"
                     data-testid="sheet-alarme"
+                    aria-labelledby="planejamento-lembrete-rotulo sheet-alarme-valor"
                     autoFocus={focoAviso}
                     className="h-10 min-w-0 flex-1 justify-start border-border/70 bg-background/60 font-normal"
                   >
                     {avisadoEm && avisoDia
                       ? <BellRing className="mr-2 h-4 w-4 shrink-0 text-destructive" />
                       : <CalendarIcon className="mr-2 h-4 w-4 shrink-0" />}
-                    <span className="truncate">
+                    <span id="sheet-alarme-valor" className="truncate">
                       {(avisoIso && formatPlanejamentoDate(avisoIso)) || 'Sem alarme'}
                     </span>
                   </Button>

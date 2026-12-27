@@ -209,7 +209,8 @@ export interface FonteDeRobos {
   /** Passos de uma execução, na ordem em que rodaram. */
   passos(execucaoId: string): Promise<LinhaPasso[]>;
   /** Modelos de aviso que a ação `avisar` pode usar (ativos e aprovados). */
-  modelosAviso(): Promise<ModeloAviso[]>;
+  /** `sistema` restringe aos modelos aprovados para aquele sistema (DI-4). */
+  modelosAviso(sistema?: string): Promise<ModeloAviso[]>;
   /** Se o usuário de agora configura os robôs deste time. */
   podeConfigurar(timeId: string): Promise<boolean>;
 }
@@ -287,14 +288,16 @@ export function criarFonteDeRobos(supabase: ClienteSupabase): FonteDeRobos {
       return (data ?? []) as LinhaPasso[];
     },
 
-    async modelosAviso() {
+    async modelosAviso(sistema) {
       // Modelo não aprovado é recusado pela RPC ao salvar: nem entra na lista.
-      const { data, error } = await supabase
+      let q = supabase
         .from(TABELA_MODELOS)
         .select(COLUNAS_MODELOS)
         .eq('ativo', true)
-        .not('aprovado_em', 'is', null)
-        .order('nome');
+        .not('aprovado_em', 'is', null);
+      // A aprovação é do dono de UM sistema: não oferecer texto aprovado para outro.
+      if (sistema) q = q.eq('sistema', sistema);
+      const { data, error } = await q.order('nome');
       if (error) throw error;
       return (data ?? []) as ModeloAviso[];
     },

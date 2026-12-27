@@ -197,6 +197,11 @@ export function TasksBoardMode({
         } else if (decisao.reason === 'limite_por_pessoa') {
           // A-05: teto por pessoa do QUADRO (não o pessoal de 3).
           toast.error(`Limite do quadro: ${limitePorPessoa} em andamento por pessoa. Conclua um antes.`);
+        } else if (decisao.reason === 'invalid_transition') {
+          // QLA-5: a máquina recusa (concluída só reabre para "A fazer"; o que
+          // está em "Fazendo" não volta para a entrada). Sem aviso o cartão só
+          // voltava à origem e parecia defeito do quadro.
+          toast.error('Movimento não permitido: uma tarefa concluída só volta para A fazer, e a que está em Fazendo não volta para a Caixa de entrada.');
         } else {
           return;
         }
@@ -412,6 +417,8 @@ export function TasksBoardMode({
               items={porColuna[coluna.id] ?? []}
               isLoading={isLoading}
               doingCount={doingTotal}
+              quadroDeTime={limitePorPessoa !== undefined}
+              totalNaColuna={((porColunaCompleta ?? porColuna)[coluna.id] ?? []).length}
               dragSourceColunaId={dragSourceColunaId}
               dragDisabled={dragDesligado}
               pressaoArrasto={pressaoArrasto}

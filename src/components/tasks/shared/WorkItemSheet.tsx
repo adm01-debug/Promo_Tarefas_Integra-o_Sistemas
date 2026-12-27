@@ -25,7 +25,7 @@ import { PriorityPill } from './PriorityPill';
 import { ContactAvatar } from './ContactAvatar';
 import { openContactChat } from '../../../hospedeiro/useSendProduct';
 import { useNarrowViewport } from './pointerMedia';
-import { comporLocal, diaLocal, horaLocal, mesmoInstante } from './localDateTime';
+import { comporLocal, diaLocal, horaLocal } from './localDateTime';
 import { aceitaLembrete, MOTIVO_SEM_LEMBRETE } from './cardActions';
 import { PlanejamentoSection } from './sheet/PlanejamentoSection';
 import { formatCriadaEm } from './sheet/planejamento';
@@ -68,6 +68,33 @@ const PONTO_PRIORIDADE: Record<Priority, string> = {
 function compor(dia: string | null, hora: string): string | null {
   return dia ? comporLocal(dia, hora) : null;
 }
+
+/**
+ * FP-3: mesmo minuto? A tela só guarda `HH:mm`; o banco pode ter segundos (preset
+ * "Em 1h", Adiar). Comparar o instante exato marcava alteração que ninguém fez e
+ * reenviava um lembrete vencido ao salvar outro campo.
+ */
+function mesmoMinuto(a: string | null, b: string | null): boolean {
+  if (a === null || b === null) return a === b;
+  return Math.floor(new Date(a).getTime() / 60_000) === Math.floor(new Date(b).getTime() / 60_000);
+}
+
+/**
+ * FP-4: campos editados e ainda não salvos de uma tarefa. Só entra o que difere
+ * do item, para não sobrescrever o que mudou no banco enquanto o rascunho esperava.
+ */
+type Rascunho = Partial<{
+  title: string;
+  description: string;
+  prioridade: Priority;
+  contactId: string;
+  status: WorkItemStatus;
+  motivo: string;
+  dia: string | null;
+  hora: string;
+  alarmeDia: string | null;
+  alarmeHora: string;
+}>;
 
 /**
  * Etapa 65: espelha o cálculo de `snooze` do hook só para o Sheet refletir o
@@ -126,15 +153,37 @@ export function WorkItemSheet(props: SheetProps) {
   const [confirmandoId, setConfirmandoId] = useState<string | null>(null);
   const confirmando = item !== null && confirmandoId === item.id;
   const aoDescartarConfirmadoRef = useRef<(() => void) | null>(null);
+  // FP-6: onde estava o foco quando a confirmação abriu, para devolvê-lo ao
+  // "Continuar editando".
+  const focoAntesRef = useRef<HTMLElement | null>(null);
+  // FP-4: no painel não modal, clicar em outro cartão troca o item e desmonta o
+  // formulário. O rascunho de cada tarefa fica aqui até salvar ou descartar, e
+  // volta quando a tarefa é reaberta.
+  const rascunhosRef = useRef(new Map<string, Rascunho>());
 
   const sincronizarMudanca = useCallback((mudou: boolean) => {
     alteradoRef.current = mudou;
   }, []);
 
+  const guardarRascunho = useCallback((id: string, rascunho: Rascunho | null) => {
+    if (rascunho) rascunhosRef.current.set(id, rascunho);
+    else rascunhosRef.current.delete(id);
+  }, []);
+
   const pedirConfirmacao = useCallback((aoDescartar?: () => void) => {
     aoDescartarConfirmadoRef.current = aoDescartar ?? null;
+    focoAntesRef.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     setConfirmandoId(item?.id ?? null);
   }, [item?.id]);
+
+  /** FP-6: fecha a pergunta e devolve o foco ao campo de onde ela saiu. */
+  const continuarEditando = useCallback(() => {
+    setConfirmandoId(null);
+    const foco = focoAntesRef.current;
+    focoAntesRef.current = null;
+    // O formulário só deixa de ser `inert` no próximo render.
+    window.setTimeout(() => foco?.focus?.(), 0);
+  }, []);
 
   /** Etapa 144: fecha e devolve o foco ao card da tarefa na lista/quadro. */
   const fecharDevolvendoFoco = useCallback(() => {
@@ -150,6 +199,7 @@ export function WorkItemSheet(props: SheetProps) {
 
   const descartar = useCallback(() => {
     setConfirmandoId(null);
+    if (item) rascunhosRef.current.delete(item.id);
     const aoDescartar = aoDescartarConfirmadoRef.current;
     aoDescartarConfirmadoRef.current = null;
     if (aoDescartar) {
@@ -157,7 +207,7 @@ export function WorkItemSheet(props: SheetProps) {
       return;
     }
     fecharDevolvendoFoco();
-  }, [fecharDevolvendoFoco]);
+  }, [item, fecharDevolvendoFoco]);
 
   /** Etapa 144: F6 alterna painel ↔ lista/quadro só no painel lateral.
    *  No bottom sheet modal, a armadilha de foco do Radix permanece dona do F6. */
@@ -210,6 +260,12 @@ export function WorkItemSheet(props: SheetProps) {
             : `overflow-y-auto ${classeDeLargura(expandido)}`
         }
         onEscapeKeyDown={(event) => {
+          if (confirmando) {
+            // FP-6: com a pergunta aberta, o Esc responde "Continuar editando".
+            event.preventDefault();
+            continuarEditando();
+            return;
+          }
           if (alteradoRef.current) {
             // Etapa 143: com edição pendente o Esc não fecha — pede confirmação.
             event.preventDefault();
@@ -246,6 +302,9 @@ export function WorkItemSheet(props: SheetProps) {
             onOpenChange={onOpenChange}
             onMudouChange={sincronizarMudanca}
             onPedirConfirmacao={pedirConfirmacao}
+            rascunho={rascunhosRef.current.get(item.id)}
+            onRascunho={guardarRascunho}
+            bloqueado={confirmando}
             expandido={expandido}
             onAlternarExpansao={() => {
               // Etapa 146: alterna e grava a preferência (D11).
@@ -262,12 +321,13 @@ export function WorkItemSheet(props: SheetProps) {
             role="alertdialog"
             aria-modal="true"
             aria-labelledby="sheet-descartar-titulo"
+            aria-describedby="sheet-descartar-texto"
             className="absolute inset-0 z-20 flex flex-col items-center justify-center gap-3 bg-background/95 p-6 text-center"
           >
             <p id="sheet-descartar-titulo" className="text-sm font-semibold">
               Descartar alterações?
             </p>
-            <p className="text-2xs text-muted-foreground">
+            <p id="sheet-descartar-texto" className="text-2xs text-muted-foreground">
               As alterações não salvas serão perdidas.
             </p>
             <div className="flex flex-wrap items-center justify-center gap-2">
@@ -275,7 +335,8 @@ export function WorkItemSheet(props: SheetProps) {
                 type="button"
                 variant="outline"
                 data-testid="sheet-descartar-continuar"
-                onClick={() => setConfirmandoId(null)}
+                autoFocus
+                onClick={continuarEditando}
                 className="h-10"
               >
                 Continuar editando
@@ -305,6 +366,11 @@ type FormProps = Omit<SheetProps, 'item' | 'open'> & {
   onMudouChange: (mudou: boolean) => void;
   /** Etapa 143: ações destrutivas/terminais não descartam rascunho em silêncio. */
   onPedirConfirmacao: (aoDescartar?: () => void) => void;
+  /** FP-4: rascunho guardado desta tarefa (campos editados e não salvos). */
+  rascunho?: Rascunho;
+  onRascunho: (id: string, rascunho: Rascunho | null) => void;
+  /** FP-6: com a confirmação de descarte aberta, o formulário fica `inert`. */
+  bloqueado: boolean;
 };
 
 function Formulario({
@@ -322,28 +388,41 @@ function Formulario({
   onAlternarExpansao,
   onMudouChange,
   onPedirConfirmacao,
+  rascunho,
+  onRascunho,
+  bloqueado,
 }: FormProps) {
   const temPainel = !!painelDaFonte();
-  const [title, setTitle] = useState(item.title);
-  const [description, setDescription] = useState(item.description ?? '');
-  const [prioridade, setPrioridade] = useState<Priority>(item.priority);
-  const [contactId, setContactId] = useState<string>(item.contact_id ?? '');
+  // FP-4: o que foi editado antes de trocar de tarefa volta por cima do item.
+  const r = rascunho ?? {};
+  const [title, setTitle] = useState(r.title ?? item.title);
+  const [description, setDescription] = useState(r.description ?? item.description ?? '');
+  const [prioridade, setPrioridade] = useState<Priority>(r.prioridade ?? item.priority);
+  const [contactId, setContactId] = useState<string>(r.contactId ?? item.contact_id ?? '');
   // Etapa 28 (B2): quem abre o Sheet pelo portão do Aguardando (DnD/kebab) já
   // entra com o estado em "Aguardando", para o campo de motivo aparecer pedido.
   const [status, setStatus] = useState<WorkItemStatus>(
-    focusField === 'waiting_reason' ? 'waiting' : item.status
+    focusField === 'waiting_reason' ? 'waiting' : (r.status ?? item.status)
   );
-  const [motivo, setMotivo] = useState(item.waiting_reason ?? '');
-  const [dia, setDia] = useState<string | null>(item.due_date ? diaLocal(item.due_date) : null);
-  const [hora, setHora] = useState(item.due_date ? horaLocal(item.due_date) : '');
+  const [motivo, setMotivo] = useState(r.motivo ?? item.waiting_reason ?? '');
+  const [dia, setDia] = useState<string | null>(
+    r.dia !== undefined ? r.dia : item.due_date ? diaLocal(item.due_date) : null
+  );
+  const [hora, setHora] = useState(r.hora ?? (item.due_date ? horaLocal(item.due_date) : ''));
   const [alarmeDia, setAlarmeDia] = useState<string | null>(
-    item.remind_at ? diaLocal(item.remind_at) : null
+    r.alarmeDia !== undefined ? r.alarmeDia : item.remind_at ? diaLocal(item.remind_at) : null
   );
-  const [alarmeHora, setAlarmeHora] = useState(item.remind_at ? horaLocal(item.remind_at) : '09:00');
+  const [alarmeHora, setAlarmeHora] = useState(
+    r.alarmeHora ?? (item.remind_at ? horaLocal(item.remind_at) : '09:00')
+  );
+  // FP-5: "Adiar" e "Remover" gravam na hora, mas a prop `item` é uma cópia que
+  // não acompanha a gravação. A base do lembrete acompanha o que já foi gravado,
+  // para o formulário não acusar "Alterações não salvas" nem regravar.
+  const [baseRemind, setBaseRemind] = useState<string | null>(item.remind_at);
   // Etapa 65: o "Avisado em" some quando o "Adiar" rearma o alarme — `snooze`
   // zera `notified_at` no banco, mas a prop `item` não é reconstruída no Sheet.
   const [avisadoEm, setAvisadoEm] = useState<string | null>(item.notified_at);
-  const [mostraDescricao, setMostraDescricao] = useState(Boolean(item.description));
+  const [mostraDescricao, setMostraDescricao] = useState(Boolean(r.description ?? item.description));
   const [erro, setErro] = useState<string | null>(null);
   // R2-MOD-051: o Salvar espera a escrita terminar. Enquanto isso o botão fica
   // travado (state) e o guarda síncrono (ref) fecha a porta de um duplo envio.
@@ -369,12 +448,12 @@ function Formulario({
       (contactId || null) !== item.contact_id ||
       status !== item.status ||
       (motivo || null) !== (item.waiting_reason ?? null) ||
-      !mesmoInstante(due, item.due_date) ||
-      !mesmoInstante(remind, item.remind_at)
+      !mesmoMinuto(due, item.due_date) ||
+      !mesmoMinuto(remind, baseRemind)
     );
   }, [
     title, description, prioridade, contactId, status, motivo,
-    dia, hora, alarmeDia, alarmeHora, item,
+    dia, hora, alarmeDia, alarmeHora, item, baseRemind,
   ]);
 
   // Etapa 143: mantém o guarda do painel em sincronia com o rascunho.
@@ -382,12 +461,39 @@ function Formulario({
     onMudouChange(mudou);
   }, [mudou, onMudouChange]);
 
+  // FP-4: guarda no painel só os campos editados, para trocar de tarefa sem
+  // perder o que foi digitado.
+  useEffect(() => {
+    if (!mudou) {
+      onRascunho(item.id, null);
+      return;
+    }
+    const novo: Rascunho = {};
+    if (title !== item.title) novo.title = title;
+    if ((description || null) !== (item.description ?? null)) novo.description = description;
+    if (prioridade !== item.priority) novo.prioridade = prioridade;
+    if ((contactId || null) !== item.contact_id) novo.contactId = contactId;
+    if (status !== item.status) novo.status = status;
+    if ((motivo || null) !== (item.waiting_reason ?? null)) novo.motivo = motivo;
+    if (!mesmoMinuto(compor(dia, hora), item.due_date)) { novo.dia = dia; novo.hora = hora; }
+    if (!mesmoMinuto(compor(alarmeDia, alarmeHora), baseRemind)) {
+      novo.alarmeDia = alarmeDia;
+      novo.alarmeHora = alarmeHora;
+    }
+    onRascunho(item.id, novo);
+  }, [
+    mudou, onRascunho, item, baseRemind,
+    title, description, prioridade, contactId, status, motivo,
+    dia, hora, alarmeDia, alarmeHora,
+  ]);
+
   /** Etapa 65: adia e reflete o novo alarme no Sheet. */
   function adiar(minutes: number | 'tomorrow9') {
     onSnooze(item, minutes);
     const quando = quandoAdiar(minutes);
     setAlarmeDia(diaLocal(quando.toISOString()));
     setAlarmeHora(horaLocal(quando.toISOString()));
+    setBaseRemind(quando.toISOString());
     setAvisadoEm(null);
   }
 
@@ -395,6 +501,7 @@ function Formulario({
   function removerAlarme() {
     setAlarmeDia(null);
     setAvisadoEm(null);
+    setBaseRemind(null);
     onSetReminder(item, null);
   }
 
@@ -433,8 +540,8 @@ function Formulario({
     if (prioridade !== item.priority) patch.priority = prioridade;
     if ((contactId || null) !== item.contact_id) patch.contactId = contactId || null;
     if (motivoObrigatorio && (motivo || null) !== (item.waiting_reason ?? null)) patch.waitingReason = motivo.trim();
-    if (!mesmoInstante(due, item.due_date)) patch.dueDate = due;
-    if (!mesmoInstante(remind, item.remind_at)) patch.remindAt = remind;
+    if (!mesmoMinuto(due, item.due_date)) patch.dueDate = due;
+    if (!mesmoMinuto(remind, baseRemind)) patch.remindAt = remind;
 
     // Estado é do `move` (máquina de estados); o resto vai por patch (etapa 25).
     const mudaEstado = status !== item.status;
@@ -452,12 +559,16 @@ function Formulario({
       setSalvando(false);
     }
 
+    onRascunho(item.id, null);
     onOpenChange(false);
   }
 
   return (
     <div
       className="flex flex-col gap-4 h-full"
+      // FP-6: com a confirmação de descarte por cima, os campos cobertos saem
+      // da ordem do Tab e do leitor de tela.
+      inert={bloqueado}
       // Etapa 141/142: o Ctrl+Enter salva de qualquer campo do painel (a dica
       // do rodapé aponta para cá) — o botão só recebia a tecla em foco.
       onKeyDown={(event) => {

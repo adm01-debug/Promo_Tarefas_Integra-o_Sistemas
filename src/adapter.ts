@@ -11,7 +11,7 @@
  *     ...
  *   });
  *
- * As partes opcionais (contatos, navegação, cabeçalho, log, notificações) têm
+ * As partes opcionais (contatos, navegação, atalhos, cabeçalho, log, notificações) têm
  * um padrão neutro: sem elas o módulo funciona, só não mostra o que depende
  * delas (ex.: sem `contatos`, a busca de contato fica vazia).
  */
@@ -238,6 +238,17 @@ export interface NotificacoesDoHospedeiro {
   marcarComoLida(notificationId: string): Promise<void>;
 }
 
+/**
+ * Atalhos de teclado do hospedeiro. O módulo não instala listener de teclado:
+ * quem registra as teclas é o hospedeiro, que avisa o módulo pelo evento DOM
+ * `tasks-shortcut` (`CustomEvent<{ id: string }>` em `document`; `id` como
+ * `tasks-focus-quickadd`). Sem este emissor os atalhos simplesmente não chegam.
+ */
+export interface AtalhosDoHospedeiro {
+  /** Abre o painel de ajuda dos atalhos (no Zapp: evento `show-shortcuts-help`). */
+  mostrarAjuda(): void;
+}
+
 export interface CabecalhoProps {
   title: string;
   subtitle?: string;
@@ -254,6 +265,8 @@ export interface AdaptadorTarefas {
   contatos?: ContatosDoHospedeiro;
   navegacao?: NavegacaoDoHospedeiro;
   notificacoes?: NotificacoesDoHospedeiro;
+  /** Sem ela o menu ⋮ do módulo não mostra "Atalhos de teclado". */
+  atalhos?: AtalhosDoHospedeiro;
   componentes?: { PageHeader?: ComponentType<CabecalhoProps> };
   log?: { error(...args: unknown[]): void };
   /**
@@ -302,4 +315,9 @@ export function obterAdaptadorTarefas(): AdaptadorTarefas {
 /** A-06: painel da fonte registrada, sem lançar quando não há registro (o Sheet monta sozinho em testes e no exemplo). */
 export function painelDaFonte(): FonteDoPainel | undefined {
   return atual?.fonte.painel;
+}
+
+/** Atalhos do hospedeiro registrado, sem lançar quando não há registro (o cabeçalho monta sozinho em testes). */
+export function atalhosDoHospedeiro(): AtalhosDoHospedeiro | undefined {
+  return atual?.atalhos;
 }

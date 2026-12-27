@@ -114,7 +114,10 @@ export function criarFonteDeAvisos(supabase: ClienteSupabase): FonteDeAvisos {
       let q = supabase.from(TABELA).select(COLUNAS);
       if (filtro?.sistema) q = q.eq('sistema', filtro.sistema);
       // Pendentes de aprovação primeiro: é o que trava a ação "avisar" do robô.
-      const { data, error } = await q.order('aprovado_em', { ascending: true }).order('nome');
+      // ASC no Postgres põe NULL por último; sem `nullsFirst` os pendentes iam para o fim.
+      const { data, error } = await q
+        .order('aprovado_em', { ascending: true, nullsFirst: true })
+        .order('nome');
       if (error) throw error;
       return (data ?? []) as LinhaModeloAviso[];
     },

@@ -51,25 +51,60 @@ export interface RegrasTarefaViewProps {
 }
 
 export function RegrasTarefaView({ timeId }: RegrasTarefaViewProps) {
-  const { regras, carregando, erro, salvar, desligar, apagar, salvando, removendo, ultimoErro } =
+  const { regras, carregando, erro, salvar, desligar, apagar, salvando, removendo } =
     useRegrasTarefa(timeId);
   const podeConfigurar = usePodeConfigurarRegras(timeId);
   const [editando, setEditando] = useState<LinhaRegra | null>(null);
   const [criando, setCriando] = useState(false);
   const [paraApagar, setParaApagar] = useState<LinhaRegra | null>(null);
   const [avisoApagar, setAvisoApagar] = useState<string | null>(null);
+  // Cada ação mostra o PRÓPRIO desfecho. O `ultimoErro` do hook mistura salvar e
+  // remover: um salvar ok escondia a falha de um desligar depois, e o erro de um
+  // salvar antigo aparecia no formulário de outra regra (FP-11).
+  const [erroForm, setErroForm] = useState<string | null>(null);
+  const [avisoLista, setAvisoLista] = useState<string | null>(null);
+
+  function abrirForm(regra: LinhaRegra | null) {
+    setErroForm(null);
+    if (regra) setEditando(regra);
+    else setCriando(true);
+  }
 
   async function confirmarSalvar(rascunho: Parameters<typeof salvar>[0]) {
-    const r = await salvar(rascunho);
-    if (r.ok) {
-      setCriando(false);
-      setEditando(null);
+    setErroForm(null);
+    try {
+      const r = await salvar(rascunho);
+      if (r.ok) {
+        setCriando(false);
+        setEditando(null);
+      } else {
+        setErroForm(mensagemDoMotivo(r.error));
+      }
+    } catch {
+      setErroForm(mensagemDoMotivo(undefined));
+    }
+  }
+
+  async function confirmarDesligar(id: string) {
+    setAvisoLista(null);
+    try {
+      const r = await desligar(id);
+      if (!r.ok) setAvisoLista(mensagemDoMotivo(r.error));
+    } catch {
+      setAvisoLista('Não foi possível desligar a regra.');
     }
   }
 
   async function confirmarApagar() {
     if (!paraApagar) return;
-    const r = await apagar(paraApagar.id);
+    let r: Awaited<ReturnType<typeof apagar>>;
+    try {
+      r = await apagar(paraApagar.id);
+    } catch {
+      // Erro de transporte: sem isto a promessa rejeitava sem ninguém ver (FP-11).
+      setAvisoApagar('Não foi possível apagar a regra.');
+      return;
+    }
     if (r.ok) {
       setParaApagar(null);
       setAvisoApagar(null);
@@ -105,11 +140,11 @@ export function RegrasTarefaView({ timeId }: RegrasTarefaViewProps) {
           </p>
         </div>
         {podeConfigurar && (
-          <Button onClick={() => setCriando(true)}>Nova regra</Button>
+          <Button onClick={() => abrirForm(null)}>Nova regra</Button>
         )}
       </header>
 
-      {ultimoErro && <p role="alert" className="text-sm text-destructive">{ultimoErro}</p>}
+      {avisoLista && <p role="alert" className="text-sm text-destructive">{avisoLista}</p>}
 
       {regras.length === 0 ? (
         <div className="rounded-md border border-dashed p-6 text-center">
@@ -124,7 +159,7 @@ export function RegrasTarefaView({ timeId }: RegrasTarefaViewProps) {
                 : 'Quem configura as regras deste time é o coordenador.'}
           </p>
           {podeConfigurar && (
-            <Button className="mt-3" onClick={() => setCriando(true)}>Criar a primeira regra</Button>
+            <Button className="mt-3" onClick={() => abrirForm(null)}>Criar a primeira regra</Button>
           )}
         </div>
       ) : (
@@ -145,10 +180,10 @@ export function RegrasTarefaView({ timeId }: RegrasTarefaViewProps) {
               </div>
               {podeConfigurar && (
                 <div className="flex shrink-0 gap-1">
-                  <Button variant="outline" size="sm" onClick={() => setEditando(r)}>Alterar</Button>
+                  <Button variant="outline" size="sm" onClick={() => abrirForm(r)}>Alterar</Button>
                   {r.ativa && (
                     <Button variant="ghost" size="sm" disabled={removendo}
-                            onClick={() => void desligar(r.id)}>
+                            onClick={() => void confirmarDesligar(r.id)}>
                       Desligar
                     </Button>
                   )}
@@ -167,7 +202,7 @@ export function RegrasTarefaView({ timeId }: RegrasTarefaViewProps) {
         timeId={timeId}
         aberto={criando || !!editando}
         salvando={salvando}
-        erro={ultimoErro}
+        erro={erroForm}
         onSalvar={(rascunho) => void confirmarSalvar(rascunho)}
         onFechar={() => { setCriando(false); setEditando(null); }}
       />

@@ -30,7 +30,7 @@
  *  - `hasMounted` nao faz parte da API: a flag de animacao de entrada vive em
  *    `TasksModule` (etapa 18).
  */
-import { useMemo, useEffect, useRef, useCallback } from 'react';
+import { useMemo, useEffect, useRef, useCallback, useState } from 'react';
 import { useQuery, useMutation, useQueryClient, type QueryKey } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import { undoToast } from '../../lib/undoToast';
@@ -187,6 +187,24 @@ function toItemPatch(patch: UpdatePatch): Partial<WorkItem> {
   return out;
 }
 
+/**
+ * Relógio que avança a cada `intervaloMs` (padrão 1 min). Os recortes por prazo
+ * ("Atrasadas", "Hoje") e os KPIs dependem do agora: memoizados só por `items`,
+ * congelavam com a aba aberta (o refetch sem mudança devolve a mesma referência).
+ */
+export function useAgoraPorMinuto(intervaloMs = 60_000): Date {
+  const [agora, setAgora] = useState(() => new Date());
+  useEffect(() => {
+    const id = setInterval(() => setAgora(new Date()), intervaloMs);
+    return () => clearInterval(id);
+  }, [intervaloMs]);
+  return agora;
+}
+
+/** O item com a coluna do quadro de time (só a fonte da tabela `tarefas` preenche). */
+type ItemComColuna = WorkItem & { coluna_id?: string | null };
+const colunaDoItem = (i: WorkItem): string | null => (i as ItemComColuna).coluna_id ?? null;
+
 /** Converte a linha (com contato embutido) no WorkItem do front (etapa 13). A-04: a
  *  coluna "Perdido / Cancelado" usa a mesma conversão. */
 export function toWorkItem(row: TaskRowWithContact): WorkItem {
@@ -238,6 +256,9 @@ export function useMyWorkItems(opts: UseMyWorkItemsOpts = {}) {
     // Um canal por montagem (o nome unico fica com a fonte): duas instancias
     // vivas na mesma pagina (ChatPanel + aba Tarefas) nao derrubam uma a outra.
     return fonte.assinarMudancas(profileId, () => {
+      // Com mutation otimista em voo (ex.: move em duas escritas), o refetch
+      // traria um estado intermediário; o `onSettled` dela já invalida no fim.
+      if (queryClient.isMutating({ mutationKey: ['work-items', profileId] }) > 0) return;
       queryClient.invalidateQueries({ queryKey: ['work-items', profileId] });
       // B6: o badge conta o mesmo dado, entao cai junto no mesmo canal.
       queryClient.invalidateQueries({ queryKey: ['work-items-badge', profileId] });
@@ -265,10 +286,25 @@ export function useMyWorkItems(opts: UseMyWorkItemsOpts = {}) {
     );
   };
 
-  /** Restaura exatamente o que existia antes. */
-  const rollback = (snapshot: Array<[QueryKey, WorkItem[] | undefined]>) => {
+  /** Chave das mutations otimistas: o realtime não invalida enquanto há uma em voo. */
+  const mutationKey: QueryKey = ['work-items', profileId];
+
+  /** Só a última mutation otimista a terminar refaz a leitura: o refetch no meio
+   *  de outra em voo trazia o valor do servidor por cima do otimismo dela. */
+  const invalidarSeUltima = () => {
+    if (queryClient.isMutating({ mutationKey }) <= 1) invalidate();
+  };
+
+  /**
+   * Restaura só os itens que a mutation tocou, com o valor de antes dela. Regravar
+   * a lista inteira do snapshot apagava o otimismo de outra mutation em voo.
+   */
+  const rollback = (snapshot: Array<[QueryKey, WorkItem[] | undefined]>, ids: ReadonlySet<string>) => {
     for (const [k, v] of snapshot) {
-      if (v !== undefined) queryClient.setQueryData(k, v);
+      if (v === undefined) continue;
+      const anteriores = new Map(v.filter((i) => ids.has(i.id)).map((i) => [i.id, i] as const));
+      const atual = queryClient.getQueryData<WorkItem[]>(k);
+      queryClient.setQueryData(k, atual ? atual.map((i) => anteriores.get(i.id) ?? i) : v);
     }
   };
 
@@ -342,6 +378,7 @@ export function useMyWorkItems(opts: UseMyWorkItemsOpts = {}) {
 
   // update (otimista)
   const updateMutation = useMutation({
+    mutationKey,
     mutationFn: async ({ id, patch }: { id: string; patch: UpdatePatch }) => {
       if (patch.remindAt !== undefined) assertRemindNotInPast(patch.remindAt);
       await fonte.atualizar(id, toDbPatch(patch));
@@ -352,23 +389,29 @@ export function useMyWorkItems(opts: UseMyWorkItemsOpts = {}) {
       patchCache((list) => list.map((i) => (i.id === id ? { ...i, ...itemPatch } : i)));
       return { snapshot };
     },
-    onError: (err: Error & { blocked?: string; hint?: string }, _vars, ctx) => {
-      if (ctx) rollback(ctx.snapshot);
+    onError: (err: Error & { blocked?: string; hint?: string }, vars, ctx) => {
+      if (ctx) rollback(ctx.snapshot, new Set([vars.id]));
       if (err.blocked === 'remind_in_past') toast.error('O horario do aviso ja passou');
       else if (err.hint === 'prazo_travado') toast.error('So quem criou a tarefa ou o chefe do responsavel muda o prazo');
       else toast.error('Erro ao atualizar tarefa');
     },
-    onSettled: () => invalidate(),
+    onSettled: () => invalidarSeUltima(),
   });
 
   /** Persiste a ordem das colunas de origem e destino num unico upsert (etapa 15). */
-  const persistPositions = async (item: WorkItem, to: WorkItemStatus, index: number) => {
+  const persistPositions = async (item: WorkItem, to: WorkItemStatus, index: number, colunaDestino?: string) => {
     // Derivado localmente (e nao do memo `byStatus`): manter o memo puro e o que
     // o react-compiler exige para preservar a memorizacao.
-    const cols = bucketByStatus(items);
-    const target = (cols[to] ?? []).filter((i) => i.id !== item.id);
+    // Agrupa pela coluna do quadro de time (duas colunas podem ter o mesmo
+    // status e o `index` e relativo a coluna); sem coluna, pelo status.
+    const ordenados = Object.values(bucketByStatus(items)).flat();
+    const chave = (i: WorkItem) => colunaDoItem(i) ?? i.status;
+    const chaveDestino = colunaDestino ?? to;
+    const chaveOrigem = chave(item);
+    const daChave = (k: string) => ordenados.filter((i) => i.id !== item.id && chave(i) === k);
+    const target = daChave(chaveDestino);
     target.splice(Math.max(0, Math.min(index, target.length)), 0, { ...item, status: to });
-    const source = (cols[item.status] ?? []).filter((i) => i.id !== item.id);
+    const source = chaveOrigem === chaveDestino ? [] : daChave(chaveOrigem);
 
     // `created_by` e `title` sao NOT NULL sem default no banco: o upsert precisa
     // leva-los para a linha nao esbarrar em not-null.
@@ -381,6 +424,7 @@ export function useMyWorkItems(opts: UseMyWorkItemsOpts = {}) {
 
   // move (transicao de status, otimista)
   const moveMutation = useMutation({
+    mutationKey,
     mutationFn: async ({ item, to, opts: moveOpts }: { item: WorkItem; to: WorkItemStatus; opts?: MoveOpts }) => {
       const quadroDeTime = moveOpts?.limitePorPessoa !== undefined;
       const doingCount = quadroDeTime ? 0 : countDoing(items);
@@ -404,8 +448,16 @@ export function useMyWorkItems(opts: UseMyWorkItemsOpts = {}) {
 
       await fonte.atualizar(item.id, patch);
 
-      if (moveOpts?.index !== undefined && item.status !== to) {
-        await persistPositions(item, to, moveOpts.index);
+      // Quadro de time: trocar de coluna com o mesmo status também reordena.
+      const mudouColuna = !!moveOpts?.coluna_id && moveOpts.coluna_id !== colunaDoItem(item);
+      if (moveOpts?.index !== undefined && (item.status !== to || mudouColuna)) {
+        // O status já foi gravado: falha só na ordem não desfaz o movimento
+        // (o rollback diria "não moveu" e o refetch mostraria movida).
+        try {
+          await persistPositions(item, to, moveOpts.index, moveOpts.coluna_id);
+        } catch {
+          toast.warning('Tarefa movida, mas a nova ordem não foi salva.');
+        }
       }
     },
     onMutate: async ({ item, to, opts: moveOpts }) => {
@@ -424,8 +476,8 @@ export function useMyWorkItems(opts: UseMyWorkItemsOpts = {}) {
       );
       return { snapshot };
     },
-    onError: (err: Error & { blocked?: string }, _vars, ctx) => {
-      if (ctx) rollback(ctx.snapshot);
+    onError: (err: Error & { blocked?: string }, vars, ctx) => {
+      if (ctx) rollback(ctx.snapshot, new Set([vars.item.id]));
       if (err.blocked === 'wip_full')
         toast.error('Limite de Fazendo atingido (max. 3). Conclua ou mova um item antes.');
       else if (err.blocked === 'waiting_reason_required')
@@ -441,11 +493,12 @@ export function useMyWorkItems(opts: UseMyWorkItemsOpts = {}) {
       else
         toast.error('Erro ao mover tarefa');
     },
-    onSettled: () => invalidate(),
+    onSettled: () => invalidarSeUltima(),
   });
 
   // reorder (posicao manual dentro da coluna)
   const reorderMutation = useMutation({
+    mutationKey,
     mutationFn: async (positions: Array<{ id: string; position: number }>) => {
       const byId = new Map(items.map((i) => [i.id, i]));
       const rows = positions
@@ -467,11 +520,11 @@ export function useMyWorkItems(opts: UseMyWorkItemsOpts = {}) {
       );
       return { snapshot };
     },
-    onError: (_err, _vars, ctx) => {
-      if (ctx) rollback(ctx.snapshot);
+    onError: (_err, vars, ctx) => {
+      if (ctx) rollback(ctx.snapshot, new Set(vars.map((p) => p.id)));
       toast.error('Erro ao reordenar tarefas');
     },
-    onSettled: () => invalidate(),
+    onSettled: () => invalidarSeUltima(),
   });
 
   /**
@@ -489,15 +542,22 @@ export function useMyWorkItems(opts: UseMyWorkItemsOpts = {}) {
       completed_at: item.completed_at,
       remind_at: item.remind_at,
       notified_at: item.notified_at,
+      // A transição zera o motivo fora de `waiting`; sem repô-lo, o undo de uma
+      // tarefa em Aguardando perde o texto (e o CHECK da `tarefas` recusa).
+      waiting_reason: item.waiting_reason,
     });
     if (linhas === 0) throw new Error('undo_no_rows');
     invalidate();
+    // A coluna "Perdido / Cancelado" (usePerda.perdidosKey) lê outra query: sem
+    // isso a tarefa reativada seguia listada como perdida até o staleTime.
+    queryClient.invalidateQueries({ queryKey: ['tarefas-perdidos', profileId] });
   };
 
   /** Cancelamento (D8): soft, com undo. `deleteItem` e alias disto.
    *  A-04: com `motivo` (lista fechada do quadro), o banco confere e grava; sem
    *  motivo (fonte do Zapp) o patch sai como antes, sem a chave nova. */
   const cancelMutation = useMutation({
+    mutationKey,
     mutationFn: async ({ item, motivo }: { item: WorkItem; motivo?: string }) => {
       await fonte.atualizar(item.id, {
         status: 'cancelled',
@@ -510,14 +570,14 @@ export function useMyWorkItems(opts: UseMyWorkItemsOpts = {}) {
       patchCache((list) => list.map((i) => (i.id === item.id ? applyTransition(i, 'cancelled') : i)));
       return { snapshot };
     },
-    onError: (err, _vars, ctx) => {
-      if (ctx) rollback(ctx.snapshot);
+    onError: (err, vars, ctx) => {
+      if (ctx) rollback(ctx.snapshot, new Set([vars.item.id]));
       const hint = (err as { hint?: string }).hint;
       if (hint === 'motivo_cancelamento_obrigatorio' || hint === 'motivo_cancelamento_invalido')
         toast.error('Escolha um motivo da lista do quadro para cancelar.');
       else toast.error('Erro ao remover tarefa');
     },
-    onSettled: () => invalidate(),
+    onSettled: () => invalidarSeUltima(),
   });
 
   const cancel = async (item: WorkItem, motivo?: string) => {
@@ -571,9 +631,10 @@ export function useMyWorkItems(opts: UseMyWorkItemsOpts = {}) {
   };
 
   // ---- Dados derivados (memoizados) ----------------------------------------
-  const byDue    = useMemo(() => bucketByDue(items), [items]);
+  const agora    = useAgoraPorMinuto();
+  const byDue    = useMemo(() => bucketByDue(items, agora), [items, agora]);
   const byStatus = useMemo(() => bucketByStatus(items), [items]);
-  const kpiData  = useMemo(() => kpis(items), [items]);
+  const kpiData  = useMemo(() => kpis(items, agora), [items, agora]);
 
   return {
     items,
@@ -643,12 +704,13 @@ export function useMyWorkItemsBadgeInfo(): WorkItemsBadgeInfo {
       // R2-MOD-058: antes daqui saia `due_date < Date.now()` enquanto o modulo
       // so olhava o inicio do dia, e o prazo de hoje as 9h acendia o menu sem
       // aparecer em "Atrasadas" na lista.
-      const overdue = rows.filter((r) => isOverdue(r.due_date, now)).length;
+      const atrasada = (r: (typeof rows)[number]) => isOverdue(r.due_date, now);
       // Avisado e nao tratado: o alarme ja disparou (notified_at preenchido).
-      const fired = rows.filter(
-        (r) => r.remind_at != null && new Date(r.remind_at).getTime() <= now.getTime() && r.notified_at != null
-      ).length;
-      return { count: overdue + fired, hasOverdue: overdue > 0 };
+      const disparou = (r: (typeof rows)[number]) =>
+        r.remind_at != null && new Date(r.remind_at).getTime() <= now.getTime() && r.notified_at != null;
+      // Uma tarefa atrasada E com alarme disparado conta uma vez (ids distintos).
+      const count = rows.filter((r) => atrasada(r) || disparou(r)).length;
+      return { count, hasOverdue: rows.some(atrasada) };
     },
     enabled: !!profileId,
     staleTime: 60_000,

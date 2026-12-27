@@ -5,7 +5,7 @@
  * As travas são do banco (RLS, resultado obrigatório, 25 MB, SHA-256); aqui só se
  * mostra o erro em português.
  */
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -75,17 +75,26 @@ export function PainelColaboracao({ tarefaId, fechada }: Props) {
     staleTime: 10 * 60_000,
   });
 
+  // FP-8: uma gravação por vez. O ref fecha a porta já no segundo clique do
+  // duplo clique (o `isPending` só chega no próximo render); o `isPending`
+  // trava os botões enquanto a gravação não termina.
+  const gravandoRef = useRef(false);
   const acao = useMutation({
     mutationFn: (fn: () => Promise<void>) => fn(),
     onMutate: () => setErro(null),
     onError: (e) => setErro(mensagemDoErro(e)),
     onSettled: () => {
+      gravandoRef.current = false;
       void queryClient.invalidateQueries({ queryKey: painelKey(tarefaId) });
       void queryClient.invalidateQueries({ queryKey: ['work-items'] });
     },
   });
-  const rodar = (fn: () => Promise<void>, depois?: () => void) =>
+  const ocupado = acao.isPending;
+  const rodar = (fn: () => Promise<void>, depois?: () => void) => {
+    if (gravandoRef.current) return;
+    gravandoRef.current = true;
     acao.mutate(fn, { onSuccess: () => depois?.() });
+  };
 
   if (isLoading) return <p data-testid="painel-carregando" className="text-2xs text-muted-foreground">Carregando painel…</p>;
   if (isError || !data) return <p role="alert" className="text-2xs text-destructive">Não deu para carregar checklist, comentários e anexos.</p>;
@@ -112,7 +121,7 @@ export function PainelColaboracao({ tarefaId, fechada }: Props) {
           rows={2}
         />
         <Button type="button" size="sm" variant="outline" className="mt-1.5" data-testid="painel-salvar-resultado"
-          disabled={resultado === null || resultado === (data.resultado ?? '')}
+          disabled={ocupado || resultado === null || resultado === (data.resultado ?? '')}
           onClick={() => rodar(() => painel.salvarResultado(tarefaId, resultadoAtual), () => setResultado(null))}>
           Salvar resultado
         </Button>
@@ -126,19 +135,19 @@ export function PainelColaboracao({ tarefaId, fechada }: Props) {
           {rodando ? ' · rodando' : ''}
         </p>
         <div className="flex flex-wrap items-center gap-2">
-          <Button type="button" size="sm" variant="outline" data-testid="painel-cronometro" disabled={!rodando && fechada}
+          <Button type="button" size="sm" variant="outline" data-testid="painel-cronometro" disabled={ocupado || (!rodando && fechada)}
             onClick={() => rodar(() => painel.cronometro(tarefaId, rodando ? 'pausar' : 'iniciar'))}>
             {rodando ? 'Pausar' : 'Iniciar'}
           </Button>
           <Input aria-label="Minutos a lançar" data-testid="painel-lancar-minutos" inputMode="numeric" value={lancar}
             onChange={(e) => setLancar(e.target.value.replace(/\D/g, ''))} className="h-9 w-24" placeholder="min" />
-          <Button type="button" size="sm" variant="ghost" data-testid="painel-lancar" disabled={!lancar}
+          <Button type="button" size="sm" variant="ghost" data-testid="painel-lancar" disabled={ocupado || !lancar}
             onClick={() => rodar(() => painel.cronometro(tarefaId, 'lancar', Number(lancar)), () => setLancar(''))}>
             Lançar
           </Button>
           <Input aria-label="Estimativa em minutos" data-testid="painel-estimativa" inputMode="numeric" value={estimativaAtual}
             onChange={(e) => setEstimativa(e.target.value.replace(/\D/g, ''))} className="h-9 w-28" placeholder="estimativa" />
-          <Button type="button" size="sm" variant="ghost" data-testid="painel-salvar-estimativa" disabled={estimativa === null}
+          <Button type="button" size="sm" variant="ghost" data-testid="painel-salvar-estimativa" disabled={ocupado || estimativa === null}
             onClick={() => rodar(() => painel.salvarEstimativa(tarefaId, estimativaAtual ? Number(estimativaAtual) : null), () => setEstimativa(null))}>
             Salvar estimativa
           </Button>
@@ -151,7 +160,7 @@ export function PainelColaboracao({ tarefaId, fechada }: Props) {
           {data.checklist.map((i) => (
             <li key={i.id}>
               <label className="flex min-h-9 items-center gap-2 text-xs">
-                <input type="checkbox" checked={i.feito} disabled={fechada}
+                <input type="checkbox" checked={i.feito} disabled={fechada || ocupado}
                   aria-label={i.item}
                   onChange={() => rodar(() => painel.marcarItem(i.id, !i.feito, usuarioId))} />
                 <span className={i.feito ? 'line-through text-muted-foreground' : ''}>{i.item}</span>
@@ -167,7 +176,7 @@ export function PainelColaboracao({ tarefaId, fechada }: Props) {
           }}>
             <Input aria-label="Novo item do checklist" data-testid="painel-novo-item" value={novoItem}
               onChange={(e) => setNovoItem(e.target.value)} className="h-9" placeholder="Novo item" />
-            <Button type="submit" size="sm" variant="outline" disabled={!novoItem.trim()}>Adicionar</Button>
+            <Button type="submit" size="sm" variant="outline" disabled={ocupado || !novoItem.trim()}>Adicionar</Button>
           </form>
         )}
       </section>
@@ -191,7 +200,7 @@ export function PainelColaboracao({ tarefaId, fechada }: Props) {
             onChange={(e) => setComentario(e.target.value)} placeholder="Comente; cite um colega com @Nome"
             className="resize-y bg-input/40 border-border/70" />
           <Button type="submit" size="sm" variant="outline" className="self-start" data-testid="painel-comentar"
-            disabled={!comentario.trim()}>Comentar</Button>
+            disabled={ocupado || !comentario.trim()}>Comentar</Button>
         </form>
       </section>
 
@@ -210,6 +219,7 @@ export function PainelColaboracao({ tarefaId, fechada }: Props) {
             id="painel-anexo"
             data-testid="painel-anexo"
             type="file"
+            disabled={ocupado}
             className="text-xs"
             onChange={(e) => {
               const arquivo = e.target.files?.[0];

@@ -32,6 +32,9 @@ export {
   type ComentarioPainel,
   type AnexoPainel,
   type EventoPainel,
+  // UI-9: ajuda de atalhos, opcional
+  atalhosDoHospedeiro,
+  type AtalhosDoHospedeiro,
 } from './adapter';
 export {
   criarFonteConversationTasks,

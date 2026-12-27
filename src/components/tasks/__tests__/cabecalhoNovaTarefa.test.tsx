@@ -7,8 +7,9 @@
  *    `TasksUiContext` (o modal em si é do cartão T35). A prova renderiza o
  *    provedor REAL e lê o mesmo contrato que o modal vai ler — uma sonda pelo
  *    `useTasksUi()`, não um mock que já traz a resposta;
- *  - o menu ⋮ dispara o painel de atalhos que já existe no app (o evento
- *    `show-shortcuts-help`, a mesma porta que o `?` usa);
+ *  - o menu ⋮ abre o painel de atalhos PELO ADAPTADOR (`atalhos.mostrarAjuda`,
+ *    no Zapp o evento `show-shortcuts-help`) e, sem essa capacidade, nem mostra
+ *    o item (UI-9: antes ele fechava o menu sem fazer nada fora do Zapp);
  *  - "Densidade da lista" escreve a densidade ÚNICA do contexto e o menu mostra
  *    a escolhida.
  */
@@ -19,6 +20,7 @@ import React from 'react';
 import { TasksHeaderMenu } from '../shared/TasksHeaderMenu';
 import { TasksUiProvider } from '../shared/TasksUiContext';
 import { useTasksUi } from '../shared/tasksUi';
+import { registrarAdaptadorTarefas, type FonteDeTarefas } from '../../../adapter';
 
 /** Lê o MESMO contexto que o modal (T35) vai consumir. */
 function Sonda() {
@@ -93,17 +95,25 @@ describe('cabeçalho de Tarefas — botão, atalho N e menu do módulo', () => {
     expect(screen.getByTestId('sonda-modal').textContent).toBe('aberto');
   });
 
-  it('o menu ⋮ traz "Atalhos de teclado" e ele dispara o painel de atalhos do app', async () => {
+  it('o menu ⋮ traz "Atalhos de teclado" e ele abre o painel de atalhos do hospedeiro', async () => {
+    const mostrarAjuda = vi.fn();
+    registrarAdaptadorTarefas({ fonte: {} as FonteDeTarefas, useUsuarioId: () => 'u1', atalhos: { mostrarAjuda } });
     renderCabecalho();
     await abrirMenu();
 
-    const ouvinte = vi.fn();
-    document.addEventListener('show-shortcuts-help', ouvinte);
-
     fireEvent.click(screen.getByRole('menuitem', { name: 'Atalhos de teclado' }));
 
-    expect(ouvinte).toHaveBeenCalledTimes(1);
-    document.removeEventListener('show-shortcuts-help', ouvinte);
+    expect(mostrarAjuda).toHaveBeenCalledTimes(1);
+  });
+
+  it('UI-9: sem a capacidade `atalhos` no adaptador, o menu não mostra "Atalhos de teclado"', async () => {
+    registrarAdaptadorTarefas({ fonte: {} as FonteDeTarefas, useUsuarioId: () => 'u1' });
+    renderCabecalho();
+    await abrirMenu();
+
+    expect(screen.queryByRole('menuitem', { name: 'Atalhos de teclado' })).toBeNull();
+    // o resto do menu continua lá
+    expect(screen.getByRole('menuitemradio', { name: 'Compacta' })).toBeTruthy();
   });
 
   it('"Densidade da lista" escreve a densidade única do contexto e mostra a escolhida', async () => {

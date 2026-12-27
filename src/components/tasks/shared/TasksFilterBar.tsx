@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useId, useState } from 'react';
 import { Search, X, SlidersHorizontal } from 'lucide-react';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
@@ -52,16 +52,26 @@ export function TasksFilterBar({
 }: Props) {
   const [contatoAberto, setContatoAberto] = useState(false);
   const contatoAtual = contactOptions.find(c => c.id === filters.contact) ?? null;
+  // WCAG 2.5.3: o nome acessível dos dois gatilhos é "rótulo + valor visível"
+  // (ex.: "Contato Maria Silva"), via aria-labelledby no rótulo oculto e no
+  // próprio gatilho. Um aria-label fixo apagava o valor filtrado.
+  const idBase = useId();
+  const idRotuloPrio = `${idBase}-rotulo-prio`;
+  const idValorPrio = `${idBase}-valor-prio`;
+  const idRotuloContato = `${idBase}-rotulo-contato`;
+  const idGatilhoContato = `${idBase}-gatilho-contato`;
 
   /** Os dois controles que mudam de lugar (barra × popover Filtros): montados uma
    *  vez só para as duas disposições não divergirem com o tempo. */
   const prioridade = (
+    <>
+    <span id={idRotuloPrio} hidden>Prioridade</span>
     <Select value={filters.prio} onValueChange={v => onPrio(v as Priority | 'all')}>
       <SelectTrigger
-        aria-label="Prioridade"
+        aria-labelledby={`${idRotuloPrio} ${idValorPrio}`}
         className={`h-11 rounded-xl ${agruparPrioContato ? 'w-full' : 'w-[150px]'}`}
       >
-        <SelectValue placeholder="Prioridade" />
+        <SelectValue id={idValorPrio} placeholder="Prioridade" />
       </SelectTrigger>
       <SelectContent>
         <SelectItem value="all">Todas as prioridades</SelectItem>
@@ -70,14 +80,18 @@ export function TasksFilterBar({
         ))}
       </SelectContent>
     </Select>
+    </>
   );
 
   const contato = (
+    <>
+    <span id={idRotuloContato} hidden>Contato</span>
     <Popover open={contatoAberto} onOpenChange={setContatoAberto}>
       <PopoverTrigger asChild>
         <Button
+          id={idGatilhoContato}
           variant="outline"
-          aria-label="Contato"
+          aria-labelledby={`${idRotuloContato} ${idGatilhoContato}`}
           className={`h-11 rounded-xl justify-start font-normal truncate ${agruparPrioContato ? 'w-full' : 'w-[170px]'}`}
         >
           {rotuloContato(filters.contact, contatoAtual)}
@@ -104,6 +118,7 @@ export function TasksFilterBar({
         </Command>
       </PopoverContent>
     </Popover>
+    </>
   );
 
   // Quantos dos dois controles agrupados estão fora do padrão — o mesmo sinal que

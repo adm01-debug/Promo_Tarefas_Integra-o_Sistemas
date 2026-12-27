@@ -75,6 +75,9 @@ export const QuickAdd = forwardRef<HTMLInputElement, Props>(function QuickAdd(
   const abrirMaisOpcoes = () => {
     if (!ui) return false;
     guardarRascunhoDaCaptura({ title, priority, dueDate, remindAt, contactId });
+    // A captura foi entregue ao modal: deixá-la aqui permitia um Enter criar a
+    // mesma tarefa de novo depois que o modal fechasse.
+    limpar();
     ui.openModal();
     return true;
   };
@@ -195,6 +198,12 @@ export const QuickAdd = forwardRef<HTMLInputElement, Props>(function QuickAdd(
     title.trim() !== '' || dueDate !== null || remindAt !== null || priority !== 'medium' || escolhido !== null;
   const chipsRevelados = focoNaCaptura || algumPopoverAberto || temEscolha;
 
+  // O valor escolhido entra no nome acessível do chip (WCAG 2.5.3): o leitor de
+  // tela e o comando de voz precisam do mesmo texto que aparece na tela.
+  const rotuloLembrete = remindAt
+    ? `${format(new Date(remindAt), 'dd/MM', { locale: ptBR })} ${horaLocal(remindAt)}`
+    : null;
+
   const chips = (
     <>
       <button type="button" data-testid="quick-add-chip-today"    onClick={setHoje}           className="chip-btn min-h-10">Hoje <Calendar className="h-3 w-3" /></button>
@@ -207,7 +216,7 @@ export const QuickAdd = forwardRef<HTMLInputElement, Props>(function QuickAdd(
           <button
             type="button"
             data-testid="quick-add-chip-date"
-            aria-label="Data"
+            aria-label={dueDate ? `Data: ${rotuloDia(dueDate)}` : 'Data'}
             className={dueDate ? 'chip-active min-h-10' : 'chip-btn min-h-10'}
           >
             <Calendar className="h-3 w-3" /> {dueDate ? rotuloDia(dueDate) : 'Data'}
@@ -245,10 +254,10 @@ export const QuickAdd = forwardRef<HTMLInputElement, Props>(function QuickAdd(
           <button
             type="button"
             data-testid="quick-add-chip-remind"
-            aria-label="Lembrete"
+            aria-label={rotuloLembrete ? `Lembrete: ${rotuloLembrete}` : 'Lembrete'}
             className={`${remindAt ? 'chip-active' : 'chip-btn'} min-h-10 ${remindInPast ? 'text-destructive' : ''}`}
           >
-            <Bell className="h-3 w-3" /> {remindAt ? `${format(new Date(remindAt), 'dd/MM', { locale: ptBR })} ${horaLocal(remindAt)}` : 'Lembrete'}
+            <Bell className="h-3 w-3" /> {rotuloLembrete ?? 'Lembrete'}
           </button>
         </PopoverTrigger>
         <PopoverContent className="w-64 p-2" align="start">
@@ -302,7 +311,7 @@ export const QuickAdd = forwardRef<HTMLInputElement, Props>(function QuickAdd(
           <button
             type="button"
             data-testid="quick-add-chip-priority"
-            aria-label="Prioridade"
+            aria-label={`Prioridade: ${PRIORITY_LABELS[priority]}`}
             className={priority !== 'medium' ? 'chip-active min-h-10' : 'chip-btn min-h-10'}
           >
             <Flag className="h-3 w-3" /> {PRIORITY_LABELS[priority]}

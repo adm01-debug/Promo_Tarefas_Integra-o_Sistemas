@@ -313,6 +313,13 @@ export interface TasksKpiStripProps {
   onToggleDue?: (due: KpiDueRecorte) => void;
   /** Etapa 023: 'Fazendo' leva ao Quadro. */
   onOpenBoard?: () => void;
+  /**
+   * UI-4: teto do card "Fazendo". Ausente = o limite pessoal de sempre
+   * (`WIP_LIMITS.doing.hard`); número = o `limite_por_pessoa` do quadro de time
+   * à vista; `null` = o quadro não limita por pessoa (só a contagem, sem anel
+   * nem "Limite atingido").
+   */
+  limiteFazendo?: number | null;
 }
 
 export function TasksKpiStrip({
@@ -321,14 +328,18 @@ export function TasksKpiStrip({
   activeDue = null,
   onToggleDue,
   onOpenBoard,
+  limiteFazendo,
 }: TasksKpiStripProps) {
-  const wipHard = WIP_LIMITS.doing.hard ?? 0;
+  const wipHard = (limiteFazendo === undefined ? WIP_LIMITS.doing.hard : limiteFazendo) ?? 0;
   const atrasadas = kpis.overdue > 0;
   const noLimite = wipHard > 0 && kpis.doingCount >= wipHard;
   const compacta = density === 'compact';
 
   // Identidade estável (a mola reinicia quando a função de formatação muda).
-  const formatarFazendo = useMemo(() => (n: number) => `${Math.round(n)}/${wipHard}`, [wipHard]);
+  const formatarFazendo = useMemo(
+    () => (wipHard > 0 ? (n: number) => `${Math.round(n)}/${wipHard}` : formatarInteiro),
+    [wipHard],
+  );
 
   const cards = [
     <KpiCard
@@ -372,17 +383,19 @@ export function TasksKpiStrip({
       key="fazendo"
       label="Fazendo"
       density={density}
-      value={`${formatarInteiro(kpis.doingCount)}/${wipHard}`}
+      value={wipHard > 0 ? `${formatarInteiro(kpis.doingCount)}/${wipHard}` : formatarInteiro(kpis.doingCount)}
       contagem={{ valor: kpis.doingCount, formatar: formatarFazendo }}
       subtitle={noLimite ? 'Limite atingido' : 'Em andamento'}
       subtitleTone={noLimite ? 'destructive' : 'muted'}
       tile="blue"
       icon={Loader}
-      ring={{ value: kpis.doingCount, max: wipHard }}
+      ring={wipHard > 0 ? { value: kpis.doingCount, max: wipHard } : undefined}
       action={onOpenBoard && {
         // Sem `pressed`: naviga para o Quadro, não alterna recorte nenhum.
         onClick: onOpenBoard,
-        label: `Fazendo: ${formatarInteiro(kpis.doingCount)} de ${wipHard}. Abrir o Quadro`,
+        label: wipHard > 0
+          ? `Fazendo: ${formatarInteiro(kpis.doingCount)} de ${wipHard}. Abrir o Quadro`
+          : `Fazendo: ${formatarInteiro(kpis.doingCount)}. Abrir o Quadro`,
         chip: '',
       }}
     />,

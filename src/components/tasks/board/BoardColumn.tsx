@@ -21,6 +21,12 @@ interface Props extends WorkItemCardActions {
   items: WorkItem[];
   isLoading: boolean;
   doingCount: number;
+  /** QLA-1: quadro de time — o limite pessoal de 3 em "Fazendo" não vale aqui
+   *  (quem cobra é o `limite_por_pessoa` do quadro, por responsável). */
+  quadroDeTime?: boolean;
+  /** QLA-1: cartões da coluna COMPLETA (sem o recorte do filtro). É o que conta
+   *  contra o teto próprio (`limite_cartoes`); sem a prop, os itens visíveis. */
+  totalNaColuna?: number;
   /** Etapa 52 (B8): coluna de origem do arrasto em curso (null = nenhuma). */
   dragSourceColunaId: string | null;
   /** Etapa 81: ponteiro grosso desliga o arrasto — quem move é o `MoveToMenu`. */
@@ -36,7 +42,7 @@ interface Props extends WorkItemCardActions {
 }
 
 export function BoardColumn({
-  coluna, items, isLoading, doingCount, dragSourceColunaId, dragDisabled = false, pressaoArrasto, shake = false, onOpen, onMoveTo, onDelete, onCreate,
+  coluna, items, isLoading, doingCount, quadroDeTime = false, totalNaColuna, dragSourceColunaId, dragDisabled = false, pressaoArrasto, shake = false, onOpen, onMoveTo, onDelete, onCreate,
   onOpenContact, onRequestWaitingReason, onComplete, onReopen, onSnooze, onClearReminder, onOpenReminder,
 }: Props) {
   const status = coluna.status;
@@ -44,13 +50,19 @@ export function BoardColumn({
   // o rótulo é o da coluna (igual ao de sempre nas 5 padrão, o nome do time nas suas).
   const padrao = KANBAN_COLUMNS.find(c => c.status === status);
   const col   = { label: coluna.nome, subtitle: padrao?.subtitle ?? '', policy: padrao?.policy ?? '' };
-  // A coluna com teto próprio (A-02) usa o seu; sem um, vale o teto global do status (de sempre).
-  const limit = coluna.limite_cartoes != null ? { hard: coluna.limite_cartoes, soft: null } : WIP_LIMITS[status];
-  const hardFull  = limit.hard != null && doingCount >= limit.hard;
+  // A coluna com teto próprio (A-02) usa o seu e conta os cartões DELA; sem um,
+  // vale o teto global do status contra o "Fazendo" pessoal — que não existe no
+  // quadro de time (QLA-1: lá o teto é por pessoa e quem confere é o arrasto).
+  const tetoProprio = coluna.limite_cartoes != null;
+  const limit: { hard: number | null; soft: number | null } = tetoProprio
+    ? { hard: coluna.limite_cartoes, soft: null }
+    : quadroDeTime ? { hard: null, soft: WIP_LIMITS[status].soft } : WIP_LIMITS[status];
+  const contagem  = tetoProprio ? (totalNaColuna ?? items.length) : doingCount;
+  const hardFull  = limit.hard != null && contagem >= limit.hard;
   const softOver  = limit.soft != null && items.length > limit.soft;
   // Etapa 082: o segmento visível nunca passa do teto — quem estourou o limite
   // (dado real > hard) continua pintando a barra CHEIA, não uma barra maior.
-  const preenchidos = limit.hard != null ? Math.min(doingCount, limit.hard) : 0;
+  const preenchidos = limit.hard != null ? Math.min(contagem, limit.hard) : 0;
   // Etapa 094: no toque o arrasto só pega depois de uma pressão longa (a lib de
   // DnD respeita `isDragDisabled` na hora de levantar o cartão, então o swipe
   // continua sendo rolagem até a coluna estar armada).
@@ -69,7 +81,7 @@ export function BoardColumn({
   // Etapa 095: a dica do alvo mostra a contagem do destino DEPOIS do drop (com o
   // teto do limite duro, nunca "4 de 3").
   const dicaSolta = limit.hard != null
-    ? `Solte para mover para ${col.label} (${Math.min(doingCount + 1, limit.hard)} de ${limit.hard})`
+    ? `Solte para mover para ${col.label} (${Math.min(contagem + 1, limit.hard)} de ${limit.hard})`
     : `Solte para mover para ${col.label}`;
 
   // Etapa 51 (B5): a coluna Concluído mostra os 7 dias e revela o resto da janela
@@ -84,7 +96,7 @@ export function BoardColumn({
     : items;
 
   const headerCount = limit.hard
-    ? `${doingCount}/${limit.hard}`
+    ? `${contagem}/${limit.hard}`
     : visibleItems.length > 0 ? String(visibleItems.length) : '';
 
   return (
@@ -254,7 +266,7 @@ export function BoardColumn({
                       contactName={item.contact?.name ?? undefined}
                       onOpenContact={onOpenContact ? () => onOpenContact(item) : undefined}
                       onRequestWaitingReason={onRequestWaitingReason ? () => onRequestWaitingReason(item) : undefined}
-                      doingCount={doingCount}
+                      doingCount={quadroDeTime ? 0 : doingCount}
                       onComplete={onComplete ? () => onComplete(item) : undefined}
                       onReopen={onReopen ? () => onReopen(item) : undefined}
                       onSnooze={onSnooze ? (minutes) => onSnooze(item, minutes) : undefined}
@@ -309,7 +321,11 @@ export function BoardColumn({
           className="flex items-center gap-1.5 border-t border-border/50 px-3 py-2 text-2xs text-muted-foreground"
         >
           <Info className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-          <span>Seu limite é de {limit.hard} tarefas em execução.</span>
+          <span>
+            {tetoProprio
+              ? `Esta coluna aceita até ${limit.hard} cartões.`
+              : `Seu limite é de ${limit.hard} tarefas em execução.`}
+          </span>
         </div>
       )}
       </>)}

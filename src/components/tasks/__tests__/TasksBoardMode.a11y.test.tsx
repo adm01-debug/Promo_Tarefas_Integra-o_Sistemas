@@ -102,7 +102,8 @@ const regiaoViva = () => screen.getByTestId('tasks-live');
  * (ponteiro grosso) sobra o `role="article"` do próprio card. O nome, não.
  */
 const acharCard = (titulo: string, status: string) =>
-  screen.findByLabelText(`${titulo}, ${status}`);
+  // UI-5: o nome traz o estado em PT-BR e segue com prazo/prioridade/contato.
+  screen.findByLabelText(new RegExp(`^${titulo}, ${status}(,|$)`));
 
 beforeEach(() => {
   cleanup();
@@ -132,7 +133,7 @@ describe('E22 — o Quadro anuncia a movimentação na região viva', () => {
     const devolverMidia = fingirMidia(PONTEIRO_GROSSO);
     try {
       renderQuadro();
-      const card = await acharCard('Ligar para o cliente', 'todo');
+      const card = await acharCard('Ligar para o cliente', 'A fazer');
 
       expect(regiaoViva()).toHaveAttribute('aria-live', 'polite');
       expect(regiaoViva().textContent).toBe('');
@@ -160,7 +161,7 @@ describe('E22 — o menu "Mover para" do card opera só com teclado', () => {
     const devolverMidia = fingirMidia(PONTEIRO_GROSSO);
     try {
       renderQuadro();
-      const card = await acharCard('Ligar para o cliente', 'todo');
+      const card = await acharCard('Ligar para o cliente', 'A fazer');
       const gatilho = within(card).getByTestId('move-to-menu');
 
       // Está na ordem de tabulação: é um <button> habilitado e visível ao foco.

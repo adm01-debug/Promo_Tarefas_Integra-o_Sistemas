@@ -40,15 +40,24 @@ const TABELA = 'conversation_tasks';
 const COLUNAS_COM_CONTATO =
   '*, contact:contacts!conversation_tasks_contact_id_fkey(id,name,phone,avatar_url,contact_type)';
 
+/**
+ * DI-6 — pede `count: 'exact'` só na 1ª página: o `fetchAllRows` decide o fim
+ * pelo total, não pelo tamanho do lote. Sem isso, num projeto com `max_rows`
+ * menor que 1000 a 1ª página volta curta e a lista parcial passava por completa.
+ */
+function contagemNaPrimeiraPagina(from: number): { count: 'exact' } | undefined {
+  return from === 0 ? { count: 'exact' } : undefined;
+}
+
 export function criarFonteConversationTasks(supabase: ClienteSupabase): FonteDeTarefas {
   return {
     async listar({ usuarioId, contactId, includeCancelled, concluidasDesde }) {
       // Construtor da consulta-base: uma vez por pagina (`.range()` muta o
       // builder, entao cada pagina precisa do proprio filtro).
-      const base = () => {
+      const base = (from: number) => {
         let q = supabase
           .from(TABELA)
-          .select(COLUNAS_COM_CONTATO)
+          .select(COLUNAS_COM_CONTATO, contagemNaPrimeiraPagina(from))
           .eq('created_by', usuarioId)   // RLS tambem filtra, mas explicito e mais rapido
           // B13: done so dos ultimos 30 dias; cancelled tratado logo abaixo.
           // `completed_at.is.null` cobre linhas `done` legadas sem carimbo de
@@ -68,7 +77,7 @@ export function criarFonteConversationTasks(supabase: ClienteSupabase): FonteDeT
       // R2-MOD-054 — leitura PAGINADA: um `select` sem `range` devolve so a
       // primeira pagina do PostgREST (teto do projeto: 1000 linhas).
       const { rows, incomplete, error } = await fetchAllRows<LinhaTarefa>(
-        (from, to) => base().range(from, to) as unknown as PromiseLike<PageResult<LinhaTarefa>>,
+        (from, to) => base(from).range(from, to) as unknown as PromiseLike<PageResult<LinhaTarefa>>,
       );
       if (error) throw new Error(error.message);
       // Nunca tratar leitura parcial como lista completa.
@@ -80,7 +89,7 @@ export function criarFonteConversationTasks(supabase: ClienteSupabase): FonteDeT
       const { rows, incomplete, error } = await fetchAllRows<LinhaBadge>(
         (from, to) => supabase
           .from(TABELA)
-          .select('id,due_date,remind_at,notified_at,status')
+          .select('id,due_date,remind_at,notified_at,status', contagemNaPrimeiraPagina(from))
           .eq('created_by', usuarioId)
           .not('status', 'in', '("done","cancelled")')
           .order('id', { ascending: true })

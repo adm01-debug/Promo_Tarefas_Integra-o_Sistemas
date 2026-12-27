@@ -63,7 +63,7 @@ export function RobosTarefaView({ quadroId, timeId, sistema, colunas, regras }: 
   const { robos, carregando, erro, salvar, ligar, salvando, alternando, ultimoErro } =
     useRobosTarefa(quadroId);
   const podeConfigurar = usePodeConfigurarRobos(timeId);
-  const { modelos } = useModelosAviso();
+  const { modelos } = useModelosAviso(sistema);
   const { regras: regrasDoTime } = useRegrasTarefa(timeId, true);
   const regrasParaEvento = regras ?? regrasDoTime;
   const [editando, setEditando] = useState<LinhaRobo | null>(null);

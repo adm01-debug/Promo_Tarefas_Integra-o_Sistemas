@@ -139,7 +139,7 @@ describe('TasksAgendaMode — etapa 88 (relógio fixo)', () => {
     expect((screen.getByTestId('quick-add-input') as HTMLInputElement).placeholder).toContain('01/10');
   });
 
-  it('escolher Amanhã (2 de outubro) mostra o item daquele dia e move o aria-current', () => {
+  it('escolher Amanhã (2 de outubro) mostra o item daquele dia e move a seleção (aria-pressed)', () => {
     renderAgenda([makeItem({ title: 'Entregar amanhã', due_date: dia(1, 15) })]);
 
     // Hoje (01/10) não tem nada: o item está no dia seguinte, fora do recorte de hoje.
@@ -149,8 +149,11 @@ describe('TasksAgendaMode — etapa 88 (relógio fixo)', () => {
     fireEvent.click(botaoDoDia(1));
 
     expect(screen.getByText('Entregar amanhã')).toBeTruthy();
-    expect(botaoDoDia(1).getAttribute('aria-current')).toBe('date');
-    expect(botaoDoDia(0).getAttribute('aria-current')).toBeNull();
+    // QLA-9: a seleção é aria-pressed; aria-current="date" fica no dia de hoje.
+    expect(botaoDoDia(1).getAttribute('aria-pressed')).toBe('true');
+    expect(botaoDoDia(0).getAttribute('aria-pressed')).toBe('false');
+    expect(botaoDoDia(0).getAttribute('aria-current')).toBe('date');
+    expect(botaoDoDia(1).getAttribute('aria-current')).toBeNull();
   });
 
   it('#424: trocar de dia com uma criação PENDENTE não devolve o prazo do dia anterior', async () => {

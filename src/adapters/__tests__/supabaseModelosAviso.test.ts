@@ -79,7 +79,7 @@ describe('listar', () => {
     await criarFonteDeAvisos(cliente).listar();
 
     const ordens = chamadasDoBuilder.filter(([m]) => m === 'order').map(([, a]) => a);
-    expect(ordens[0]).toEqual(['aprovado_em', { ascending: true }]);
+    expect(ordens[0]).toEqual(['aprovado_em', { ascending: true, nullsFirst: true }]);
     expect(ordens[1]).toEqual(['nome']);
   });
 

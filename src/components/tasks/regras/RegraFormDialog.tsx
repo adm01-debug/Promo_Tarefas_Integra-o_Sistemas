@@ -10,7 +10,7 @@
  * Nada aqui decide permissão: quem pode gravar é `tarefas_pode_configurar` no
  * banco. A tela só evita oferecer o que vai ser recusado.
  */
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -37,6 +37,81 @@ import {
 const SEM_VALOR: ReadonlySet<string> = new Set(['existe', 'vazio']);
 /** `entre` exige exatamente dois valores — o banco recusa qualquer outra forma. */
 const DOIS_VALORES: ReadonlySet<string> = new Set(['entre']);
+/** `tarefas_avaliar_folha` só compara estes com valor jsonb `number`. */
+const NUMERICOS: ReadonlySet<string> = new Set(['gt', 'gte', 'lt', 'lte']);
+/**
+ * `eq`/`neq`/`in` comparam jsonb exato: 1 não é igual a "1". O input só dá
+ * texto, então quem monta a regra diz o tipo do valor (FP-2).
+ */
+const COM_TIPO: ReadonlySet<string> = new Set(['eq', 'neq', 'in']);
+
+type TipoValor = 'texto' | 'numero' | 'booleano';
+/** Folha em edição: o `tipo` só vive na tela e sai antes de gravar. */
+type FolhaEditada = FolhaCondicao & { tipo?: TipoValor };
+
+const ROTULO_TIPO: Record<TipoValor, string> = {
+  texto: 'texto',
+  numero: 'número',
+  booleano: 'sim ou não',
+};
+
+function inferirTipo(valor: unknown): TipoValor {
+  const amostra = Array.isArray(valor) ? valor[0] : valor;
+  if (typeof amostra === 'number') return 'numero';
+  if (typeof amostra === 'boolean') return 'booleano';
+  return 'texto';
+}
+
+function tipoDaFolha(f: FolhaEditada): TipoValor {
+  if (NUMERICOS.has(f.op)) return 'numero';
+  return f.tipo ?? inferirTipo(f.valor);
+}
+
+/**
+ * Aceita `1000`, `1000,5` e `1000.5`. Ponto seguido de exatamente 3 dígitos
+ * (`1.000`, `10.000`) é recusado: em PT-BR é milhar, e ler como decimal
+ * gravaria 1 no lugar de 1000.
+ */
+function paraNumero(raw: unknown): number | null {
+  if (typeof raw === 'number') return Number.isFinite(raw) ? raw : null;
+  if (typeof raw !== 'string') return null;
+  const t = raw.trim();
+  return /^-?\d+(?:,\d+|\.(?!\d{3}$)\d+)?$/.test(t) ? Number(t.replace(',', '.')) : null;
+}
+
+function paraBooleano(raw: unknown): boolean | null {
+  if (typeof raw === 'boolean') return raw;
+  const t = typeof raw === 'string' ? raw.trim().toLowerCase() : '';
+  if (t === 'true' || t === 'sim') return true;
+  if (t === 'false' || t === 'não' || t === 'nao') return false;
+  return null;
+}
+
+function itensDaLista(valor: unknown): unknown[] {
+  if (Array.isArray(valor)) return valor;
+  return String(valor ?? '').split(',').map((s) => s.trim()).filter((s) => s !== '');
+}
+
+function coagir(raw: unknown, tipo: TipoValor): unknown {
+  if (tipo === 'numero') return paraNumero(raw) ?? raw;
+  if (tipo === 'booleano') return paraBooleano(raw) ?? raw;
+  return typeof raw === 'number' || typeof raw === 'boolean' ? String(raw) : raw;
+}
+
+/** O valor no tipo que `tarefas_avaliar_folha` compara. */
+function valorParaGravar(f: FolhaEditada): unknown {
+  if (SEM_VALOR.has(f.op)) return f.valor;
+  if (DOIS_VALORES.has(f.op)) {
+    if (!Array.isArray(f.valor)) return f.valor;
+    const nums = f.valor.map(paraNumero);
+    // Dois números: `between` numérico. Senão, o banco lê como data.
+    return nums.every((n) => n !== null) ? nums : f.valor;
+  }
+  const tipo = tipoDaFolha(f);
+  if (f.op === 'in') return itensDaLista(f.valor).map((i) => coagir(i, tipo));
+  if (NUMERICOS.has(f.op) || COM_TIPO.has(f.op)) return coagir(f.valor, tipo);
+  return f.valor;
+}
 
 const ROTULO_OP: Record<OperadorCondicao, string> = {
   eq: 'é igual a',
@@ -129,7 +204,12 @@ export function RegraFormDialog({
   const [respTipo, setRespTipo] = useState<TipoResponsavel>('fila');
   const [respValor, setRespValor] = useState('');
   const [conector, setConector] = useState<'todos' | 'algum'>('todos');
-  const [folhas, setFolhas] = useState<FolhaCondicao[]>([]);
+  const [folhas, setFolhas] = useState<FolhaEditada[]>([]);
+  // Folhas como vieram do banco. Toda edição cria objeto novo, então a que
+  // continua aqui não foi mexida: vai como está, sem validar nem converter o
+  // tipo. Uma regra de SQL com valor fora do esperado não trava o salvar de
+  // quem só mudou o título.
+  const folhasOriginais = useRef<ReadonlySet<FolhaEditada>>(new Set());
 
   const condicaoTravada = !!regra && !condicaoEditavel(regra.condicao);
 
@@ -154,9 +234,11 @@ export function RegraFormDialog({
     if (r && condicaoEditavel(r.condicao)) {
       const lida = lerCondicao(r.condicao);
       setConector(lida.conector);
+      folhasOriginais.current = new Set(lida.folhas);
       setFolhas(lida.folhas);
     } else {
       setConector('todos');
+      folhasOriginais.current = new Set();
       setFolhas([]);
     }
   }, [aberto, regra]);
@@ -182,8 +264,21 @@ export function RegraFormDialog({
     if (!regra && !timeId) return 'Escolha um quadro antes de criar a regra.';
     for (const f of folhas) {
       if (!f.campo?.trim()) return 'Toda condição precisa de um campo.';
-      if (DOIS_VALORES.has(f.op) && !(Array.isArray(f.valor) && f.valor.length === 2)) {
-        return '"está entre" precisa de dois valores.';
+      if (DOIS_VALORES.has(f.op)) {
+        if (!(Array.isArray(f.valor) && f.valor.length === 2 && f.valor.every((v) => v != null && v !== ''))) {
+          return '"está entre" precisa de dois valores.';
+        }
+        continue;
+      }
+      if (SEM_VALOR.has(f.op) || folhasOriginais.current.has(f)) continue;
+      const tipo = tipoDaFolha(f);
+      const valores = f.op === 'in' ? itensDaLista(f.valor) : [f.valor];
+      if (f.op === 'in' && valores.length === 0) return '"está na lista" precisa de pelo menos um valor.';
+      if (tipo === 'numero' && valores.some((v) => paraNumero(v) === null)) {
+        return `"${ROTULO_OP[f.op]}" precisa de número (ex.: 1000 ou 1000,50, sem ponto de milhar).`;
+      }
+      if (tipo === 'booleano' && valores.some((v) => paraBooleano(v) === null)) {
+        return `"${ROTULO_OP[f.op]}" precisa de sim ou não.`;
       }
     }
     return null;
@@ -200,6 +295,15 @@ export function RegraFormDialog({
     if (respTipo === 'campo') base.campo = respValor.trim();
     if (respTipo === 'papel') base.papel = respValor.trim();
     return base;
+  }
+
+  function folhasParaGravar(): FolhaCondicao[] {
+    return folhas.map((f) => {
+      const { tipo: _tipo, ...folha } = f;
+      if (folhasOriginais.current.has(f)) return folha;
+      const valor = valorParaGravar(f);
+      return valor === undefined ? folha : { ...folha, valor };
+    });
   }
 
   function enviar() {
@@ -231,8 +335,8 @@ export function RegraFormDialog({
       condicao: condicaoTravada
         ? (regra!.condicao as NoCondicao)
         : conector === 'todos'
-          ? folhas
-          : { algum: folhas },
+          ? folhasParaGravar()
+          : { algum: folhasParaGravar() },
     };
     onSalvar(rascunho);
   }
@@ -314,7 +418,7 @@ export function RegraFormDialog({
                     <select aria-label={`Operador da condição ${i + 1}`}
                             className="rounded border bg-background px-2 py-1" value={f.op}
                             onChange={(e) => setFolhas(folhas.map((o, j) =>
-                              j === i ? { ...o, op: e.target.value as OperadorCondicao, valor: undefined } : o))}>
+                              j === i ? { ...o, op: e.target.value as OperadorCondicao, valor: undefined, tipo: undefined } : o))}>
                       {OPERADORES_CONDICAO.map((op) => (
                         <option key={op} value={op}>{ROTULO_OP[op]}</option>
                       ))}
@@ -334,9 +438,37 @@ export function RegraFormDialog({
                                  : o))} />
                       </>
                     ) : SEM_VALOR.has(f.op) ? null : (
-                      <Input aria-label={`Valor da condição ${i + 1}`} className="w-40"
-                             value={f.valor == null ? '' : String(f.valor)}
-                             onChange={(e) => setFolhas(folhas.map((o, j) => j === i ? { ...o, valor: e.target.value } : o))} />
+                      <>
+                        {COM_TIPO.has(f.op) && (
+                          <select aria-label={`Tipo do valor da condição ${i + 1}`}
+                                  className="rounded border bg-background px-2 py-1" value={tipoDaFolha(f)}
+                                  onChange={(e) => setFolhas(folhas.map((o, j) =>
+                                    j === i ? { ...o, tipo: e.target.value as TipoValor } : o))}>
+                            {(Object.keys(ROTULO_TIPO) as TipoValor[]).map((t) => (
+                              <option key={t} value={t}>{ROTULO_TIPO[t]}</option>
+                            ))}
+                          </select>
+                        )}
+                        {tipoDaFolha(f) === 'booleano' && f.op !== 'in' ? (
+                          <select aria-label={`Valor da condição ${i + 1}`}
+                                  className="rounded border bg-background px-2 py-1"
+                                  value={f.valor === true || f.valor === 'true' ? 'true'
+                                    : f.valor === false || f.valor === 'false' ? 'false' : ''}
+                                  onChange={(e) => setFolhas(folhas.map((o, j) =>
+                                    j === i ? { ...o, tipo: tipoDaFolha(o), valor: e.target.value } : o))}>
+                            <option value="">escolha</option>
+                            <option value="true">sim</option>
+                            <option value="false">não</option>
+                          </select>
+                        ) : (
+                          <Input aria-label={`Valor da condição ${i + 1}`} className="w-40"
+                                 value={f.valor == null ? '' : Array.isArray(f.valor) ? f.valor.join(', ') : String(f.valor)}
+                                 placeholder={f.op !== 'in' ? undefined
+                                   : tipoDaFolha(f) === 'booleano' ? 'sim, não' : 'a, b, c'}
+                                 onChange={(e) => setFolhas(folhas.map((o, j) =>
+                                   j === i ? { ...o, tipo: tipoDaFolha(o), valor: e.target.value } : o))} />
+                        )}
+                      </>
                     )}
                     <Button type="button" variant="ghost" size="sm"
                             onClick={() => setFolhas(folhas.filter((_, j) => j !== i))}>

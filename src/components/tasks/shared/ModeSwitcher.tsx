@@ -35,7 +35,7 @@ export function ModeSwitcher({ mode, onChange, modos = MODOS_PADRAO }: Props) {
       <div
         data-testid="tasks-mode"
         data-mode={mode}
-        className="flex h-11 items-center rounded-xl border border-border bg-card p-1 gap-1"
+        className="isolate flex h-11 items-center rounded-xl border border-border bg-card p-1 gap-1"
       >
         {visiveis.map(({ mode: m, label, Icon }) => {
           const active = mode === m;

@@ -30,12 +30,31 @@ export function useMotivosCancelamento(quadroId: string | null, ativo: boolean) 
   return { motivos: data ?? [], carregando: ativo && isLoading, erro: isError };
 }
 
-/** Canceladas dos últimos 30 dias (a RLS recorta o que a pessoa vê). `null` = fonte sem a coluna. */
+export interface EstadoPerdidos {
+  itens: WorkItem[];
+  /** Ainda lendo: `itens` vazio NÃO quer dizer "nenhuma perda". */
+  carregando: boolean;
+  /** A leitura falhou (RLS, rede): `itens` vazio NÃO quer dizer "nenhuma perda". */
+  erro: boolean;
+}
+
+/**
+ * Canceladas dos últimos 30 dias (a RLS recorta o que a pessoa vê). `null` = fonte sem a
+ * coluna, ou leitura ainda sem resposta boa (carregando/erro): a lista vazia só sai quando a
+ * fonte respondeu, para a coluna não dizer "nada perdido" sem ter lido.
+ */
 export function usePerdidos(): WorkItem[] | null {
+  const estado = usePerdidosEstado();
+  if (!estado || estado.carregando || estado.erro) return null;
+  return estado.itens;
+}
+
+/** Igual a `usePerdidos`, com o estado da leitura: quem mostra a coluna distingue vazio de carregando/erro. */
+export function usePerdidosEstado(): EstadoPerdidos | null {
   const adaptador = obterAdaptadorTarefas();
   const usuarioId = adaptador.useUsuarioId();
   const ler = adaptador.fonte.listarCanceladas;
-  const { data } = useQuery({
+  const { data, isLoading, isError } = useQuery({
     queryKey: perdidosKey(usuarioId),
     queryFn: async () => {
       const desde = new Date(Date.now() - JANELA_PERDIDOS_DIAS * 86_400_000).toISOString();
@@ -45,5 +64,5 @@ export function usePerdidos(): WorkItem[] | null {
     staleTime: 30_000,
   });
   if (typeof ler !== 'function') return null;
-  return data ?? [];
+  return { itens: data ?? [], carregando: !!usuarioId && isLoading, erro: isError };
 }

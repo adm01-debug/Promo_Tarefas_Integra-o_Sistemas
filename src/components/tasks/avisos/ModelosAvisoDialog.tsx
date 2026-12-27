@@ -110,7 +110,7 @@ export function ModelosAvisoDialog({ sistema, aberto, onFechar }: ModelosAvisoDi
 
         {ultimoErro && <p role="alert" className="text-sm text-destructive">{ultimoErro}</p>}
         {aprovacaoCaiu && (
-          <p role="status" className="text-sm text-amber-600">
+          <p role="status" className="text-sm text-[hsl(var(--warning-text))]">
             O texto mudou, então a aprovação caiu. Os robôs que usam este modelo param de avisar
             até o dono aprovar de novo.
           </p>
@@ -214,7 +214,7 @@ export function ModelosAvisoDialog({ sistema, aberto, onFechar }: ModelosAvisoDi
             </div>
 
             {vaiDerrubarAprovacao && (
-              <p role="status" className="text-sm text-amber-600">
+              <p role="status" className="text-sm text-[hsl(var(--warning-text))]">
                 Este modelo está aprovado. Salvar com o texto ou o canal trocado derruba a
                 aprovação, e os robôs que o usam param de avisar até o dono aprovar de novo.
               </p>

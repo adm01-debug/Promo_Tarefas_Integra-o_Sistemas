@@ -11,14 +11,18 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { agingDays } from '../../../hooks/tasks/workItemMachine';
-import type { WorkItem, WorkItemStatus } from '../../../hooks/tasks/workItem.types';
+import { KANBAN_COLUMNS, type WorkItem, type WorkItemStatus } from '../../../hooks/tasks/workItem.types';
+import { PRIORITY_LABELS } from '../../../hooks/tasks/workItemLabels';
+import { formatWorkItemDate } from '../../../hooks/tasks/workItemFormat';
 import { PriorityChip }  from './PriorityChip';
 import { DueChip }       from './DueChip';
 import { RemindChip }    from './RemindChip';
 import { ContactChip }   from './ContactChip';
 import { AgingDot }      from './AgingDot';
+import { TaskCheckbox }  from './TaskCheckbox';
 import { MoveToMenu, MoveTargets } from '../board/MoveToMenu';
 import { aceitaLembrete, MOTIVO_SEM_LEMBRETE } from './cardActions';
+import type { TasksDensity } from './tasksUi';
 
 interface Props {
   item: WorkItem;
@@ -45,12 +49,14 @@ interface Props {
   doingCount?: number;
   isDragging?: boolean;
   dragHandleProps?: React.HTMLAttributes<HTMLElement>;
+  /** UI-3: densidade escolhida no menu ⋮ ("Densidade da lista"); só a Lista usa. */
+  density?: TasksDensity;
 }
 
 export const WorkItemCard = React.memo(function WorkItemCard({
   item, mode, contactName, onOpen, onToggleDone, onComplete, onReopen, onMoveTo,
   onRequestWaitingReason, onSnooze, onClearReminder, onOpenReminder, onDelete,
-  onOpenContact, doingCount = 0, isDragging, dragHandleProps,
+  onOpenContact, doingCount = 0, isDragging, dragHandleProps, density = 'comfortable',
 }: Props) {
   const aging = ['doing','waiting'].includes(item.status) ? agingDays(item) : 0;
   const isDone = item.status === 'done' || item.status === 'cancelled';
@@ -59,6 +65,8 @@ export const WorkItemCard = React.memo(function WorkItemCard({
   const lembreteElegivel = aceitaLembrete(item.status);
   // Etapa 56: na Agenda o card é uma linha só, de 44px (h-11).
   const isAgenda = mode === 'agenda';
+  // UI-3: "Compacta" encolhe padding, altura mínima e espaço entre as linhas do card da Lista.
+  const compacta = mode === 'list' && density === 'compact';
   // Etapa 32: o contato vem do item quando o chamador não o monta.
   const nomeContato = contactName ?? item.contact?.name ?? null;
 
@@ -73,15 +81,11 @@ export const WorkItemCard = React.memo(function WorkItemCard({
   };
 
   // Peças montadas uma vez e usadas nos dois layouts (nada de copiar JSX).
+  // UI-11: o checkbox do módulo (role="checkbox" + aria-checked, alvo de 40 px).
+  // Na Lista, `-mt-[9px]` = a margem negativa de 11 px do alvo + os 2 px do
+  // antigo `mt-0.5`, para o círculo seguir alinhado à primeira linha do título.
   const checkbox = (mode === 'list' || isAgenda) ? (
-    <button
-      type="button"
-      onClick={(e) => { e.stopPropagation(); onToggleDone?.(); }}
-      className={`${isAgenda ? '' : 'mt-0.5'} h-[18px] w-[18px] shrink-0 rounded-[4px] border-2 border-border flex items-center justify-center hover:border-primary transition-colors`}
-      aria-label={isDone ? 'Reabrir tarefa' : 'Concluir tarefa'}
-    >
-      {isDone && <span className="block h-2.5 w-2.5 rounded-sm bg-primary" />}
-    </button>
+    <TaskCheckbox done={isDone} onToggle={onToggleDone} className={isAgenda ? '' : '-mt-[9px]'} />
   ) : null;
 
   const titulo = (
@@ -122,13 +126,19 @@ export const WorkItemCard = React.memo(function WorkItemCard({
         <button
           type="button"
           onClick={(e) => e.stopPropagation()}
-          className={`${isAgenda ? '' : 'opacity-0 group-hover:opacity-100 focus-visible:opacity-100'} h-6 w-6 shrink-0 rounded-md hover:bg-muted transition-opacity flex items-center justify-center`}
+          // UI-6: sem hover (toque) o kebab fica sempre visível e com alvo de 40 px,
+          // como o "Abrir conversa" (N-180.6) — senão Lembrar-me/Cancelar somem.
+          className={`${isAgenda ? '' : 'opacity-0 group-hover:opacity-100 focus-visible:opacity-100 [@media(hover:none)]:opacity-100'} [@media(pointer:coarse)]:h-10 [@media(pointer:coarse)]:w-10 h-6 w-6 shrink-0 rounded-md hover:bg-muted transition-opacity flex items-center justify-center`}
           aria-label="Mais opções"
         >
           <MoreVertical className="h-3.5 w-3.5 text-muted-foreground" />
         </button>
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="w-48">
+      {/* UI-2: o menu vai para portal, mas o clique sintético do React sobe pela
+          árvore React até o `<article onClick={onOpen}>`. Os SubTriggers
+          ("Lembrar-me", "Mover para"), separadores e submenus (descendentes
+          deste conteúdo) param aqui e não abrem o painel por cima do menu. */}
+      <DropdownMenuContent align="end" className="w-48" onClick={(e) => e.stopPropagation()}>
         <DropdownMenuItem onClick={(e) => { e.stopPropagation(); onOpen?.(); }}>Abrir</DropdownMenuItem>
         <DropdownMenuItem onClick={(e) => { e.stopPropagation(); if (isDone) onReopen?.(); else onComplete?.(); }}>
           {isDone ? 'Reabrir' : 'Concluir'}
@@ -184,6 +194,21 @@ export const WorkItemCard = React.memo(function WorkItemCard({
   // "tarefa arrastável" em vez do "button" cru da lib de DnD.
   const roleDescription = mode === 'board' ? { 'aria-roledescription': 'tarefa arrastável' } : {};
 
+  // UI-5: o nome acessível do card substitui o conteúdo — usa os mesmos textos
+  // da tela (estado do quadro, prazo no fuso local, prioridade, contato, alarme)
+  // em vez do `status` cru em inglês e do ISO em UTC.
+  const rotuloStatus = KANBAN_COLUMNS.find((c) => c.status === item.status)?.label ?? 'Cancelada';
+  const prazo = formatWorkItemDate(item.due_date);
+  const alarme = lembreteElegivel ? formatWorkItemDate(item.remind_at) : null;
+  const rotuloCard = [
+    item.title,
+    rotuloStatus,
+    prazo && `prazo ${prazo}`,
+    `prioridade ${PRIORITY_LABELS[item.priority] ?? PRIORITY_LABELS.medium}`,
+    nomeContato && `contato ${nomeContato}`,
+    alarme && `alarme ${alarme}`,
+  ].filter(Boolean).join(', ');
+
   // N-180: o spread do dragHandleProps vem ANTES do role="article". A lib de
   // DnD manda role="button" no card (que já contém checkbox, kebab e "Abrir
   // conversa"), o que criava botão-dentro-de-botão: o leitor de tela anunciava
@@ -194,18 +219,21 @@ export const WorkItemCard = React.memo(function WorkItemCard({
     <article
       data-testid="work-item-card"
       data-mode={mode}
+      data-density={mode === 'list' ? density : undefined}
       data-item-id={item.id}
       {...(mode === 'board' && dragHandleProps ? dragHandleProps : {})}
       role="article"
       tabIndex={0}
-      aria-label={[item.title, item.status, item.due_date ? 'prazo ' + item.due_date : ''].filter(Boolean).join(', ')}
+      aria-label={rotuloCard}
       onKeyDown={handleKeyDown}
       onClick={onOpen}
       className={[
         'group relative border bg-card cursor-pointer',
         isAgenda
           ? 'flex flex-row h-11 items-center gap-2 rounded-xl px-3'
-          : 'flex flex-col gap-1.5 rounded-[14px] p-3 min-h-[72px]',
+          : compacta
+            ? 'flex flex-col gap-1 rounded-[14px] px-3 py-2 min-h-[52px]'
+            : 'flex flex-col gap-1.5 rounded-[14px] p-3 min-h-[72px]',
         'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background',
         'transition-[border-color,box-shadow,transform] duration-150',
         isDragging

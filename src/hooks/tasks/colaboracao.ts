@@ -59,13 +59,24 @@ export interface NovoComentario {
 
 const semAcento = (s: string) => s.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLocaleLowerCase('pt-BR');
 
-/** Colegas citados como `@Nome Completo` (sem acento nem maiúscula; o nome mais longo vence). */
+const escaparRegex = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+/**
+ * Colegas citados como `@Nome Completo` (sem acento nem maiúscula; o nome mais longo vence).
+ * HK-8: o nome precisa terminar em fronteira de palavra e o trecho casado é
+ * consumido — `@Ana Paula` não menciona também `Ana`, nem `@joao` casa em `@joaozinho`.
+ */
 export function extrairMencoes(texto: string, colegas: readonly Colega[]): string[] {
-  const alvo = semAcento(texto);
+  let resto = semAcento(texto);
   const achados = new Set<string>();
   for (const c of [...colegas].sort((a, b) => b.nome.length - a.nome.length)) {
     const nome = semAcento(c.nome).trim();
-    if (nome && alvo.includes(`@${nome}`)) achados.add(c.id);
+    if (!nome) continue;
+    const re = new RegExp(`@${escaparRegex(nome)}(?![\\p{L}\\p{N}])`, 'gu');
+    if (re.test(resto)) {
+      achados.add(c.id);
+      resto = resto.replace(re, ' ');
+    }
   }
   return [...achados];
 }

@@ -76,6 +76,8 @@ export function completePatch(
 
 /** Marca usada quando a notificação não traz `task_id` utilizável. */
 const MISSING_TASK = 'missing_task_id';
+/** Marca usada quando a tarefa já foi concluída/cancelada depois do aviso. */
+const TAREFA_FECHADA = 'tarefa_fechada';
 
 export interface WorkItemNotificationActions {
   taskId: string | null;
@@ -106,6 +108,20 @@ export function useWorkItemNotifications(notification: Notification | null): Wor
   };
 
   const adaptador = obterAdaptadorTarefas();
+  const usuarioId = adaptador.useUsuarioId();
+
+  /**
+   * A notificação pode ser antiga: a tarefa já foi concluída ou cancelada no
+   * módulo. Gravar direto ignorava a máquina de estados (cancelada virava
+   * concluída; adiar rearmava o alarme de tarefa fechada). `listarParaBadge` lê
+   * só as abertas (sem done/cancelled), então fora dela = encerrada.
+   */
+  const exigirAberta = async (id: string): Promise<void> => {
+    const abertas = await adaptador.fonte.listarParaBadge(usuarioId);
+    if (!abertas.some((r) => r.id === id)) {
+      throw Object.assign(new Error(TAREFA_FECHADA), { blocked: TAREFA_FECHADA });
+    }
+  };
 
   const markReadMutation = useMutation({
     mutationFn: async () => {
@@ -127,6 +143,7 @@ export function useWorkItemNotifications(notification: Notification | null): Wor
   const snoozeMutation = useMutation({
     mutationFn: async (minutes: SnoozeOption) => {
       if (!taskId) throw Object.assign(new Error(MISSING_TASK), { blocked: MISSING_TASK });
+      await exigirAberta(taskId);
       await adaptador.fonte.atualizar(taskId, snoozePatch(minutes));
     },
     onSuccess: (_data, minutes) => {
@@ -138,6 +155,8 @@ export function useWorkItemNotifications(notification: Notification | null): Wor
       log.error('Erro ao adiar alarme de tarefa:', error);
       if ((error as { blocked?: string }).blocked === MISSING_TASK) {
         toast.error('Este aviso não está ligado a uma tarefa');
+      } else if ((error as { blocked?: string }).blocked === TAREFA_FECHADA) {
+        toast.error('Esta tarefa já foi encerrada');
       } else {
         toast.error('Erro ao adiar o aviso');
       }
@@ -147,6 +166,7 @@ export function useWorkItemNotifications(notification: Notification | null): Wor
   const completeMutation = useMutation({
     mutationFn: async () => {
       if (!taskId) throw Object.assign(new Error(MISSING_TASK), { blocked: MISSING_TASK });
+      await exigirAberta(taskId);
       await adaptador.fonte.atualizar(taskId, completePatch());
     },
     onSuccess: () => {
@@ -158,6 +178,8 @@ export function useWorkItemNotifications(notification: Notification | null): Wor
       log.error('Erro ao concluir tarefa do alarme:', error);
       if ((error as { blocked?: string }).blocked === MISSING_TASK) {
         toast.error('Este aviso não está ligado a uma tarefa');
+      } else if ((error as { blocked?: string }).blocked === TAREFA_FECHADA) {
+        toast.error('Esta tarefa já foi encerrada');
       } else {
         toast.error('Erro ao concluir a tarefa');
       }

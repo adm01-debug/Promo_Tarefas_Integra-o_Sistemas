@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Bell, BellRing } from 'lucide-react';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+import { formatWorkItemDay } from '../../../hooks/tasks/workItemFormat';
 
 interface Props {
   remindAt: string;
@@ -30,6 +31,9 @@ export function RemindChip({ remindAt, notifiedAt, onSnooze, onClearReminder, on
   const Icon = due ? BellRing : Bell;
   const time = new Date(remindAt).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
   const day  = new Date(remindAt).toLocaleDateString('pt-BR', { weekday: 'short', day: '2-digit', month: '2-digit' });
+  // Fora de hoje o dia vai no texto e no nome acessível (o `title` não aparece no toque nem no leitor de tela).
+  const dia     = formatWorkItemDay(remindAt);
+  const rotulo  = dia === null || dia === 'Hoje' ? time : `${dia}, ${time}`;
 
   const acao = (fn?: () => void) => {
     fn?.();
@@ -45,9 +49,10 @@ export function RemindChip({ remindAt, notifiedAt, onSnooze, onClearReminder, on
           onClick={(e) => e.stopPropagation()}
           className={`inline-flex items-center gap-1 text-xs font-medium ${due && !notifiedAt ? 'text-[hsl(var(--destructive-text))]' : 'text-muted-foreground'}`}
           title={`Lembrete: ${day} ${time}`}
+          aria-label={`Lembrete: ${dia ? `${dia}, ` : ''}${time}. Adiar ou remover`}
         >
-          <Icon className="h-3 w-3" />
-          {time}
+          <Icon className="h-3 w-3" aria-hidden="true" />
+          {rotulo}
         </button>
       </PopoverTrigger>
       <PopoverContent align="start" className="w-40 p-1" onClick={(e) => e.stopPropagation()}>

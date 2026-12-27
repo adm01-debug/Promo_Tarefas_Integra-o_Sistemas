@@ -5,9 +5,9 @@ import { PageHeader } from '../../hospedeiro/PageHeader';
 import { Switch } from '@/components/ui/switch';
 import { useMyWorkItems }   from '../../hooks/tasks/useMyWorkItems';
 import { openContactChat }  from '../../hospedeiro/useSendProduct';
-import { memoizedApplyFilters, memoizedBucketByDue, memoizedBucketByStatus, memoizedKpis, bucketByStatus } from '../../hooks/tasks/workItemAggregates';
+import { applyFilters, kpis, memoizedBucketByDue, memoizedBucketByStatus, memoizedKpis, bucketByStatus } from '../../hooks/tasks/workItemAggregates';
 import { useQuadros } from '../../hooks/tasks/useQuadros';
-import { colunasDoQuadro, escolherQuadro, chaveDoQuadro } from '../../hooks/tasks/colunasPorTime';
+import { colunasDoQuadro, escolherQuadro, chaveDoQuadro, type QuadroConfig } from '../../hooks/tasks/colunasPorTime';
 import type { WorkItemEquipe } from '../../hooks/tasks/workItemExtra.types';
 import { QuadroSelector, CHAVE_SEM_QUADRO } from './board/QuadroSelector';
 import { countDoing } from '../../hooks/tasks/workItemMachine';
@@ -41,6 +41,35 @@ import { useTemRobos } from '../../hooks/tasks/useRobosTarefa';
 import { RobosTarefaView } from './robos/RobosTarefaView';
 
 const STORAGE_KEY = 'tasks-mode';
+
+/** QLA-12: com storage bloqueado (iframe sandbox) até ler `localStorage` lança
+ *  SecurityError — no render isso derrubava a tela inteira. Sem storage, o modo
+ *  vale só nesta visita. */
+function lerModoSalvo(): TaskMode | null {
+  try {
+    return localStorage.getItem(STORAGE_KEY) as TaskMode | null;
+  } catch {
+    return null;
+  }
+}
+function salvarModo(m: TaskMode): void {
+  try {
+    localStorage.setItem(STORAGE_KEY, m);
+  } catch {
+    /* storage bloqueado ou cheio: o modo continua valendo na tela */
+  }
+}
+
+/** QLA-3: o "agora" dos baldes e KPIs anda a cada minuto. Sem ele a memoização
+ *  por referência de `items` congelava Hoje/Atrasadas até alguma tarefa mudar. */
+function useAgoraPorMinuto(): Date {
+  const [agora, setAgora] = useState(() => new Date());
+  useEffect(() => {
+    const id = window.setInterval(() => setAgora(new Date()), 60_000);
+    return () => window.clearInterval(id);
+  }, []);
+  return agora;
+}
 
 /**
  * Etapa 154 (plano, linha 434) — o modal "Nova tarefa" entra no bundle só
@@ -77,9 +106,10 @@ export function TasksModule() {
     () => [...MODOS_PADRAO, ...(temRegras ? ['regras' as const] : []), ...(temRobos ? ['robos' as const] : [])],
     [temRegras, temRobos],
   );
-  const modoSalvo = (typeof localStorage !== 'undefined' && localStorage.getItem(STORAGE_KEY) as TaskMode) || 'list';
-  const savedMode = modosVisiveis.includes(modoSalvo) ? modoSalvo : 'list';
-  const [mode, setModeState] = useState<TaskMode>(savedMode);
+  const [mode, setModeState] = useState<TaskMode>(() => {
+    const modoSalvo = lerModoSalvo() || 'list';
+    return modosVisiveis.includes(modoSalvo) ? modoSalvo : 'list';
+  });
   const [selectedItem, setSelectedItem] = useState<WorkItem | null>(null);
   /** Etapa 28 (B2): o Sheet aberto por DnD/kebab já vem pedindo o motivo.
    *  Etapa 31: o "Escolher…" do RemindChip abre focado no alarme. */
@@ -99,7 +129,7 @@ export function TasksModule() {
 
   const setMode = (m: TaskMode) => {
     setModeState(m);
-    localStorage.setItem(STORAGE_KEY, m);
+    salvarModo(m);
   };
 
   // B13: uma unica query para os tres modos. A query ja traz `done` dos ultimos
@@ -113,10 +143,16 @@ export function TasksModule() {
   const filtros = useTasksFilters();
   // Etapa 185: versões memorizadas — a MESMA lista e os MESMOS filtros devolvem
   // a MESMA referência, então trocar de modo não refaz o recorte nem os baldes.
-  const items = memoizedApplyFilters(hook.items, filtros.filters);
-  const byDue = memoizedBucketByDue(items);
+  // QLA-3: o relógio entra na chave — o recorte "Atrasadas"/"Hoje" e os KPIs
+  // viram no minuto certo mesmo sem dado novo (aba aberta o dia todo).
+  const agora = useAgoraPorMinuto();
+  const items = useMemo(
+    () => applyFilters(hook.items, filtros.filters, agora),
+    [hook.items, filtros.filters, agora],
+  );
+  const byDue = memoizedBucketByDue(items, agora);
   const byStatus = memoizedBucketByStatus(items);
-  const kpiData = memoizedKpis(items);
+  const kpiData = memoizedKpis(items, agora);
 
   // Fase F (auditoria): o filtro é recorte de TELA. O que descreve o trabalho
   // real — contagem do cabeçalho, card "Fazendo" e a trava de WIP do Quadro —
@@ -124,7 +160,8 @@ export function TasksModule() {
   // drop que o próprio hook recusa (rollback com toast).
   // Etapa 185: `hook.kpis`/`hook.byStatus` JÁ são o resultado sobre `hook.items`
   // (memoizados no hook) — reusar evita o mesmo cálculo duas vezes por render.
-  const kpiReal      = hook.kpis;
+  // QLA-3: o `hook.kpis` é memoizado só por `items`; aqui o relógio também conta.
+  const kpiReal      = useMemo(() => kpis(hook.items, agora), [hook.items, agora]);
   const doingReal    = countDoing(hook.items);
   const byStatusReal = hook.byStatus;
 
@@ -230,14 +267,18 @@ export function TasksModule() {
     if (destaqueTimer.current !== null) window.clearTimeout(destaqueTimer.current);
   }, []);
 
+  // QLA-4: anuncia só depois que o servidor aceitou; a recusa o hook já avisou
+  // (toast) e desfez — aqui ela só não pode virar promise rejeitada solta.
   const handleToggleDone = useCallback(async (item: WorkItem) => {
-    if (item.status === 'done') {
-      await reopen(item);
-      anunciar('Desfeito');
-    } else {
-      await complete(item);
-      anunciar('Concluída');
-    }
+    try {
+      if (item.status === 'done') {
+        await reopen(item);
+        anunciar('Desfeito');
+      } else {
+        await complete(item);
+        anunciar('Concluída');
+      }
+    } catch { /* o hook já avisou e desfez o otimista */ }
   }, [reopen, complete, anunciar]);
 
   // Etapa 26 (B3): abrir e fechar o Sheet mantém a URL em sincronia (`?task=<id>`).
@@ -275,14 +316,17 @@ export function TasksModule() {
   // obrigatório, então o portão abre o Sheet pedindo (mesmo caminho do DnD).
   const handleMoveTo = useCallback((item: WorkItem, to: WorkItemStatus) => {
     if (to === 'waiting') { abrirSheet(item, 'waiting_reason'); return; }
-    anunciarMovimento(item, to);
-    void move(item, to);
+    move(item, to)
+      .then(() => anunciarMovimento(item, to))
+      .catch(() => { /* o hook já avisou e desfez o otimista */ });
   }, [move, abrirSheet, anunciarMovimento]);
 
   // O DnD do Quadro chama `onMove` direto: o mesmo aviso vale para as duas portas.
+  // QLA-4: "Movida para…" só depois que o servidor aceitou.
   const moverComAviso = useCallback((item: WorkItem, to: WorkItemStatus, opts?: MoveOpts) => {
-    anunciarMovimento(item, to);
-    void move(item, to, opts);
+    move(item, to, opts)
+      .then(() => anunciarMovimento(item, to))
+      .catch(() => { /* o hook já avisou e desfez o otimista */ });
   }, [move, anunciarMovimento]);
 
   // A-04: perda com motivo. A fonte com lista de motivos (tabela `tarefas`) faz o
@@ -299,7 +343,7 @@ export function TasksModule() {
   );
   const pedirCancelar = useCallback((item: WorkItem) => {
     if (pedeMotivo) setCancelando(item);
-    else void deleteItem(item);
+    else deleteItem(item).catch(() => { /* o hook já avisou e desfez o otimista */ });
   }, [pedeMotivo, deleteItem]);
   const confirmarCancelar = useCallback((item: WorkItem, motivo: string) => {
     setCancelando(null);
@@ -320,6 +364,25 @@ export function TasksModule() {
       ...(quadroAtual ? { limitePorPessoa: quadroAtual.limite_por_pessoa ?? null } : {}),
     });
   }, [moverComAviso, colunasQuadro, quadroAtual]);
+
+  // QLA-6: fora do arrasto (o painel da tarefa) o cartão de quadro de time leva
+  // o limite do quadro DELE e a coluna do destino — sem isso valia o pessoal de
+  // 3 e o otimista deixava o cartão na coluna antiga até o refetch.
+  const quadroDoItem = useCallback((it: WorkItem): QuadroConfig | null => {
+    const e = it as WorkItemEquipe;
+    const quadroId = e.quadro_id ?? quadrosCfg.colunas.find(c => c.id === e.coluna_id)?.quadro_id;
+    return quadroId ? quadrosCfg.quadros.find(q => q.id === quadroId) ?? null : null;
+  }, [quadrosCfg.quadros, quadrosCfg.colunas]);
+  const moverPeloPainel = useCallback((it: WorkItem, to: WorkItemStatus, waitingReason?: string) => {
+    const quadro = quadroDoItem(it);
+    const coluna = quadro ? colunasDoQuadro(quadrosCfg.colunas, quadro.id).find(c => c.status === to) : undefined;
+    const opts: MoveOpts = {
+      ...(quadro ? { limitePorPessoa: quadro.limite_por_pessoa ?? null } : {}),
+      ...(coluna ? { coluna_id: coluna.id } : {}),
+      ...(waitingReason ? { waitingReason } : {}),
+    };
+    return move(it, to, Object.keys(opts).length > 0 ? opts : undefined);
+  }, [quadroDoItem, quadrosCfg.colunas, move]);
 
   // Etapa 78: "Tarefa criada" cobre as três portas de captura (QuickAdd do
   // cabeçalho, da coluna e da Agenda).
@@ -342,8 +405,9 @@ export function TasksModule() {
   const moverParaNoQuadro = useCallback((item: WorkItem, to: WorkItemStatus) => {
     if (!quadroAtual) { handleMoveTo(item, to); return; }
     if (to === 'waiting') { abrirSheet(item, 'waiting_reason'); return; }
-    anunciarMovimento(item, to);
-    void move(item, to, { limitePorPessoa: quadroAtual.limite_por_pessoa ?? null });
+    move(item, to, { limitePorPessoa: quadroAtual.limite_por_pessoa ?? null })
+      .then(() => anunciarMovimento(item, to))
+      .catch(() => { /* o hook já avisou e desfez o otimista */ });
   }, [quadroAtual, handleMoveTo, abrirSheet, anunciarMovimento, move]);
 
   // A-03: o "+" da coluna de entrada do quadro de time cria a tarefa NAQUELE quadro.
@@ -371,11 +435,15 @@ export function TasksModule() {
 
   // Etapas 30/31: ações do kebab e do RemindChip ligadas às mutations do hook.
   const handleComplete = useCallback((item: WorkItem) => {
-    void complete(item).then(() => anunciar('Concluída'));
+    complete(item).then(() => anunciar('Concluída')).catch(() => { /* o hook já avisou */ });
   }, [complete, anunciar]);
   const handleReopen = useCallback((item: WorkItem) => {
-    void reopen(item).then(() => anunciar('Desfeito'));
+    reopen(item).then(() => anunciar('Desfeito')).catch(() => { /* o hook já avisou */ });
   }, [reopen, anunciar]);
+  // QLA-4: o reorder recusado já volta pelo hook (rollback + toast).
+  const reordenar = useCallback((positions: Array<{ id: string; position: number }>) => {
+    reorder(positions).catch(() => { /* o hook já avisou e desfez o otimista */ });
+  }, [reorder]);
   const handleSnooze = useCallback((item: WorkItem, minutes: number | 'tomorrow9') => { void snooze(item, minutes); }, [snooze]);
   const handleClearReminder = useCallback((item: WorkItem) => { void setReminder(item, null); }, [setReminder]);
   const handleOpenReminder = useCallback((item: WorkItem) => { abrirSheet(item, 'remind_at'); }, [abrirSheet]);
@@ -427,7 +495,10 @@ export function TasksModule() {
     : null;
   const itemAberto = selectedItem ?? itemDoLink;
 
-  if (isError) {
+  // QLA-2: a tela cheia de erro é só para quando não há nada carregado. Um
+  // refetch que falha com a lista em cache mantém a tela (e o rascunho do painel
+  // e do modal) e mostra um aviso discreto.
+  if (isError && hook.items.length === 0) {
     return (
       <div className="flex flex-col items-center gap-3 py-16 text-center">
         <AlertTriangle className="h-8 w-8 text-[hsl(var(--destructive-text))]" />
@@ -465,6 +536,18 @@ export function TasksModule() {
         breadcrumbs={[{ label: 'Início', href: '/' }, { label: 'Tarefas' }]}
       />
 
+      {isError && (
+        <div
+          role="alert"
+          data-testid="tasks-refetch-error"
+          className="flex items-center gap-2 rounded-lg border border-destructive/40 bg-destructive/10 px-3 py-2 text-sm"
+        >
+          <AlertTriangle className="h-4 w-4 shrink-0 text-[hsl(var(--destructive-text))]" aria-hidden="true" />
+          <span className="min-w-0 flex-1">Não foi possível atualizar suas tarefas. Você está vendo a última versão carregada.</span>
+          <button type="button" onClick={() => hook.refetch()} className="shrink-0 text-primary hover:underline">Tentar novamente</button>
+        </div>
+      )}
+
       {/* KPIs (etapa 44: 5 cards de 88px no padrão ContactKpiCard; etapa 023:
           clicáveis; etapa 025: faixa compacta no Quadro; etapa 027: esqueleto
           com a mesma grade enquanto o dado não chega) */}
@@ -472,7 +555,16 @@ export function TasksModule() {
         <TasksKpiStripSkeleton density={densidadeKpis} />
       ) : (
         <TasksKpiStrip
-          kpis={{ ...kpiData, doingCount: doingReal }}
+          // UI-4: no quadro de time à vista o card "Fazendo" conta os SEUS cartões
+          // em andamento NAQUELE quadro contra o `limite_por_pessoa` dele (nulo =
+          // sem teto); fora dele, o pessoal de 3 sobre a lista inteira, como sempre.
+          kpis={{
+            ...kpiData,
+            doingCount: mode === 'board' && quadroAtual
+              ? byStatusRealQuadro.doing.filter(i => i.assigned_to === usuarioIdPerda).length
+              : doingReal,
+          }}
+          {...(mode === 'board' && quadroAtual ? { limiteFazendo: quadroAtual.limite_por_pessoa ?? null } : {})}
           density={densidadeKpis}
           activeDue={recortePrazo}
           onToggleDue={alternarRecortePrazo}
@@ -552,7 +644,9 @@ export function TasksModule() {
               destaqueId={destaqueId}
             />
           )}
-          {mode === 'board' && temQuadros && (
+          {/* QLA-7: Regras e Robôs também agem no quadro à vista — o seletor
+              aparece nelas para a pessoa ver (e trocar) em qual quadro está. */}
+          {(mode === 'board' || mode === 'regras' || mode === 'robos') && temQuadros && (
             <div className="mb-2 flex w-full min-w-0 items-center" data-testid="board-quadro-row">
               <QuadroSelector
                 quadros={quadrosCfg.quadros}
@@ -573,7 +667,7 @@ export function TasksModule() {
               onMove={moverNoQuadro}
               onMoveTo={moverParaNoQuadro}
               onRequestWaitingReason={handleRequestWaitingReason}
-              onReorder={reorder}
+              onReorder={reordenar}
               onOpen={abrirSheet}
               onDelete={pedirCancelar}
               onCreate={criarNoQuadro}
@@ -635,12 +729,14 @@ export function TasksModule() {
         open={itemAberto !== null}
         onOpenChange={(o) => { if (!o) fecharSheet(); }}
         onSave={(it, patch) => hook.update(it.id, patch)}
-        onMove={(it, to, waitingReason) => move(it, to, waitingReason ? { waitingReason } : undefined)}
+        onMove={moverPeloPainel}
         onSnooze={(it, minutes) => { void hook.snooze(it, minutes); }}
         onSetReminder={(it, iso) => { void hook.setReminder(it, iso); }}
         onCancel={pedirCancelar}
         contactOptions={contactOptions}
-        doingCount={doingReal}
+        // QLA-6: no cartão de quadro de time o painel não trava pelo pessoal de 3
+        // (quem confere o teto por pessoa do quadro é o banco).
+        doingCount={itemAberto && quadroDoItem(itemAberto) ? 0 : doingReal}
         focusField={focusField}
       />
 

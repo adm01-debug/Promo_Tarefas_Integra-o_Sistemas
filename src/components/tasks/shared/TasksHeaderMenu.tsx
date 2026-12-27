@@ -12,6 +12,7 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { useTasksUi, type TasksDensity } from './tasksUi';
+import { atalhosDoHospedeiro } from '../../../adapter';
 
 /**
  * Etapas 014 e 015 do plano (linhas 252 e 253; imagem 05, linha 133): as duas
@@ -28,10 +29,13 @@ import { useTasksUi, type TasksDensity } from './tasksUi';
  */
 export function TasksHeaderMenu() {
   const { modalOpen, openModal, density, setDensity } = useTasksUi();
+  // UI-9: o painel de atalhos é do hospedeiro (capacidade opcional `atalhos`).
+  const atalhos = atalhosDoHospedeiro();
 
   // Etapa 014 — a tecla `N` JÁ é registrada no registry global
   // (`defaultShortcuts.ts`, escopo `tasks`, id `tasks-focus-quickadd`) e chega
-  // aqui pelo mesmo evento `tasks-shortcut` dos outros 6 atalhos. Antes desta
+  // aqui pelo mesmo evento `tasks-shortcut` dos outros 6 atalhos. Quem emite o
+  // evento é o hospedeiro (contrato em `AtalhosDoHospedeiro`, src/adapter.ts). Antes desta
   // etapa o comando levava o foco ao QuickAdd; agora ele abre o modal de
   // criação (imagem 04, bloco H). O QuickAdd continua na tela com o próprio
   // campo — a tecla é que passou a apontar para a criação completa.
@@ -69,17 +73,22 @@ export function TasksHeaderMenu() {
           </Button>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end" className="w-56">
-          {/* O painel de atalhos já existe no app e escuta este evento
-              (`useGlobalKeyboardShortcuts`, ação `show-shortcuts-help`). */}
-          <DropdownMenuItem
-            data-testid="menu-atalhos-de-teclado"
-            onSelect={() => document.dispatchEvent(new CustomEvent('show-shortcuts-help'))}
-          >
-            <Keyboard aria-hidden="true" />
-            Atalhos de teclado
-          </DropdownMenuItem>
+          {/* UI-9: o painel de atalhos é do hospedeiro. Sem a capacidade
+              `atalhos` no adaptador o item não aparece (antes fechava o menu
+              sem fazer nada nos sistemas que não são o Zapp). */}
+          {atalhos && (
+            <>
+              <DropdownMenuItem
+                data-testid="menu-atalhos-de-teclado"
+                onSelect={() => atalhos.mostrarAjuda()}
+              >
+                <Keyboard aria-hidden="true" />
+                Atalhos de teclado
+              </DropdownMenuItem>
 
-          <DropdownMenuSeparator />
+              <DropdownMenuSeparator />
+            </>
+          )}
 
           {/* Densidade ÚNICA: a do contexto. O menu não guarda cópia própria —
               só escreve pelas mesmas `density`/`setDensity` do `TasksUi`. */}

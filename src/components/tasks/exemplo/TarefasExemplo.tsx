@@ -4,7 +4,7 @@
  * o sistema que adota o módulo ver as peças juntas; os dados entram por props
  * (o padrão é a demonstração de `dadosDeExemplo.ts`) e os feriados vêm do DP.
  */
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { applyFilters } from '../../../hooks/tasks/workItemAggregates';
 import { DEFAULT_FILTERS, type TasksFilters } from '../../../hooks/tasks/workItemFilters';
@@ -61,9 +61,21 @@ function formatarHora(iso: string, fuso: string): string {
 export function TarefasExemplo({
   agora: agoraProp, feriados, itens: itensProp, colunas: colunasProp, nomes = NOMES_EXEMPLO, armazenamento = null,
 }: TarefasExemploProps) {
-  const agora = useMemo(() => agoraProp ?? new Date(), [agoraProp]);
+  // Sem relógio por prop, avança a cada minuto: o SLA e a régua não congelam com a tela aberta.
+  const [relogio, setRelogio] = useState(() => new Date());
+  useEffect(() => {
+    if (agoraProp) return;
+    const t = setInterval(() => setRelogio(new Date()), 60_000);
+    return () => clearInterval(t);
+  }, [agoraProp]);
+  const agora = agoraProp ?? relogio;
   const fuso = EXPEDIENTE_PADRAO.fuso;
-  const [itens, setItens] = useState<WorkItemEquipe[]>(() => itensProp ?? itensDeExemplo(agora, feriados));
+  // Os itens vêm da prop a cada render (dados que chegam depois da montagem aparecem);
+  // o estado local guarda só o que o lote alterou, por id.
+  const [demo] = useState<WorkItemEquipe[]>(() => itensDeExemplo(agora, feriados));
+  const [alterados, setAlterados] = useState<Map<string, WorkItemEquipe>>(() => new Map());
+  const base = itensProp ?? demo;
+  const itens = useMemo(() => base.map((i) => alterados.get(i.id) ?? i), [base, alterados]);
   const colunas = useMemo(() => {
     const todas = colunasProp ?? colunasDeExemplo();
     return colunasDoQuadro(todas, todas[0]?.quadro_id ?? '');
@@ -91,8 +103,11 @@ export function TarefasExemplo({
       setAviso(`Nada foi alterado: ${r.recusas.map((x) => `"${x.titulo}" ${ROTULO_RECUSA[x.motivo]}`).join('; ')}.`);
       return;
     }
-    const novos = new Map(r.plano.alteracoes.map((a) => [a.id, a.depois]));
-    setItens((atual) => atual.map((i) => novos.get(i.id) ?? i));
+    setAlterados((atual) => {
+      const n = new Map(atual);
+      for (const a of r.plano.alteracoes) n.set(a.id, a.depois);
+      return n;
+    });
     setSelecionados(new Set());
     setAviso(`${r.plano.alteracoes.length} tarefa(s) atualizada(s).`);
   };
@@ -135,15 +150,17 @@ export function TarefasExemplo({
   const quadro = (lista: WorkItemEquipe[]) => {
     const { porColuna } = agruparPorColuna(lista, colunas);
     return (
-      <div className="grid gap-3" style={{ gridTemplateColumns: `repeat(${Math.max(colunas.length, 1)}, minmax(0, 1fr))` }}>
-        {colunas.map((c) => (
-          <section key={c.id} aria-label={c.nome} className="rounded-lg bg-muted/40 p-2">
-            <h3 className="mb-2 text-xs font-semibold uppercase">
-              {c.nome} <span className="text-muted-foreground">{porColuna[c.id].length}{c.limite_cartoes ? `/${c.limite_cartoes}` : ''}</span>
-            </h3>
-            <ul className="space-y-2">{porColuna[c.id].map(cartao)}</ul>
-          </section>
-        ))}
+      <div className="overflow-x-auto">
+        <div className="grid gap-3" style={{ gridTemplateColumns: `repeat(${Math.max(colunas.length, 1)}, minmax(16rem, 1fr))` }}>
+          {colunas.map((c) => (
+            <section key={c.id} aria-label={c.nome} className="rounded-lg bg-muted/40 p-2">
+              <h3 className="mb-2 text-xs font-semibold uppercase">
+                {c.nome} <span className="text-muted-foreground">{porColuna[c.id].length}{c.limite_cartoes ? `/${c.limite_cartoes}` : ''}</span>
+              </h3>
+              <ul className="space-y-2">{porColuna[c.id].map(cartao)}</ul>
+            </section>
+          ))}
+        </div>
       </div>
     );
   };

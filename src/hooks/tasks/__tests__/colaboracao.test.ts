@@ -36,7 +36,8 @@ describe('comentários', () => {
     });
   });
   it('a menção casa por nome citado depois do @; sem arroba não é menção', () => {
-    expect(extrairMencoes('@Ana Souza', colegas).sort()).toEqual(['u1', 'u2']); // "@ana" também está no texto
+    // HK-8: o nome mais longo consome o trecho — "@Ana Souza" não cita também "Ana".
+    expect(extrairMencoes('@Ana Souza', colegas)).toEqual(['u1']);
     expect(extrairMencoes('sem arroba Ana', colegas)).toEqual([]);
   });
   it('recusa vazio e longo demais (mesma regra do banco: texto não vazio)', () => {

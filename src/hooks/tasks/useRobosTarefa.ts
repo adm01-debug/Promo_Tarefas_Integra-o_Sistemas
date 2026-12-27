@@ -10,7 +10,7 @@
  * Capacidade opcional: hospedeiro que não registra `robos` no adaptador não
  * mostra a aba, igual a `regras` e a `motivosCancelamento`.
  */
-import { useCallback, useMemo } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { obterAdaptadorTarefas } from '../../adapter';
 import {
@@ -47,12 +47,16 @@ export function usePodeConfigurarRobos(timeId: string | null): boolean {
   return data === true;
 }
 
-/** Modelos de aviso aprovados; lista vazia é o estado normal hoje. */
-export function useModelosAviso(): { modelos: ModeloAviso[]; carregando: boolean } {
+/**
+ * Modelos de aviso aprovados; lista vazia é o estado normal hoje. Com
+ * `sistema`, só os aprovados para ele (DI-4).
+ */
+export function useModelosAviso(sistema?: string): { modelos: ModeloAviso[]; carregando: boolean } {
   const { robos } = obterAdaptadorTarefas();
   const { data, isLoading } = useQuery({
-    queryKey: modelosAvisoKey,
-    queryFn: () => robos!.modelosAviso(),
+    // Prefixo `modelosAvisoKey` mantido: quem invalida a chave curta ainda acerta.
+    queryKey: [...modelosAvisoKey, sistema ?? 'todos'],
+    queryFn: () => robos!.modelosAviso(sistema),
     enabled: typeof robos?.modelosAviso === 'function',
     staleTime: 5 * 60_000,
   });
@@ -117,24 +121,32 @@ export function useRobosTarefa(quadroId: string | null, somenteAtivos = false): 
     void qc.invalidateQueries({ queryKey: robosKey(quadroId) });
   }, [qc, quadroId]);
 
+  // O desfecho da AÇÃO MAIS RECENTE, seja salvar ou ligar. Ler `mutSalvar.data
+  // ?? mutLigar.data` dava precedência a um salvar antigo e escondia o
+  // `{ok:false}` de um ligar feito depois (HK-9).
+  const [ultimo, setUltimo] = useState<ResultadoRobo | Error | null>(null);
+  const registrar = useCallback((data: ResultadoRobo | undefined, err: Error | null) => {
+    setUltimo(err ?? data ?? null);
+    invalidar();
+  }, [invalidar]);
+
   const mutSalvar = useMutation({
     mutationFn: (rascunho: RascunhoRobo) => fonte!.salvar(rascunho),
     // Invalida mesmo com `ok` false: um `robo_nao_encontrado` é justamente o
     // sinal de que a cópia local envelheceu.
-    onSettled: invalidar,
+    onSettled: registrar,
   });
 
   const mutLigar = useMutation({
     mutationFn: ({ id, ativo }: { id: string; ativo: boolean }) => fonte!.ligar(id, ativo),
-    onSettled: invalidar,
+    onSettled: registrar,
   });
 
   const ultimoErro = useMemo(() => {
-    const r = (mutSalvar.data ?? mutLigar.data) as ResultadoRobo | undefined;
-    if (r && r.ok === false) return mensagemDoMotivoRobo(r.error);
-    if (mutSalvar.isError || mutLigar.isError) return mensagemDoMotivoRobo(undefined);
+    if (ultimo instanceof Error) return mensagemDoMotivoRobo(undefined);
+    if (ultimo && ultimo.ok === false) return mensagemDoMotivoRobo(ultimo.error);
     return null;
-  }, [mutSalvar.data, mutSalvar.isError, mutLigar.data, mutLigar.isError]);
+  }, [ultimo]);
 
   return {
     robos: data ?? [],
