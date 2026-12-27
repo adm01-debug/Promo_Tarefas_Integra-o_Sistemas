@@ -2301,6 +2301,7 @@
       "lead.atribuido.dados.empresa_nome",
       "lead.atribuido.ids",
       "lead.atribuido.ids.dp_colaborador_id",
+      "lead.atribuido.ids.lead_captado_id",
       "lead.atribuido.ids.singu_contato_id",
       "lead.atribuido.ids.singu_empresa_id",
       "lead.atribuido.ids.singu_lead_id"
@@ -2310,6 +2311,34 @@
         "carteira",
         "coordenador",
         "rodizio"
+      ]
+    }
+  },
+  "lead.consentimento.retirado@1": {
+    "obrigatorios": [
+      "lead.consentimento.retirado.dados",
+      "lead.consentimento.retirado.dados.origem_sistema",
+      "lead.consentimento.retirado.dados.retirado_em",
+      "lead.consentimento.retirado.ids",
+      "lead.consentimento.retirado.ids.lead_captado_id"
+    ],
+    "propriedades": [
+      "lead.consentimento.retirado.dados",
+      "lead.consentimento.retirado.dados.origem_sistema",
+      "lead.consentimento.retirado.dados.retirado_em",
+      "lead.consentimento.retirado.ids",
+      "lead.consentimento.retirado.ids.lead_captado_id",
+      "lead.consentimento.retirado.ids.singu_contato_id",
+      "lead.consentimento.retirado.ids.singu_lead_id"
+    ],
+    "enums": {
+      "lead.consentimento.retirado.dados.origem_sistema": [
+        "fuxico",
+        "hello",
+        "lux",
+        "site",
+        "site_premium",
+        "zapp"
       ]
     }
   },
