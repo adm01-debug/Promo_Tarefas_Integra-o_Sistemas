@@ -47,7 +47,7 @@ Nas funções muda só o registro de contratos. Muda:
 - **tratador próprio do sistema** (`eventos_tratador_do_sistema`): pode devolver `{"falhas":[{"efeito","erro"}]}`. O que deu certo fica, o evento segue aberto e `eventos_reprocessar_erros()` tenta de novo;
 - **pessoa:** ficha de desligado editada depois continua fora; quem volta recebe papel novo do DP (o antigo não renasce); recontratado com o mesmo e-mail recebe o login da ficha antiga quando não há dúvida, e o resto aparece em `acesso_login_com_outra_pessoa`;
 - **auditoria de acesso:** para quem está logado, quem fez e a origem saem do login. Só o sistema grava em nome de outra pessoa ou de robô;
-- registro de contratos: `compra.encerrada` (Supply -> Finance) e, no `pagamento.solicitado`, `compra.quantidade_total`; `fornecedor.cadastro.alterado` (Singu -> Finance); `lead.fila.alterada` (Singu -> Champions), `lead.repassado` (Champions -> Singu), `lead.dados.corrigidos` (site -> Singu); `lead.atribuido` passa a ser do Singu e ganha o repasse;
+- registro de contratos: `compra.encerrada` (Supply -> Finance, Estoki e Loggi; serve também para compra cancelada, com `quantidade_final` zero) e, no `pagamento.solicitado`, `compra.quantidade_total`; `fornecedor.cadastro.alterado` (Singu -> Finance); `lead.fila.alterada` (Singu -> Champions), `lead.repassado` (Champions -> Singu), `lead.dados.corrigidos` (site -> Singu); `lead.atribuido` passa a ser do Singu e ganha o repasse;
 - regras R-03 e R-04 com os avisos novos. A semente não reescreve o que já foi carregado: quem já semeou o Champions ajusta as duas na tela;
 - `scripts/check-publicador.mjs`: reprova se dois sistemas publicarem o mesmo aviso de lead.
 

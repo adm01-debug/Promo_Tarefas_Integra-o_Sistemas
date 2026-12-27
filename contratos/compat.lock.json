@@ -392,6 +392,7 @@
       "compra.encerrada.dados",
       "compra.encerrada.dados.compra_numero",
       "compra.encerrada.dados.itens",
+      "compra.encerrada.dados.itens[].champions_item_id",
       "compra.encerrada.dados.itens[].preco_unitario",
       "compra.encerrada.dados.itens[].quantidade_aceita",
       "compra.encerrada.dados.itens[].quantidade_comprada",
@@ -400,6 +401,7 @@
       "compra.encerrada.dados.quantidade_final",
       "compra.encerrada.dados.quantidade_total",
       "compra.encerrada.ids",
+      "compra.encerrada.ids.champions_cancelamento_id",
       "compra.encerrada.ids.supply_pedido_compra_id"
     ],
     "enums": {}
