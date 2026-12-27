@@ -889,7 +889,7 @@
         "Singu_V2",
         "Promo_Champions_V2.1"
       ],
-      "chave_negocio": "lead:{lead_captado_id}:consentimento_retirado",
+      "chave_negocio": "consentimento:{origem_sistema}:{origem_registro_id}:retirado",
       "schema": "contratos/eventos/lead.consentimento.retirado/v1.json"
     },
     {

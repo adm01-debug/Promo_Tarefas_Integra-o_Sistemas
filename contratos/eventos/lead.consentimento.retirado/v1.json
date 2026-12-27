@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "promo-tarefas/contratos/eventos/lead.consentimento.retirado/v1",
   "title": "A pessoa que pediu contato retirou a autorizacao",
-  "description": "Publicado pela porta de entrada onde a pessoa autorizou (o par de lead.captado com aceita_contato). Vale para todos os canais e para o contato comercial, que e o que a pessoa autorizou; mensagem de pedido em andamento continua. Quem recebe acha a pessoa pelo par origem_sistema + lead_captado_id, os mesmos de lead.captado, e para na hora o contato daquele lead. Comportamento esperado do Singu: contato que nasceu do lead vira \"nao contatar\", com data e origem, e os demais sistemas sabem por singu.consentimento.alterado (finalidade contato_comercial); contato que ja existia antes so muda depois que uma pessoa confirma, porque o formulario e publico e qualquer um pode digitar o e-mail de um cliente; a excecao e comprovado_por (0.23.4): a pessoa provou que o e-mail ou telefone e dela, e o cadastro foi achado por esse mesmo dado. Nada se apaga. Retirada que chega antes do lead fica guardada e vale quando ele chegar; nao e erro se ele nunca chegar. Autorizacao mais nova que retirado_em nao cai por aviso atrasado. Quem volta a autorizar gera um lead novo. Sem nome, telefone, e-mail nem motivo em texto: o id basta. Quem pede para APAGAR os dados tambem gera este aviso, com pediu_apagamento (0.23.4). Decisao de 27/12/2026: nada e apagado ate o juridico responder; ate la a pessoa nao recebe nada comercial (o Singu publica singu.consentimento.alterado com finalidade contato_comercial), e a mensagem do pedido em andamento continua ate ele encerrar.",
+  "description": "Publicado pela porta de entrada onde a pessoa autorizou (o par de lead.captado com aceita_contato). Vale para todos os canais e para o contato comercial, que e o que a pessoa autorizou; mensagem de pedido em andamento continua. Quem recebe acha a pessoa pelo par origem_sistema + lead_captado_id, os mesmos de lead.captado, e para na hora o contato daquele lead. Comportamento esperado do Singu: contato que nasceu do lead vira \"nao contatar\", com data e origem, e os demais sistemas sabem por singu.consentimento.alterado (finalidade contato_comercial); contato que ja existia antes so muda depois que uma pessoa confirma, porque o formulario e publico e qualquer um pode digitar o e-mail de um cliente; a excecao e comprovado_por (0.23.4): a pessoa provou que o e-mail ou telefone e dela, e o cadastro foi achado por esse mesmo dado. Nada se apaga. Retirada que chega antes do lead fica guardada e vale quando ele chegar; nao e erro se ele nunca chegar. Autorizacao mais nova que retirado_em nao cai por aviso atrasado. Quem volta a autorizar gera um lead novo. Sem nome, telefone, e-mail nem motivo em texto: o id basta. Quem pede para APAGAR os dados tambem gera este aviso, com pediu_apagamento (0.23.4). Decisao de 27/12/2026: nada e apagado ate o juridico responder; ate la a pessoa nao recebe nada comercial (o Singu publica singu.consentimento.alterado com finalidade contato_comercial), e a mensagem do pedido em andamento continua ate ele encerrar. O aviso tem de trazer lead_captado_id, email_sha256 ou os dois (o validador nao cobra isso: sem nenhum, o Singu recusa e avisa quem mandou).",
   "type": "object",
   "required": [
     "ids",
@@ -13,13 +13,18 @@
     "ids": {
       "type": "object",
       "required": [
-        "lead_captado_id"
+        "origem_registro_id"
       ],
       "properties": {
+        "origem_registro_id": {
+          "type": "string",
+          "minLength": 1,
+          "description": "0.23.4: id do pedido de retirada em quem recebeu; existe sempre, com lead ou sem"
+        },
         "lead_captado_id": {
           "type": "string",
           "minLength": 1,
-          "description": "o mesmo id que foi em lead.captado"
+          "description": "o mesmo id que foi em lead.captado; ausente quando a pessoa tem conta e nunca virou lead"
         },
         "singu_lead_id": {
           "type": "string",
@@ -66,6 +71,11 @@
         "pediu_apagamento": {
           "type": "boolean",
           "description": "0.23.4: pediu para apagar os dados, e nao so para nao ser procurada. O Singu guarda, para quando o juridico responder; nao muda o que e bloqueado"
+        },
+        "email_sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$",
+          "description": "0.23.4: sha256 do e-mail em minusculas e sem espacos, para quem tem conta no site e nunca virou lead. So com comprovado_por = email. Ainda identifica a pessoa: nao vai para registro de erro nem para outro destino alem do Singu"
         }
       },
       "additionalProperties": false
