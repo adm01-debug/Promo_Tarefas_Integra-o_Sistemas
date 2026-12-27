@@ -156,7 +156,10 @@ Deno.test('administrador cobre a ausência por delegação, e grava regra de out
   await q(`update public.acesso_usuario set ativo = true, valido_ate = now() - interval '1 minute' where colaborador_id = $1`, [ANA]);
   assertEquals([await salvar(), await cobre()], [{ ok: false, error: 'sem_permissao' }, false]);
   await q(`update public.acesso_usuario set valido_ate = null where colaborador_id = $1`, [ANA]);
-  assertEquals([(await salvar()).ok, await cobre()], [true, true]);
+  // Voltou: a delegação vale de novo, mas o papel de administrador caiu no desligamento (0.23.3).
+  assertEquals([await salvar(), await cobre()], [{ ok: false, error: 'sem_permissao' }, true]);
+  await q(`update public.acesso_papeis set ativo = true where colaborador_id = $1`, [ANA]);
+  assertEquals((await salvar()).ok, true);
 });
 
 Deno.test({ name: 'fim: fecha a conexão', fn: async () => { await db.end(); }, sanitizeResources: false, sanitizeOps: false });
