@@ -212,7 +212,7 @@
     },
     "edge/_shared/promo-tarefas": {
       "destino": "supabase/functions/_shared/promo-tarefas",
-      "hash": "e114dd42bc94b7068745c0907dc60f71d013c44412223a6e0795c524d5d11caf",
+      "hash": "afd17be528567c4c34b0785902d01f34a176e8870de31bed1d23f7cbb196691d",
       "arquivos": {
         "api.ts": "3580c8b752bf56c98e890f7dfb6ca99a841453c6e58f829a7dbb72880f46ada5",
         "assinatura.compativel.test.ts": "c8c9b11787eb89cd1a0a6feb87b350ccb90a23fc435779f4de732d221048c3b2",
@@ -225,7 +225,7 @@
         "contrato.receptor.test.ts": "ca0bccb083ae9424eb731f6ae83e7709d32064cffc7aea238ee302e793d23cf0",
         "contrato.test.ts": "af245424117112b6a406dfedeb9f2a6d1db024b63a0bf64484474fb0bfc1787b",
         "contrato.ts": "9e66d5cdeda74a5e4be1e4d1b113a8641042caaf4eacd5983c74de02fbeb8a9f",
-        "contratos.gerado.ts": "6dfe6eca134e12c587ccf8619ed041775f10221ec0debbc0d849bf21a9023a3d",
+        "contratos.gerado.ts": "639e7b4d05e09bb5e98a2015a5b6a308bcd22e5a9eb603be2541d4b9936e40df",
         "despachante-cron.test.ts": "8378ee55af43f21ff3bb9ac916294ec80285aee2c443fc2c6bb77340403d60f8",
         "despachante-segredo-destino.test.ts": "3c46b068ba3ad076a6796f868671815fbcfe6510078d255f95bfdc0bb0494f3a",
         "envelope.test.ts": "b53629c48dbcc72606cf2a4726680ac5a221a9295394dfc99d5efa59ae76e6f1",
@@ -237,7 +237,7 @@
         "inbox.ts": "07feb90f4657bf5b3fed8cbe46f667a1a27b3581434ca68999c5bd40c3de19b9",
         "recebedor.dialeto.test.ts": "76585ee5ace22ebd41ad83440b4d8c2c4279902b34ec7b45dd42742e1b0b0868",
         "registrador.test.ts": "04d24e881d9390ee42fa9fe5c71e813f3fb1a0839e074fc000007d8ce6ab7261",
-        "remetente.test.ts": "11ad1964029ecb94e96f1d1d04767e3045f82476ea7f52f53170e07db4532ac4",
+        "remetente.test.ts": "73ca0c08e2e00e3e7195e65a9aca2a84ead9bd9ab5df83d6fb72765a46b682f2",
         "remetente.ts": "93d29a2524ff9fcbe3b7c28faea6263bca3684cf2275e00a2d3c23c366d63004",
         "validacao.ts": "5065bdcdee7dd3c02361aeadfd8e88498600b3410f70b480268003af68c800d8",
         "versionamento.test.ts": "0bf9ffdea8d37f873e872734c2eb5967377ee98f8a1de7d8eaa7dd3ce303ba4e",

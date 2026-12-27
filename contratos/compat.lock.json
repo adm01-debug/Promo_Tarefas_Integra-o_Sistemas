@@ -1227,6 +1227,83 @@
       ]
     }
   },
+  "pedido.cancelamento_solicitado@1": {
+    "obrigatorios": [
+      "pedido.cancelamento_solicitado.dados",
+      "pedido.cancelamento_solicitado.dados.motivo",
+      "pedido.cancelamento_solicitado.dados.pedido_numero",
+      "pedido.cancelamento_solicitado.dados.solicitado_em",
+      "pedido.cancelamento_solicitado.ids",
+      "pedido.cancelamento_solicitado.ids.champions_cancelamento_id",
+      "pedido.cancelamento_solicitado.ids.champions_pedido_id"
+    ],
+    "propriedades": [
+      "pedido.cancelamento_solicitado.dados",
+      "pedido.cancelamento_solicitado.dados.motivo",
+      "pedido.cancelamento_solicitado.dados.pedido_numero",
+      "pedido.cancelamento_solicitado.dados.solicitado_em",
+      "pedido.cancelamento_solicitado.ids",
+      "pedido.cancelamento_solicitado.ids.champions_cancelamento_id",
+      "pedido.cancelamento_solicitado.ids.champions_item_id",
+      "pedido.cancelamento_solicitado.ids.champions_pedido_id",
+      "pedido.cancelamento_solicitado.ids.dp_colaborador_id"
+    ],
+    "enums": {}
+  },
+  "pedido.cancelamento_consultado@1": {
+    "obrigatorios": [
+      "pedido.cancelamento_consultado.dados",
+      "pedido.cancelamento_consultado.dados.consultado_em",
+      "pedido.cancelamento_consultado.dados.resposta",
+      "pedido.cancelamento_consultado.ids",
+      "pedido.cancelamento_consultado.ids.champions_cancelamento_id",
+      "pedido.cancelamento_consultado.ids.champions_pedido_id"
+    ],
+    "propriedades": [
+      "pedido.cancelamento_consultado.dados",
+      "pedido.cancelamento_consultado.dados.compra_travada",
+      "pedido.cancelamento_consultado.dados.consultado_em",
+      "pedido.cancelamento_consultado.dados.resposta",
+      "pedido.cancelamento_consultado.ids",
+      "pedido.cancelamento_consultado.ids.champions_cancelamento_id",
+      "pedido.cancelamento_consultado.ids.champions_item_id",
+      "pedido.cancelamento_consultado.ids.champions_pedido_id"
+    ],
+    "enums": {
+      "pedido.cancelamento_consultado.dados.resposta": [
+        "comprado",
+        "nao_comprado",
+        "sem_registro"
+      ]
+    }
+  },
+  "pedido.cancelamento_decidido@1": {
+    "obrigatorios": [
+      "pedido.cancelamento_decidido.dados",
+      "pedido.cancelamento_decidido.dados.decidido_em",
+      "pedido.cancelamento_decidido.dados.decisao",
+      "pedido.cancelamento_decidido.dados.pedido_numero",
+      "pedido.cancelamento_decidido.ids",
+      "pedido.cancelamento_decidido.ids.champions_cancelamento_id",
+      "pedido.cancelamento_decidido.ids.champions_pedido_id"
+    ],
+    "propriedades": [
+      "pedido.cancelamento_decidido.dados",
+      "pedido.cancelamento_decidido.dados.decidido_em",
+      "pedido.cancelamento_decidido.dados.decisao",
+      "pedido.cancelamento_decidido.dados.pedido_numero",
+      "pedido.cancelamento_decidido.ids",
+      "pedido.cancelamento_decidido.ids.champions_cancelamento_id",
+      "pedido.cancelamento_decidido.ids.champions_pedido_id"
+    ],
+    "enums": {
+      "pedido.cancelamento_decidido.dados.decisao": [
+        "aprovado",
+        "desistido",
+        "recusado"
+      ]
+    }
+  },
   "pedido.cancelado@1": {
     "obrigatorios": [
       "pedido.cancelado.dados",

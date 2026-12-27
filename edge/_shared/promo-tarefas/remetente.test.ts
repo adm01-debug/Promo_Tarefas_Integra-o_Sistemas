@@ -142,6 +142,6 @@ Deno.test('registro: todo sistema que publica algo tem nome curto, sem repetir',
   assertEquals(new Set(nomes).size, nomes.length);
   const donos = new Set(REGISTRO.eventos.flatMap((e) => e.dono.match(/[A-Z][A-Za-z]+(?:_[A-Za-z0-9.]+)+/g) ?? []));
   assertEquals([...donos].filter((d) => !nomes.includes(d)), []);
-  assertEquals(REGISTRO.eventos.filter((e) => e.so_identificado).map((e) => e.tipo), ['acesso.provisionar', 'acesso.revogar', 'cotacao.respondida']);
+  assertEquals(REGISTRO.eventos.filter((e) => e.so_identificado).map((e) => e.tipo), ['acesso.provisionar', 'acesso.revogar', 'cotacao.respondida', 'pedido.cancelamento_consultado']);
   assertEquals([lerModoRemetente('exigir'), lerModoRemetente('sim'), lerModoRemetente(undefined)], ['exigir', 'transicao', 'transicao']);
 });

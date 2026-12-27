@@ -1,0 +1,26 @@
+{
+  "tipo": "pedido.cancelamento_solicitado",
+  "versao": 1,
+  "valido": {
+    "ids": {
+      "champions_pedido_id": "ped-1",
+      "champions_cancelamento_id": "5b0f3a52-8c1e-4a57-9d55-2f4f0b7c9a10"
+    },
+    "dados": {
+      "pedido_numero": "P-1",
+      "motivo": "Evento adiado",
+      "solicitado_em": "2027-01-12T13:00:00Z"
+    }
+  },
+  "invalido": {
+    "ids": {
+      "champions_pedido_id": "ped-1",
+      "champions_cancelamento_id": "5b0f3a52-8c1e-4a57-9d55-2f4f0b7c9a10"
+    },
+    "dados": {
+      "pedido_numero": "P-1",
+      "solicitado_em": "2027-01-12T13:00:00Z"
+    }
+  },
+  "por_que_invalido": "dados.motivo: Compras precisa saber por que travou"
+}

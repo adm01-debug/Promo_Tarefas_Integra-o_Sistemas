@@ -52,6 +52,8 @@ Para ligar o automático num sistema, nesta ordem: as pessoas reais do DP já en
 
 **Material para o cliente** (imagem do Magic Up, revista): `material.preparado` (Gifts -> Champions, com os canais que o vendedor escolheu) e `material.envio_solicitado` (Champions -> Zapp, um por canal, também para orçamento). O resultado é o `mensagem.status` que já existe, com `origem_registro_id` = `champions_envio_id` (e o `gifts_envio_id`, para o Gifts). Arquivo só por referência interna; link é recusado na porta. SMS fora até o dono aprovar o gasto. O validador de contratos passa a conferir `pattern` e `maxLength`.
 
+**Pedido de cancelamento:** `pedido.cancelamento_solicitado` (Champions -> Supply) trava a compra; `pedido.cancelamento_consultado` (Supply -> Champions) diz se já comprou, e só entra com a chave própria do Supply; `pedido.cancelamento_decidido` (Champions -> Supply) solta a trava.
+
 **Dinheiro:** `pedido.cancelado` diz se o material já foi comprado e quem da direção aprovou; cada setor responde com `pedido.cancelamento_atendido`; `credito_cliente.alterado` (Finance -> Champions); `comissao.apurada` diz quem paga (`destino_pagamento`: `conta_a_pagar` ou `folha`), decidido no DP e trazido em `comissao.percentual.definido`. Finance e DP recebem os dois; **só o indicado lança**.
 
 **Logística e Estoque:** regra nova R-32, "Planejar o frete", assim que o pedido é fechado; a R-27a é o segundo aviso, quando fica pronto. `compra.previsao_alterada` (Supply -> Estoki, Loggi e Champions): a data prevista já vai em `compra.emitida` v2, e este aviso diz quando ela muda. Compra cancelada sai em `compra.encerrada`.
