@@ -676,6 +676,7 @@ function amostra(e: Esquema): unknown {
       if (e.format === 'uuid') return UUID_A;
       if (e.format === 'date-time') return '2026-12-25T12:00:00Z';
       if (e.format === 'date') return '2026-12-25';
+      if (e.pattern) return ['a'.repeat(64), 'gifts:materiais/a.png'].find((v) => new RegExp(e.pattern as string).test(v)) ?? 'sem amostra para o padrao';
       return 'x'.repeat(Math.max(1, Number(e.minLength ?? 1)));
     case 'integer':
       return Math.max(1, Number(e.minimum ?? 1));

@@ -15,9 +15,9 @@ function erro(r: { erros: string[] }): string {
   return r.erros.join(' | ');
 }
 
-Deno.test('o registro tem os 104 contratos da espinha e dos acrescimos', () => {
+Deno.test('o registro tem os 106 contratos da espinha e dos acrescimos', () => {
   const tipos = tiposRegistrados();
-  assertEquals(tipos.length, 104);   // 64 até a 0.22.0 + 33 da 0.23.0 + 7 da 0.23.1 à 0.23.3 (contratos/exemplos/)
+  assertEquals(tipos.length, 106);   // 64 até a 0.22.0 + 33 da 0.23.0 + 9 da 0.23.1 à 0.23.4 (contratos/exemplos/)
   for (
     const t of [
       'orcamento.criado', 'pedido.criado', 'os.aberta', 'os.fechada', 'compra.emitida',
@@ -207,6 +207,21 @@ Deno.test('ocorrencia.aberta exige a quantidade divergente e o motivo', () => {
   assertEquals(r.ok, false);
   assert(erro(r).includes('quantidade_divergente'), erro(r));
   assert(erro(r).includes('motivo'), erro(r));
+});
+
+Deno.test('material: o arquivo vai so por referencia interna; link, caminho que sobe de pasta e texto longo sao recusados', () => {
+  const valido = JSON.parse(Deno.readTextFileSync(new URL('../../../contratos/exemplos/material.envio_solicitado/v1.json', import.meta.url))).valido;
+  assertEquals(validarContrato('material.envio_solicitado', 1, valido).ok, true);
+  const com = (muda: (p: typeof valido) => void) => {
+    const p = structuredClone(valido);
+    muda(p);
+    return validarContrato('material.envio_solicitado', 1, p).falhas.map((f) => `${f.campo} ${f.motivo}`);
+  };
+  for (const ref of ['https://x.invalid/a.pdf', 'gifts:https://x.invalid/a.pdf', 'veja gifts:b/a.pdf', 'gifts:b/../segredo.pdf', 'gifts:b/a.pdf\nhttps://x.invalid', 'gifts:b/a b.pdf']) {
+    assertEquals(com((p) => { p.dados.arquivos[0].ref = ref; }), ['dados.arquivos[0].ref formato_invalido'], ref);
+  }
+  assertEquals(com((p) => { p.dados.mensagem = 'x'.repeat(1001); }), ['dados.mensagem valor_invalido']);
+  assertEquals(com((p) => { p.dados.arquivos[0].sha256 = 'A'.repeat(64); }), ['dados.arquivos[0].sha256 formato_invalido']);
 });
 
 Deno.test('acesso.revogar sem dp_colaborador_id e reprovado', () => {

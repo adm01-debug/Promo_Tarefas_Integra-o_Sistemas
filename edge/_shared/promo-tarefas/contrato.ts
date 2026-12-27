@@ -22,7 +22,7 @@ export type { EventoRegistrado };
 export const KEYWORDS_SUPORTADAS = [
   '$schema', '$id', 'title', 'description',
   'type', 'required', 'properties', 'additionalProperties',
-  'items', 'minItems', 'enum', 'minLength', 'minimum', 'format',
+  'items', 'minItems', 'enum', 'minLength', 'maxLength', 'pattern', 'minimum', 'format',
 ] as const;
 
 /** Formatos conferidos; qualquer outro valor de `format` e reprovado pelo check. */
@@ -94,6 +94,12 @@ function conferir(esquema: Esquema, valor: unknown, caminho: string, c: Coletor)
   }
   if (typeof esquema.minLength === 'number' && typeof valor === 'string' && valor.length < esquema.minLength) {
     falhar(c, caminho, valor.length === 0 ? 'vazio' : 'menor_que_minimo', 'texto vazio ou curto demais');
+  }
+  if (typeof esquema.maxLength === 'number' && typeof valor === 'string' && valor.length > esquema.maxLength) {
+    falhar(c, caminho, 'valor_invalido', `texto com mais de ${esquema.maxLength} caracteres`);
+  }
+  if (typeof esquema.pattern === 'string' && typeof valor === 'string' && !new RegExp(esquema.pattern).test(valor)) {
+    falhar(c, caminho, 'formato_invalido', 'fora do formato combinado');
   }
   if (typeof esquema.minimum === 'number' && typeof valor === 'number' && valor < esquema.minimum) {
     falhar(c, caminho, 'menor_que_minimo', `menor que o minimo ${esquema.minimum}`);
