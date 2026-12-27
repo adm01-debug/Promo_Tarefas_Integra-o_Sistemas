@@ -75,7 +75,9 @@ O primeiro administrador de acessos de cada sistema é ligado pelo próprio sist
 - registro de contratos: `compra.encerrada` (Supply -> Finance, Estoki e Loggi; serve também para compra cancelada, com `quantidade_final` zero) e, no `pagamento.solicitado`, `compra.quantidade_total`; `fornecedor.cadastro.alterado` (Singu -> Finance); `lead.fila.alterada` (Singu -> Champions), `lead.repassado` (Champions -> Singu), `lead.dados.corrigidos` (site -> Singu); `lead.atribuido` passa a ser do Singu e ganha o repasse;
 - regras R-03 e R-04 com os avisos novos. A semente não reescreve o que já foi carregado: quem já semeou o Champions ajusta as duas na tela;
 - a liberação de acesso mais velha que a retirada não religa o papel (`acesso_papeis.fato_em`);
-- aviso que falha 5 vezes abre a tarefa "Tratar aviso parado" para o coordenador. **Antes de adotar, veja o que já está em `evento_inbox_erros`:** a rotina nova refaz sozinha o que estiver lá (menos `acesso.*`). O Estoki tem 3 `compra.emitida` desde 24 e 25/12;
+- aviso que falha 5 vezes abre a tarefa "Tratar aviso parado" para o coordenador, no sistema e no time da regra. Para o que não é de regra (cadastro de pessoa), **preencha `tarefa_config.aviso_parado`** com o time que deve ver: `{"sistema": null, "time_id": "ti"}`;
+- `acesso.*` que não vem assinado pelo DP é recusado sem ser guardado, nas duas portas, para o DP tentar de novo;
+- sobre a rotina que refaz o que falhou: **Antes de adotar, veja o que já está em `evento_inbox_erros`:** a rotina nova refaz sozinha o que estiver lá (menos `acesso.*`). O Estoki tem 3 `compra.emitida` desde 24 e 25/12;
 - `scripts/check-publicador.mjs`: reprova se dois sistemas publicarem o mesmo aviso de lead.
 
 | Situação | O que fazer |

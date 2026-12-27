@@ -3228,6 +3228,12 @@ set search_path = ''
 as $$
 declare
   v_sla  numeric := (public.tarefas_config('robo_parado_sla_horas_uteis', '4'::jsonb) #>> '{}')::numeric;
+  -- As telas filtram pelo sistema da casa, e tarefa sem dono só aparece para o time dela. Vale o da
+  -- regra ou do quadro que falhou; o que não é de regra vai para o padrão abaixo.
+  v_padrao jsonb := public.tarefas_config('aviso_parado', '{}'::jsonb);
+  v_casa text := coalesce(nullif(v_padrao->>'sistema', ''),
+    (select r.sistema from public.regras_tarefa r group by r.sistema order by count(*) desc, r.sistema limit 1),
+    (select q.sistema from public.tarefa_quadros q group by q.sistema order by count(*) desc, q.sistema limit 1));
   v_quem jsonb;
   i record;
   v_n int := 0;
@@ -3237,22 +3243,36 @@ begin
    where t.tipo = 'aviso_parado' and t.status not in ('done', 'cancelled')
      and not exists (select 1 from public.tarefa_inbox_erros e
                       where 'aviso_parado:' || e.evento_id = t.chave_idempotencia and e.resolvido_em is null);
-  for i in select e.evento_id, x.tipo, x.origem, string_agg(e.efeito, ', ' order by e.efeito) as efeitos
+  for i in select e.evento_id, x.tipo, x.origem, string_agg(e.efeito, ', ' order by e.efeito) as efeitos,
+                  (array_agg(d.sistema order by e.efeito) filter (where d.sistema is not null))[1] as sistema,
+                  (array_agg(d.time_id order by e.efeito) filter (where d.sistema is not null))[1] as time_id
              from public.tarefa_inbox_erros e join public.tarefa_inbox x on x.evento_id = e.evento_id
+             left join lateral (
+               select r.sistema, r.time_id from public.regras_tarefa r where e.efeito in ('criar:' || r.id, 'concluir:' || r.id)
+               union all
+               select b.sistema, q.time_id from public.tarefa_robos b left join public.tarefa_quadros q on q.id = b.quadro_id
+                where e.efeito = 'robo:' || b.id) d on true
             where e.resolvido_em is null and e.tentativas >= 5
               and not exists (select 1 from public.tarefas t where t.chave_idempotencia = 'aviso_parado:' || e.evento_id)
             group by e.evento_id, x.tipo, x.origem order by min(e.primeiro_em) limit p_limite loop
-    v_quem := public.tarefas_resolver_responsavel(jsonb_build_object('tipo', 'papel',
-      'papel', public.tarefas_config('papel_coordenador', '"coordenador"'::jsonb) #>> '{}'), '{}'::jsonb, null);
+    i.sistema := coalesce(i.sistema, v_casa);
+    i.time_id := coalesce(i.time_id, nullif(v_padrao->>'time_id', ''));
+    if i.sistema is null then
+      raise warning 'aviso parado sem sistema da casa (tarefa_config.aviso_parado): evento %', i.evento_id;
+      continue;                                       -- ninguém veria; a linha segue em tarefa_inbox_erros
+    end if;
+    v_quem := public.tarefas_resolver_responsavel(jsonb_strip_nulls(jsonb_build_object('tipo', 'papel',
+      'papel', public.tarefas_config('papel_coordenador', '"coordenador"'::jsonb) #>> '{}', 'departamento_id', i.time_id)),
+      '{}'::jsonb, i.time_id);
     -- O texto do erro pode citar dado de pessoa: fica só na tabela.
-    insert into public.tarefas (sistema, tipo, titulo, descricao, responsavel_id, responsavel_origem, status, prioridade,
+    insert into public.tarefas (sistema, tipo, titulo, descricao, responsavel_id, responsavel_origem, time_id, status, prioridade,
                                 prazo, sla_horas_uteis, chave_idempotencia)
-    values (coalesce(nullif(i.origem, ''), 'promo-tarefas'), 'aviso_parado', left('Tratar aviso parado: ' || i.tipo, 200),
+    values (i.sistema, 'aviso_parado', left('Tratar aviso parado: ' || i.tipo, 200),
       'O aviso "' || i.tipo || '", de ' || coalesce(nullif(i.origem, ''), 'origem não informada') || ', chegou e uma parte dele falha há 5 tentativas: '
         || i.efeitos || '. O resto foi feito. O motivo está em tarefa_inbox_erros, evento ' || i.evento_id
         || '. Corrigida a causa, ele é refeito sozinho por dois dias; depois disso, refaça com tarefas_processar_evento. Esta tarefa fecha quando der certo.',
       nullif(v_quem->>'colaborador_id', '')::uuid,
-      case when v_quem->>'colaborador_id' is not null then 'papel' else 'fila' end,
+      case when v_quem->>'colaborador_id' is not null then 'papel' else 'fila' end, i.time_id,
       'todo', 'high', public.tarefas_prazo_horas_uteis(now(), v_sla), v_sla, 'aviso_parado:' || i.evento_id)
     on conflict (chave_idempotencia) where chave_idempotencia is not null do nothing;
     v_n := v_n + 1;
@@ -4929,6 +4949,10 @@ grant execute on function public.tarefas_robos_reprocessar(uuid) to service_role
 insert into public.tarefa_config (chave, valor, descricao)
 values ('robo_parado_sla_horas_uteis', '4'::jsonb,
         'Prazo (horas úteis) da tarefa "Tratar robô parado" que o coordenador recebe na 5ª falha (decisão do dono).')
+on conflict (chave) do nothing;
+insert into public.tarefa_config (chave, valor, descricao)
+values ('aviso_parado', '{"sistema": null, "time_id": null}'::jsonb,
+        'Onde aparece "Tratar aviso parado" quando a falha não é de uma regra nem de um robô (cadastro de pessoa, papéis). sistema: o que a tela deste sistema mostra (vazio = o das regras). time_id: o time que vê a tarefa quando não há coordenador; PREENCHA na adoção, senão ninguém a vê.')
 on conflict (chave) do nothing;
 
 -- Sem `exception`: com pg_cron presente, erro ao agendar derruba a migration (E093).

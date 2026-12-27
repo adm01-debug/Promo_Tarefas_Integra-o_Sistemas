@@ -6,7 +6,7 @@
  * Nunca aponte PROMO_TAREFAS_TESTE_DB para um banco de verdade: os testes apagam as tabelas.
  */
 import pg from 'npm:pg@8.13.1';
-import { assert, assertEquals, assertRejects } from 'jsr:@std/assert@1';
+import { assertEquals, assertRejects } from 'jsr:@std/assert@1';
 
 const URL_DB = Deno.env.get('PROMO_TAREFAS_TESTE_DB');
 if (!URL_DB || !/127\.0\.0\.1|localhost/.test(URL_DB)) {
@@ -51,28 +51,25 @@ Deno.test('banco: pelo DP entra e sai, e a permissão não sobra para a chamada 
   assertEquals(await papeis(), []);
 });
 
-Deno.test('banco: pela caixa de eventos vale quem assinou, não o que o aviso diz, e o reprocesso respeita', async () => {
+Deno.test('banco: pela caixa de eventos vale quem assinou; o que não é do DP é recusado sem ser guardado, e ele tenta de novo', async () => {
   await zerar();
   const receber = async (de: string | null) => {
     const id = crypto.randomUUID();
     await q(`select public.eventos_receber_identificado($1, $2, 'acesso.provisionar', 'dp', now(), '{}'::jsonb, $3::jsonb)`, [de, id, dados({ remetente: 'dp' })]);
     return id;
   };
-  for (const de of ['supply', null]) {
-    const id = await receber(de);
-    const r = await recebida(id);
-    assertEquals([r.feito, r.remetente], [false, de]);
-    assert(r.erro.includes('acesso_so_pelo_dp'), r.erro);
-    await q(`select public.evento_inbox_processar($1)`, [id]);
-    assertEquals([(await recebida(id)).feito, await papeis()], [false, []], 'reprocessar não muda quem mandou');
-  }
-  // Função de borda antiga, que não diz quem assinou.
+  for (const de of ['supply', '', null]) await assertRejects(() => receber(de), Error, 'acesso_so_pelo_dp');
+  // Função de borda antiga, que não diz quem assinou: a retirada de acesso não pode sumir calada.
   const velha = crypto.randomUUID();
-  await q(`select public.eventos_receber($1, 'acesso.provisionar', 'dp', now(), '{}'::jsonb, $2::jsonb)`, [velha, dados()]);
-  assertEquals([(await recebida(velha)).feito, await papeis()], [false, []]);
+  const pelaAntiga = () => q(`select public.eventos_receber($1, 'acesso.revogar', 'dp', now(), '{}'::jsonb, $2::jsonb)`, [velha, dados()]);
+  await assertRejects(pelaAntiga, Error, 'acesso_so_pelo_dp');
+  assertEquals([(await q(`select 1 from public.evento_inbox`)).length, await papeis()], [0, []], 'nada guardado: o mesmo aviso pode voltar');
 
   assertEquals(await recebida(await receber('dp')), { feito: true, remetente: 'dp', erro: null });
   assertEquals(await papeis(), ['admin']);
+  // Função nova no ar: o mesmo aviso, reenviado, entra e tira.
+  await q(`select public.eventos_receber_identificado('dp', $1, 'acesso.revogar', 'dp', now(), '{}'::jsonb, $2::jsonb)`, [velha, dados()]);
+  assertEquals([(await recebida(velha)).feito, await papeis()], [true, []]);
 });
 
 Deno.test('banco: tratador próprio do sistema também leva quem assinou', async () => {
@@ -80,10 +77,11 @@ Deno.test('banco: tratador próprio do sistema também leva quem assinou', async
   await q(`create function public.eventos_tratador_do_sistema(p uuid) returns jsonb language sql set search_path = '' as
            $f$ select public.tarefas_processar_evento(i.evento_id, i.tipo, i.origem, i.dados) from public.evento_inbox i where i.evento_id = p $f$`);
   try {
-    for (const [de, papel] of [['supply', []], ['dp', ['admin']]] as const) {
-      await q(`select public.eventos_receber_identificado($1, gen_random_uuid(), 'acesso.provisionar', 'dp', now(), '{}'::jsonb, $2::jsonb)`, [de, dados()]);
-      assertEquals(await papeis(), [...papel]);
-    }
+    const receber = (de: string) => q(`select public.eventos_receber_identificado($1, gen_random_uuid(), 'acesso.provisionar', 'dp', now(), '{}'::jsonb, $2::jsonb)`, [de, dados()]);
+    await assertRejects(() => receber('supply'), Error, 'acesso_so_pelo_dp');
+    assertEquals(await papeis(), []);
+    await receber('dp');
+    assertEquals(await papeis(), ['admin']);
   } finally {
     await q(`drop function public.eventos_tratador_do_sistema(uuid)`);
   }

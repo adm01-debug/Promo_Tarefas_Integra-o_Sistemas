@@ -17,6 +17,7 @@
  * na transição, para o que não dá poder a ninguém. PROMO_EVENTOS_REMETENTE=exigir desliga isso.
  */
 import { REGISTRO, type Registro } from './contratos.gerado.ts';
+import { lerSegredos } from './assinatura.ts';
 import { lerChaves, todasAsChaves } from './envelope.ts';
 import { json } from './http.ts';
 
@@ -25,13 +26,18 @@ export type ChavesPorRemetente = Record<string, string[]>;
 
 const VARIAVEL = /^PROMO_EVENTOS_DE_([A-Z0-9_]+)$/;
 
-/** Lê todas as `PROMO_EVENTOS_DE_*` do ambiente (`Deno.env.toObject()`). */
+/**
+ * Lê todas as `PROMO_EVENTOS_DE_*` do ambiente (`Deno.env.toObject()`). Chave que está em qualquer das
+ * duas listas comuns não é de ninguém: fica de fora nas duas portas, mesmo quando a porta só usa uma.
+ */
 export function lerRemetentes(ambiente: Record<string, string | undefined>): ChavesPorRemetente {
   const saida: ChavesPorRemetente = {};
+  const comuns = new Set(['PROMO_EVENTOS_WEBHOOK_SECRETS', 'PROMO_TAREFAS_WEBHOOK_SECRETS']
+    .flatMap((v) => [...todasAsChaves(lerChaves(ambiente[v])), ...lerSegredos(ambiente[v])]));
   for (const [nome, valor] of Object.entries(ambiente)) {
     const m = VARIAVEL.exec(nome);
     if (!m) continue;
-    const chaves = todasAsChaves(lerChaves(valor));
+    const chaves = todasAsChaves(lerChaves(valor)).filter((c) => !comuns.has(c));
     if (chaves.length) saida[m[1].toLowerCase()] = chaves;
   }
   return saida;

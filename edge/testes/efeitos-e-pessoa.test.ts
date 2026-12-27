@@ -192,13 +192,23 @@ Deno.test('aviso que falha cinco vezes abre uma tarefa só, que fecha quando ele
   assertEquals([(await erros())[0].tentativas, await titulos()], [4, []], 'antes da quinta, silêncio');
   for (let i = 0; i < 3; i++) await refazer();
   assertEquals(await titulos(), ['Tratar aviso parado: venda.fechada todo']);
-  const [t] = await q(`select tipo, prioridade, responsavel_origem, prazo is not null as tem_prazo, descricao from public.tarefas`);
-  assertEquals([t.tipo, t.prioridade, t.responsavel_origem, t.tem_prazo], ['aviso_parado', 'high', 'fila', true]);
+  const [t] = await q(`select tipo, sistema, time_id, prioridade, responsavel_origem, prazo is not null as tem_prazo, descricao from public.tarefas`);
+  assertEquals([t.tipo, t.sistema, t.time_id, t.prioridade, t.responsavel_origem, t.tem_prazo], ['aviso_parado', 'teste', 'compras', 'high', 'fila', true], 'no sistema e no time da regra, senão ninguém vê');
   assert(t.descricao.includes('criar:') && !t.descricao.includes('nao-pode-aparecer') && !t.descricao.includes('defeito'), t.descricao);
   await consertar();
   await refazer();
   await refazer();
   assertEquals(await titulos(), ['QUEBRA todo', 'Tratar aviso parado: venda.fechada done']);
+  // Falha que não é de regra (cadastro): sistema das regras da casa e o time combinado na adoção.
+  const [antes] = await q(`select valor from public.tarefa_config where chave = 'aviso_parado'`);
+  try {
+    await q(`update public.tarefa_config set valor = '{"sistema":null,"time_id":"ti"}' where chave = 'aviso_parado'`);
+    await evento('colaborador.desligado', ficha(ANA, { chefe_id: 'nao-e-id', atualizado_em: '2027-01-05T12:00:00Z' }));
+    for (let i = 0; i < 5; i++) await refazer();
+    assertEquals((await q(`select sistema, time_id from public.tarefas where titulo like '%colaborador.desligado'`)), [{ sistema: 'teste', time_id: 'ti' }]);
+  } finally {
+    await q(`update public.tarefa_config set valor = $1::jsonb where chave = 'aviso_parado'`, [JSON.stringify(antes.valor)]);
+  }
 });
 
 Deno.test('auditoria: quem está logado não grava em nome de outra pessoa nem de robô; o sistema grava', async () => {
@@ -222,7 +232,7 @@ Deno.test('tratador do sistema que falha em parte: fica o que deu certo, o event
     begin insert into public.teste_venda values (p) on conflict do nothing; return jsonb_build_object('falhas', '${falhas}'::jsonb); end $f$`);
   const receber = async (tipo: string) => {
     const id = crypto.randomUUID();
-    await q(`select public.eventos_receber($1, $2, 'x', now(), '{}'::jsonb, '{}'::jsonb)`, [id, tipo]);
+    await q(`select public.eventos_receber_identificado('dp', $1, $2, 'x', now(), '{}'::jsonb, '{}'::jsonb)`, [id, tipo]);
     return id;
   };
   const linha = async (id: string) => (await q(`select i.processado_em is not null as feito, x.erro, x.tentativas, x.resolvido_em is not null as resolvido
