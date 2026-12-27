@@ -738,7 +738,7 @@ Deno.test('todos os contratos registrados: cada obrigatório ausente, null, de t
       const campo = caminho.join('.');
       const casos: Array<{ nome: string; valor: unknown; motivo: MotivoDoCampo }> = [
         { nome: 'ausente', valor: AUSENTE, motivo: 'obrigatorio' },
-        { nome: 'null', valor: null, motivo: 'obrigatorio' },
+        ...(tiposDo(sub).includes('null') ? [] : [{ nome: 'null', valor: null, motivo: 'obrigatorio' as const }]),
       ];
       const errado = tipoErrado(sub);
       // ids só carregam texto (Zod do envelope): tipo errado em ids é 422 do envelope, coberto acima.

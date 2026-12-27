@@ -376,6 +376,33 @@
     ],
     "enums": {}
   },
+  "compra.alterada@1": {
+    "obrigatorios": [
+      "compra.alterada.dados",
+      "compra.alterada.dados.alterada_em",
+      "compra.alterada.dados.previsao_chegada",
+      "compra.alterada.dados.situacao",
+      "compra.alterada.ids",
+      "compra.alterada.ids.supply_pedido_compra_id"
+    ],
+    "propriedades": [
+      "compra.alterada.dados",
+      "compra.alterada.dados.alterada_em",
+      "compra.alterada.dados.numero",
+      "compra.alterada.dados.previsao_anterior",
+      "compra.alterada.dados.previsao_chegada",
+      "compra.alterada.dados.situacao",
+      "compra.alterada.ids",
+      "compra.alterada.ids.champions_pedido_id",
+      "compra.alterada.ids.supply_pedido_compra_id"
+    ],
+    "enums": {
+      "compra.alterada.dados.situacao": [
+        "cancelada",
+        "em_andamento"
+      ]
+    }
+  },
   "compra.encerrada@1": {
     "obrigatorios": [
       "compra.encerrada.dados",
@@ -1125,16 +1152,22 @@
       "pedido.cancelado.dados.alterado_para",
       "pedido.cancelado.dados.alterado_para.prazo",
       "pedido.cancelado.dados.alterado_para.quantidade",
+      "pedido.cancelado.dados.aprovado_em",
+      "pedido.cancelado.dados.aprovado_por_dp_colaborador_id",
       "pedido.cancelado.dados.custo_incorrido",
       "pedido.cancelado.dados.destino_do_sinal",
       "pedido.cancelado.dados.fase_em_que_cancelou",
+      "pedido.cancelado.dados.material_comprado",
       "pedido.cancelado.dados.motivo",
+      "pedido.cancelado.dados.pedido_numero",
       "pedido.cancelado.ids",
+      "pedido.cancelado.ids.champions_cancelamento_id",
       "pedido.cancelado.ids.champions_item_id",
       "pedido.cancelado.ids.champions_pedido_id",
       "pedido.cancelado.ids.design_os_id",
       "pedido.cancelado.ids.fast_ordem_id",
       "pedido.cancelado.ids.loggi_coleta_id",
+      "pedido.cancelado.ids.singu_empresa_id",
       "pedido.cancelado.ids.supply_pedido_compra_id"
     ],
     "enums": {
@@ -1143,6 +1176,56 @@
         "credito_cliente",
         "devolver",
         "retido"
+      ],
+      "pedido.cancelado.dados.material_comprado": [
+        "nao",
+        "nao_confirmado",
+        "sim"
+      ]
+    }
+  },
+  "pedido.cancelamento_atendido@1": {
+    "obrigatorios": [
+      "pedido.cancelamento_atendido.dados",
+      "pedido.cancelamento_atendido.dados.atendido_em",
+      "pedido.cancelamento_atendido.dados.custo_incorrido",
+      "pedido.cancelamento_atendido.dados.revisao",
+      "pedido.cancelamento_atendido.dados.setor",
+      "pedido.cancelamento_atendido.dados.situacao",
+      "pedido.cancelamento_atendido.ids",
+      "pedido.cancelamento_atendido.ids.champions_cancelamento_id",
+      "pedido.cancelamento_atendido.ids.champions_item_id",
+      "pedido.cancelamento_atendido.ids.champions_pedido_id"
+    ],
+    "propriedades": [
+      "pedido.cancelamento_atendido.dados",
+      "pedido.cancelamento_atendido.dados.atendido_em",
+      "pedido.cancelamento_atendido.dados.custo_incorrido",
+      "pedido.cancelamento_atendido.dados.motivo",
+      "pedido.cancelamento_atendido.dados.revisao",
+      "pedido.cancelamento_atendido.dados.setor",
+      "pedido.cancelamento_atendido.dados.situacao",
+      "pedido.cancelamento_atendido.ids",
+      "pedido.cancelamento_atendido.ids.champions_cancelamento_id",
+      "pedido.cancelamento_atendido.ids.champions_item_id",
+      "pedido.cancelamento_atendido.ids.champions_pedido_id",
+      "pedido.cancelamento_atendido.ids.design_os_id",
+      "pedido.cancelamento_atendido.ids.fast_ordem_id",
+      "pedido.cancelamento_atendido.ids.loggi_coleta_id",
+      "pedido.cancelamento_atendido.ids.supply_pedido_compra_id"
+    ],
+    "enums": {
+      "pedido.cancelamento_atendido.dados.setor": [
+        "arte",
+        "compra",
+        "expedicao",
+        "gravacao",
+        "transporte"
+      ],
+      "pedido.cancelamento_atendido.dados.situacao": [
+        "nada_a_parar",
+        "nao_deu_para_parar",
+        "parado"
       ]
     }
   },
@@ -2828,6 +2911,40 @@
       ]
     }
   },
+  "credito_cliente.alterado@1": {
+    "obrigatorios": [
+      "credito_cliente.alterado.dados",
+      "credito_cliente.alterado.dados.movimento",
+      "credito_cliente.alterado.dados.ocorrido_em",
+      "credito_cliente.alterado.dados.saldo",
+      "credito_cliente.alterado.dados.valor",
+      "credito_cliente.alterado.ids",
+      "credito_cliente.alterado.ids.finance_credito_id",
+      "credito_cliente.alterado.ids.finance_movimento_id",
+      "credito_cliente.alterado.ids.singu_empresa_id"
+    ],
+    "propriedades": [
+      "credito_cliente.alterado.dados",
+      "credito_cliente.alterado.dados.movimento",
+      "credito_cliente.alterado.dados.ocorrido_em",
+      "credito_cliente.alterado.dados.pedido_origem_numero",
+      "credito_cliente.alterado.dados.pedido_uso_numero",
+      "credito_cliente.alterado.dados.saldo",
+      "credito_cliente.alterado.dados.valor",
+      "credito_cliente.alterado.ids",
+      "credito_cliente.alterado.ids.champions_cancelamento_id",
+      "credito_cliente.alterado.ids.finance_credito_id",
+      "credito_cliente.alterado.ids.finance_movimento_id",
+      "credito_cliente.alterado.ids.singu_empresa_id"
+    ],
+    "enums": {
+      "credito_cliente.alterado.dados.movimento": [
+        "criado",
+        "estornado",
+        "usado"
+      ]
+    }
+  },
   "credito.solicitado@1": {
     "obrigatorios": [
       "credito.solicitado.dados",
@@ -3558,6 +3675,7 @@
       "comissao.apurada.dados",
       "comissao.apurada.dados.apurada_em",
       "comissao.apurada.dados.base_calculo",
+      "comissao.apurada.dados.destino_pagamento",
       "comissao.apurada.dados.papel",
       "comissao.apurada.dados.percentual",
       "comissao.apurada.dados.situacao",
@@ -3571,6 +3689,7 @@
       "comissao.apurada.dados",
       "comissao.apurada.dados.apurada_em",
       "comissao.apurada.dados.base_calculo",
+      "comissao.apurada.dados.destino_pagamento",
       "comissao.apurada.dados.firme_em",
       "comissao.apurada.dados.motivo_codigo",
       "comissao.apurada.dados.papel",
@@ -3579,12 +3698,17 @@
       "comissao.apurada.dados.primeira_compra",
       "comissao.apurada.dados.situacao",
       "comissao.apurada.dados.valor",
+      "comissao.apurada.dados.vinculo",
       "comissao.apurada.ids",
       "comissao.apurada.ids.champions_comissao_id",
       "comissao.apurada.ids.champions_pedido_id",
       "comissao.apurada.ids.dp_colaborador_id"
     ],
     "enums": {
+      "comissao.apurada.dados.destino_pagamento": [
+        "conta_a_pagar",
+        "folha"
+      ],
       "comissao.apurada.dados.papel": [
         "closer",
         "sdr"
@@ -3593,6 +3717,15 @@
         "estornada",
         "firme",
         "provisoria"
+      ],
+      "comissao.apurada.dados.vinculo": [
+        "aprendiz",
+        "clt",
+        "estagiario",
+        "intermitente",
+        "pj",
+        "representante",
+        "temporario"
       ]
     }
   },
@@ -3609,21 +3742,36 @@
     "propriedades": [
       "comissao.percentual.definido.dados",
       "comissao.percentual.definido.dados.definido_em",
+      "comissao.percentual.definido.dados.destino_pagamento",
       "comissao.percentual.definido.dados.origem",
       "comissao.percentual.definido.dados.percentual",
       "comissao.percentual.definido.dados.vigencia_fim",
       "comissao.percentual.definido.dados.vigencia_inicio",
+      "comissao.percentual.definido.dados.vinculo",
       "comissao.percentual.definido.ids",
       "comissao.percentual.definido.ids.dp_colaborador_id",
       "comissao.percentual.definido.ids.dp_comissao_regra_id",
       "comissao.percentual.definido.ids.dp_empresa_id"
     ],
     "enums": {
+      "comissao.percentual.definido.dados.destino_pagamento": [
+        "conta_a_pagar",
+        "folha"
+      ],
       "comissao.percentual.definido.dados.origem": [
         "cargo",
         "padrao_empresa",
         "padrao_sistema",
         "pessoa"
+      ],
+      "comissao.percentual.definido.dados.vinculo": [
+        "aprendiz",
+        "clt",
+        "estagiario",
+        "intermitente",
+        "pj",
+        "representante",
+        "temporario"
       ]
     }
   },

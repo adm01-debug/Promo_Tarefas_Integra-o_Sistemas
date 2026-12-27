@@ -212,7 +212,7 @@
     },
     "edge/_shared/promo-tarefas": {
       "destino": "supabase/functions/_shared/promo-tarefas",
-      "hash": "9c153d4556d384a99775e48caee49148400aedc317cf6bec8c10ce1b34c60eda",
+      "hash": "74268d45efda2e8a2c4da153303576750742760b635549adb4ff7ae023ae6465",
       "arquivos": {
         "api.ts": "3580c8b752bf56c98e890f7dfb6ca99a841453c6e58f829a7dbb72880f46ada5",
         "assinatura.compativel.test.ts": "c8c9b11787eb89cd1a0a6feb87b350ccb90a23fc435779f4de732d221048c3b2",
@@ -221,11 +221,11 @@
         "bancoSupabase.ts": "dd73402717cde9928834434238efffb50fcfc2d4d4af4dc4a1298413b296be97",
         "chaveNegocio.test.ts": "d7fb4c481a0b736f21a9baf229d94d96e4f816b64b2b2857c172bceec20ff3d8",
         "chaveNegocio.ts": "696d0a9ef4aaedf6bf8a5da00de4c1654d15e71fe15935dec85887b70a08b265",
-        "contrato.endpoints.test.ts": "6332e1aca76b1d36f92c0141095b2aa9ee115719723ae9ba807f6404c2cbe12c",
+        "contrato.endpoints.test.ts": "534ada6afac66831a06a7d44930be0ba044db72a32b315106bf6976934411a81",
         "contrato.receptor.test.ts": "ca0bccb083ae9424eb731f6ae83e7709d32064cffc7aea238ee302e793d23cf0",
-        "contrato.test.ts": "4e815f56453f9313aea0b6c97bada65c3009d4517edfcee9d72152d8a75dddc4",
-        "contrato.ts": "24f2824fac7ce046d348ce2fb8134835f3a179ab37d89172ecb2aa1ef045c0e7",
-        "contratos.gerado.ts": "8a2eee2ec66cfc2ae8e4e2934db39b4f3955e6a2b197a7ffbb5d93778786a6c0",
+        "contrato.test.ts": "af245424117112b6a406dfedeb9f2a6d1db024b63a0bf64484474fb0bfc1787b",
+        "contrato.ts": "9e66d5cdeda74a5e4be1e4d1b113a8641042caaf4eacd5983c74de02fbeb8a9f",
+        "contratos.gerado.ts": "0ad1c6c47edebde78159dbc8fba77749ba6337cf9086af3af69226291d38746b",
         "despachante-cron.test.ts": "8378ee55af43f21ff3bb9ac916294ec80285aee2c443fc2c6bb77340403d60f8",
         "despachante-segredo-destino.test.ts": "3c46b068ba3ad076a6796f868671815fbcfe6510078d255f95bfdc0bb0494f3a",
         "envelope.test.ts": "b53629c48dbcc72606cf2a4726680ac5a221a9295394dfc99d5efa59ae76e6f1",
@@ -274,13 +274,13 @@
     },
     "sql": {
       "destino": "supabase/promo-tarefas",
-      "hash": "1111beda97a29abe8e0838a3a2b6a6f0aece92237abf6de501fcc25cae30baf0",
+      "hash": "4d451f64e91bb8888b169ba6d536ef82a4b8972953677ea16f358a944ca40017",
       "arquivos": {
         "modelo_chaves_mestras.sql": "570d3b0b5b7eb859dd02c9f1ffbba5b45fc5461227b6da109231db16f451e988",
         "promo_acessos_modelo.sql": "d464c5791024bf881849967706e1015a46f7d497b50f254956dacadb7a845d40",
         "promo_eventos_modelo.sql": "bb309327595dbc41c387642b92f9a26a0f7d9aa43f0513ac8fd5cdb929d77c4e",
         "promo_tarefas_modelo.sql": "229e028ed5d0a8fe9d13ca8e706ebe11ab1680ddb6dd1e8d7866cef876de7454",
-        "promo_tarefas_regras_semente.sql": "a6dd3e4984aaee305519215784bc987832d3daf2e8e7803683d29491d7c4e3a7"
+        "promo_tarefas_regras_semente.sql": "0ee9bed6d9bb645f2c8c6cda27624eb4e178fdaab391df94a7ea69f8192f0495"
       }
     }
   }

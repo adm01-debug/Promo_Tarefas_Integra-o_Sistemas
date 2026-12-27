@@ -10,7 +10,9 @@
       "percentual": 4,
       "vigencia_inicio": "2027-01-01",
       "origem": "pessoa",
-      "definido_em": "2026-12-26T18:00:00Z"
+      "definido_em": "2026-12-26T18:00:00Z",
+      "destino_pagamento": "conta_a_pagar",
+      "vinculo": "representante"
     }
   },
   "invalido": {

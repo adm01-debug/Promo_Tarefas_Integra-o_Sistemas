@@ -1,0 +1,36 @@
+{
+  "tipo": "pedido.cancelamento_atendido",
+  "versao": 1,
+  "valido": {
+    "ids": {
+      "champions_cancelamento_id": "3c6f1c1e-90aa-4d3a-8a55-1f4f0b7c9a10",
+      "champions_pedido_id": "pedido-1",
+      "champions_item_id": "item-1",
+      "supply_pedido_compra_id": "compra-1"
+    },
+    "dados": {
+      "setor": "compra",
+      "situacao": "nao_deu_para_parar",
+      "custo_incorrido": null,
+      "motivo": "O fornecedor ja despachou",
+      "revisao": 1,
+      "atendido_em": "2027-01-11T13:00:00Z"
+    }
+  },
+  "invalido": {
+    "ids": {
+      "champions_cancelamento_id": "3c6f1c1e-90aa-4d3a-8a55-1f4f0b7c9a10",
+      "champions_pedido_id": "pedido-1",
+      "champions_item_id": "item-1",
+      "supply_pedido_compra_id": "compra-1"
+    },
+    "dados": {
+      "setor": "compra",
+      "situacao": "nao_deu_para_parar",
+      "motivo": "O fornecedor ja despachou",
+      "revisao": 1,
+      "atendido_em": "2027-01-11T13:00:00Z"
+    }
+  },
+  "por_que_invalido": "dados.custo_incorrido: quem nao sabe manda null; ausente ninguem distingue de esquecimento"
+}

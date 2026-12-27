@@ -15,9 +15,9 @@ function erro(r: { erros: string[] }): string {
   return r.erros.join(' | ');
 }
 
-Deno.test('o registro tem os 107 contratos da espinha e dos acrescimos', () => {
+Deno.test('o registro tem os 110 contratos da espinha e dos acrescimos', () => {
   const tipos = tiposRegistrados();
-  assertEquals(tipos.length, 107);   // 64 até a 0.22.0 + 33 da 0.23.0 + 10 da 0.23.1 à 0.23.4 (contratos/exemplos/)
+  assertEquals(tipos.length, 110);   // 64 até a 0.22.0 + 33 da 0.23.0 + 13 da 0.23.1 à 0.23.4 (contratos/exemplos/)
   for (
     const t of [
       'orcamento.criado', 'pedido.criado', 'os.aberta', 'os.fechada', 'compra.emitida',
@@ -166,7 +166,7 @@ Deno.test('pedido.cancelado sem custo_incorrido e reprovado', () => {
   assert(erro(r).includes('custo_incorrido'), erro(r));
 });
 
-Deno.test('pedido.cancelado com custo zero e aprovado (0 vale; ausente e nulo nao)', () => {
+Deno.test('pedido.cancelado com custo zero e aprovado (0 vale; nulo = nao sei, desde a 0.23.4; ausente nao)', () => {
   const dados = {
     fase_em_que_cancelou: 'arte', motivo: 'cliente desistiu',
     custo_incorrido: 0, destino_do_sinal: 'devolver',
@@ -174,7 +174,12 @@ Deno.test('pedido.cancelado com custo zero e aprovado (0 vale; ausente e nulo na
   const ids = { champions_pedido_id: UUID_A, champions_item_id: UUID_B };
   assertEquals(validarContrato('pedido.cancelado', 1, { ids, dados }).ok, true);
   const comNulo = validarContrato('pedido.cancelado', 1, { ids, dados: { ...dados, custo_incorrido: null } });
-  assertEquals(comNulo.ok, false);
+  assertEquals(comNulo.ok, true, erro(comNulo));
+  // Onde o contrato nao escreve null, ele continua recusado: chave PIX sem quem validou.
+  const pix = validarContrato('fornecedor.chave_pix.validada', 1, { ids: {}, dados: { validada_por: null, titular_documento: null } });
+  for (const campo of ['dados.validada_por', 'dados.titular_documento']) {
+    assert(pix.falhas.some((f) => f.campo === campo && f.motivo === 'obrigatorio'), campo);
+  }
 });
 
 Deno.test('pedido.cancelado com destino do sinal fora da lista e reprovado', () => {
