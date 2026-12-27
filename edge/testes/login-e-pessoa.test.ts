@@ -90,6 +90,9 @@ Deno.test('cada dúvida segura a ligação e diz o motivo', async () => {
     ['papel_de_administrador', () => q(`insert into public.acesso_papeis (colaborador_id, sistema, papel) values ($1, 'finance', 'admin')`, [ANA])],
     ['papel_de_administrador', () => q(`insert into public.acesso_papeis (colaborador_id, sistema, papel) values ($1, '*', '*')`, [ANA])],
     ['login_de_outra_pessoa', () => q(`insert into public.acesso_usuario (auth_user_id, user_id, email) values ($1, $1, 'ti@fora.invalid')`, [conta(ANA)])],
+    // Ana herdou a caixa de quem saiu, com ou sem o login ainda ligado à ficha antiga.
+    ['login_de_quem_saiu', () => q(`insert into public.acesso_usuario (colaborador_id, nome, email, ativo, situacao) values ($1, 'caio', $2, false, 'desligado')`, [CAIO, email('ana')])],
+    ['login_de_quem_saiu', () => q(`insert into public.acesso_usuario (colaborador_id, nome, email, ativo, situacao, auth_user_id, user_id) values ($1, 'caio', 'x@fora.invalid', false, 'desligado', $2, $2)`, [CAIO, conta(ANA)])],
     ['email_fora_da_empresa', () => automatico(true, ['outra.invalid'])],
     ['sem_email', () => q(`update public.acesso_usuario set email = ' ' where colaborador_id = $1`, [ANA])],
     ['pessoa_inativa', () => q(`update public.acesso_usuario set valido_ate = now() - interval '1 minute' where colaborador_id = $1`, [ANA])],
