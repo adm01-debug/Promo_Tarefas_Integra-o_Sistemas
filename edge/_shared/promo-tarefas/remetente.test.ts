@@ -102,6 +102,17 @@ Deno.test('a chave comum cadastrada por engano como a do DP não faz ninguém pa
   }
 });
 
+Deno.test('a comum de uma porta também não identifica ninguém na outra', async () => {
+  for (const [lista, valor] of [['PROMO_EVENTOS_WEBHOOK_SECRETS', '{"ativa":"dos-eventos","velha":"antiga"}'], ['PROMO_TAREFAS_WEBHOOK_SECRETS', 'das-tarefas, dos-eventos']]) {
+    const remetentes = lerRemetentes({ [lista]: valor, PROMO_EVENTOS_DE_DP: '{"ativa":"dos-eventos","proxima":"so-do-dp"}', PROMO_EVENTOS_DE_SUPPLY: 'dos-eventos' });
+    assertEquals(remetentes, { dp: ['so-do-dp'] }, lista);
+    for (const porta of PORTAS) {
+      assertEquals(await mandar(portas({ remetentes })[porta], 'dos-eventos', 'acesso.provisionar', 'dp'), '401 assinatura_invalida', porta);
+      assertEquals(await mandar(portas({ remetentes })[porta], 'so-do-dp', 'acesso.provisionar'), 200, porta);
+    }
+  }
+});
+
 Deno.test('o banco recebe quem mandou, e só nos papéis de acesso usa a função nova', async () => {
   const chamadas: Array<[string, unknown]> = [];
   const banco = criarBancoSupabase({ rpc: (fn, args) => { chamadas.push([fn, args.p_remetente]); return Promise.resolve({ data: {}, error: null }); } });

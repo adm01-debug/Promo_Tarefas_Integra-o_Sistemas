@@ -192,13 +192,23 @@ Deno.test('aviso que falha cinco vezes abre uma tarefa só, que fecha quando ele
   assertEquals([(await erros())[0].tentativas, await titulos()], [4, []], 'antes da quinta, silêncio');
   for (let i = 0; i < 3; i++) await refazer();
   assertEquals(await titulos(), ['Tratar aviso parado: venda.fechada todo']);
-  const [t] = await q(`select tipo, prioridade, responsavel_origem, prazo is not null as tem_prazo, descricao from public.tarefas`);
-  assertEquals([t.tipo, t.prioridade, t.responsavel_origem, t.tem_prazo], ['aviso_parado', 'high', 'fila', true]);
+  const [t] = await q(`select tipo, sistema, time_id, prioridade, responsavel_origem, prazo is not null as tem_prazo, descricao from public.tarefas`);
+  assertEquals([t.tipo, t.sistema, t.time_id, t.prioridade, t.responsavel_origem, t.tem_prazo], ['aviso_parado', 'teste', 'compras', 'high', 'fila', true], 'no sistema e no time da regra, senão ninguém vê');
   assert(t.descricao.includes('criar:') && !t.descricao.includes('nao-pode-aparecer') && !t.descricao.includes('defeito'), t.descricao);
   await consertar();
   await refazer();
   await refazer();
   assertEquals(await titulos(), ['QUEBRA todo', 'Tratar aviso parado: venda.fechada done']);
+  // Falha que não é de regra (cadastro): sistema das regras da casa e o time combinado na adoção.
+  const [antes] = await q(`select valor from public.tarefa_config where chave = 'aviso_parado'`);
+  try {
+    await q(`update public.tarefa_config set valor = '{"sistema":null,"time_id":"ti"}' where chave = 'aviso_parado'`);
+    await evento('colaborador.desligado', ficha(ANA, { chefe_id: 'nao-e-id', atualizado_em: '2027-01-05T12:00:00Z' }));
+    for (let i = 0; i < 5; i++) await refazer();
+    assertEquals((await q(`select sistema, time_id from public.tarefas where titulo like '%colaborador.desligado'`)), [{ sistema: 'teste', time_id: 'ti' }]);
+  } finally {
+    await q(`update public.tarefa_config set valor = $1::jsonb where chave = 'aviso_parado'`, [JSON.stringify(antes.valor)]);
+  }
 });
 
 Deno.test('recontratado com o mesmo e-mail recebe o login, sem os papéis antigos, e fica registrado', async () => {
