@@ -54,7 +54,9 @@ async function zerar() {
 
 async function evento(tipo: string, dados: Record<string, unknown>, eventoId = novoEvento()) {
   const [r] = await q<{ r: Record<string, unknown> }>(
-    `select public.tarefas_processar_evento($1, $2, 'teste', $3::jsonb) as r`, [eventoId, tipo, JSON.stringify(dados)]);
+    tipo.startsWith('acesso.')
+      ? `select public.tarefas_processar_acesso($1, $2, 'teste', $3::jsonb, 'dp') as r`
+      : `select public.tarefas_processar_evento($1, $2, 'teste', $3::jsonb) as r`, [eventoId, tipo, JSON.stringify(dados)]);
   return r.r as { repetido: boolean; criadas: string[]; papeis_vagos?: Array<Record<string, string>>; vagas_fechadas?: string[]; aplicado?: Record<string, unknown> };
 }
 

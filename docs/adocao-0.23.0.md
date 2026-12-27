@@ -25,7 +25,8 @@ O código das funções é **idêntico** nas duas. A 0.23.1 muda:
 Nas funções muda só o registro de contratos. Muda:
 
 - **banco, modelo de acessos:** `acesso_usuario` ganha `nome`, e entra `acesso_colegas_do_time()`, que devolve os colegas do time com nome. Quem já tinha uma função com esse nome (Supply) passa a ter a do kit;
-- **banco, modelo de tarefas:** o aviso `colaborador.*` do DP grava o nome (o social, se houver). O administrador do módulo, papel `admin` ou `*` no sistema `tarefa`, configura regra, robô e modelo de aviso de qualquer time. Aprovar texto de aviso continua só com quem o dono listar;
+- **banco, modelo de tarefas:** o aviso `colaborador.*` do DP grava o nome (o social, se houver; aviso sem o campo `nome_social` não o troca pelo de cadastro), e regra com `{nome}` no título usa o mesmo. O administrador do módulo, papel `admin` ou `*` no sistema `tarefa`, configura regra, robô e modelo de aviso de qualquer time. Aprovar texto de aviso continua só com quem o dono listar;
+- **banco, modelo de acessos:** delegação só vale enquanto quem delegou está ativo e no prazo;
 - telas: sem lista de colegas do sistema, o painel da tarefa usa a do time, e o comentário mostra o nome em vez de "Colega";
 - registro de contratos: entra `lead.consentimento.retirado` (site -> Singu e Champions), e `lead.atribuido` ganha `lead_captado_id`, opcional, com o site entre os destinos. `singu.consentimento.alterado` ganha a finalidade `contato_comercial`. **Não cadastre o site como destino ainda:** ele não tem a porta de entrada.
 
@@ -40,7 +41,7 @@ Nas funções muda só o registro de contratos. Muda:
 
 - **banco, modelo de tarefas:** se o aviso que conclui chegar antes do que abre, a tarefa não nasce para ficar aberta para sempre. Decide a **hora do fato**, não a de chegada: fim de antes não engole a tarefa, e fim atrasado não fecha a que nasceu depois dele;
 - **função `tarefas-inbox`:** passa a mandar a hora do fato junto dos dados (`_ocorrido_em`). Banco antigo só guarda o campo. Função antiga com banco novo: tudo como antes. A melhora só vale com os dois na 0.23.3;
-- **banco, modelo de eventos:** `contratos_produzidos` ganha `ativo`, com quem e quando mudou, e `eventos_contrato_ativar(tipo, ativo, quem)`. Todo contrato já gravado fica ligado;
+- **banco, modelo de eventos:** aviso que esperou um destino e foi republicado sai com a hora do fato, e não a da republicação; `contratos_produzidos` ganha `ativo`, com quem e quando mudou, e `eventos_contrato_ativar(tipo, ativo, quem)`. Todo contrato já gravado fica ligado;
 - registro de contratos: `lead.fila.alterada` (Singu -> Champions), `lead.repassado` (Champions -> Singu), `lead.dados.corrigidos` (site -> Singu); `lead.atribuido` passa a ser do Singu e ganha o repasse;
 - regras R-03 e R-04 com os avisos novos. A semente não reescreve o que já foi carregado: quem já semeou o Champions ajusta as duas na tela;
 - `scripts/check-publicador.mjs`: reprova se dois sistemas publicarem o mesmo aviso de lead.
@@ -48,7 +49,7 @@ Nas funções muda só o registro de contratos. Muda:
 | Situação | O que fazer |
 |---|---|
 | Quem já vai aplicar os modelos da 0.23.2 (Finance, Gifts, Supply, Zapp) | Aplicar os desta versão no lugar: trazem tudo da 0.23.2. Ordem: acessos, eventos, tarefas, semente |
-| Banco só com eventos | Só se for usar o `ativo` do contrato |
+| Banco só com eventos | Quem publica aviso que abre ou fecha tarefa em outro sistema (Singu, por exemplo): aplicar o modelo de eventos, pela hora na republicação. Os demais, só se forem usar o `ativo` do contrato |
 | Singu, Champions e Zapp | Subir os arquivos antes de ligar `exigir`: as versões anteriores recusam os contratos e campos novos nesse modo |
 
 ## Três regras

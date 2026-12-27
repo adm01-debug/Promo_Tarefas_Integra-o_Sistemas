@@ -44,6 +44,7 @@ const PESSOAIS = /^(nome|contato_.*|telefone.*|celular|whatsapp|email.*|cpf|rg|d
 const PERMITIDOS = new Set([
   'lead.captado: dados.nome', 'lead.captado: dados.telefone', 'lead.captado: dados.email',
   'lead.dados.corrigidos: dados.valor_novo', // o telefone, e-mail ou nome corrigido (0.23.3)
+  'pedido.decisao_solicitada: dados.valor_novo', // o que muda no pedido (prazo, quantidade), não dado de pessoa
   'interacao.registrada: dados.telefone', 'interacao.registrada: dados.email',
   'pedido.formalizado: dados.itens[].nome', 'pedido_portal.criado: dados.itens[].nome', // nome do produto
   'pedido.formalizado: dados.email_corporativo', // sim ou não

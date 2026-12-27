@@ -7,6 +7,8 @@ export interface EventoRecebido {
   evento_id: string;
   tipo: string;
   origem: string | null;
+  /** Sistema identificado pela chave (remetente.ts); nulo = chave comum. */
+  remetente?: string | null;
   dados: Record<string, unknown>;
 }
 

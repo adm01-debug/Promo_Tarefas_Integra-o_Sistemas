@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "promo-tarefas/contratos/eventos/lead.dados.corrigidos/v1",
   "title": "A pessoa corrigiu um dado do pedido de contato que ja foi entregue",
-  "description": "Repetir lead.captado nao corrige nada: a chave e a mesma e quem recebe descarta o repetido. Um aviso por campo, so com o campo que mudou. No Singu entra como pendencia para uma pessoa confirmar: o formulario e publico, e qualquer um pode digitar o telefone de um cliente. Nada e trocado sozinho no cadastro; confirmado, o Singu publica contato.atualizado. Vale a correcao com corrigido_em mais novo.",
+  "description": "Repetir lead.captado nao corrige nada: a chave e a mesma e quem recebe descarta o repetido. Um aviso por campo, so com o campo que mudou. No Singu entra como pendencia para uma pessoa confirmar: quem corrige pode ter provado o e-mail do pedido, mas ninguem provou que o numero novo e dele. Nada e trocado sozinho no cadastro; confirmado, o Singu publica contato.atualizado. Vale a correcao com corrigido_em mais novo.",
   "type": "object",
   "required": [
     "ids",

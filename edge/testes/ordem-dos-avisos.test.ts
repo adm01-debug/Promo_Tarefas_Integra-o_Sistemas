@@ -181,6 +181,45 @@ Deno.test('pela caixa de entrada de avisos (eventos-inbox) a hora do fato chega 
   assertEquals((await q('select count(*)::int as n from public.tarefa_inbox where processado_em is not null'))[0].n, 2);
 });
 
+Deno.test('aviso que esperou destino e foi republicado leva a hora do fato, não a da republicação', async () => {
+  await zerar();
+  await regra('lead.fila.alterada', 'lead.fila.alterada', 'lead:{singu_lead_id}:fila:{volta}', {
+    condicao: [{ campo: 'situacao', op: 'eq', valor: 'na_fila' }], condicao_conclusao: [{ campo: 'situacao', op: 'eq', valor: 'entregue' }],
+  });
+  const publicar = async (situacao: string) => (await q(
+    `select public.eventos_publicar('lead.fila.alterada', 'singu', $1::jsonb, '{"singu_lead_id":"l1"}', $2) as r`,
+    [JSON.stringify({ situacao, volta: 0 }), `lead:l1:fila:0:${situacao}`]))[0].r;
+  try {
+    // 10h: na_fila sai sem destino. 11h: ligam o destino. 12h: entregue sai normal. 13h: republicam o na_fila.
+    assertEquals(await publicar('na_fila'), 'sem_destino_ativo');
+    await q(`update public.evento_publicacao_falha set criado_em = '2027-01-11T10:00:00Z' where tipo = 'lead.fila.alterada'`);
+    await q(`select public.eventos_destino_salvar('teste.lead', 'https://exemplo.invalid/x', array['lead.fila.alterada'], 'PROMO_EVENTOS_TESTE', true)`);
+    const entregue = await publicar('entregue');
+    await q(`update public.outbox set ocorrido_em = '2027-01-11T12:00:00Z' where evento_id = $1`, [entregue]);
+    assertEquals((await q(`select public.eventos_republicar_sem_destino('lead.fila.alterada') as n`))[0].n, 1);
+    const saida = async () => (await q(`select dados->>'situacao' as s, to_char(ocorrido_em at time zone 'UTC', 'HH24') as h from public.outbox
+                                         where tipo = 'lead.fila.alterada' order by ocorrido_em`)).map((l) => `${l.s} ${l.h}h`);
+    assertEquals(await saida(), ['na_fila 10h', 'entregue 12h']);
+
+    // Chegando na ordem em que saíram, a tarefa não fica aberta.
+    for (const [situacao, hora] of [['entregue', '2027-01-11T12:00:00Z'], ['na_fila', '2027-01-11T10:00:00Z']]) {
+      await chega('lead.fila.alterada', { singu_lead_id: 'l1', situacao, volta: 0 }, hora);
+    }
+    assertEquals(await status(), []);
+
+    // Falha repetida de um aviso que já saiu não muda a hora dele.
+    await q(`insert into public.evento_publicacao_falha (tipo, chave_negocio, origem, motivo, versao, dados, ids, criado_em)
+             values ('lead.fila.alterada', 'lead:l1:fila:0:entregue', 'singu', 'sem_destino', 1, '{"situacao":"entregue","volta":0}', '{}', '2027-01-11T08:00:00Z')`);
+    await q(`select public.eventos_republicar_sem_destino('lead.fila.alterada')`);
+    assertEquals(await saida(), ['na_fila 10h', 'entregue 12h']);
+  } finally {
+    await q(`delete from public.outbox_entregas where evento_id in (select evento_id from public.outbox where tipo = 'lead.fila.alterada')`);
+    await q(`delete from public.outbox where tipo = 'lead.fila.alterada'`);
+    await q(`delete from public.evento_publicacao_falha where tipo = 'lead.fila.alterada'`);
+    await q(`delete from public.evento_destinos where nome = 'teste.lead'`);
+  }
+});
+
 Deno.test('a anotação é só do motor: ninguém do app lê nem escreve', async () => {
   for (const papel of ['anon', 'authenticated']) {
     await q('begin');

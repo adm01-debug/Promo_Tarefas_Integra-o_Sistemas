@@ -56,17 +56,24 @@ export async function lerPostAssinado(
   segredos: string[],
   agoraMs?: number,
   modo?: ModoAssinatura,
-): Promise<{ corpo: Record<string, unknown> } | { resposta: Response }> {
+  /** 0.23.3: chaves por sistema (remetente.ts). A que conferir diz quem mandou. */
+  remetentes: Record<string, string[]> = {},
+): Promise<{ corpo: Record<string, unknown>; remetente: string | null } | { resposta: Response }> {
   if (req.method !== 'POST') return { resposta: json({ erro: 'metodo_nao_permitido' }, 405) };
   const texto = await req.text();
-  const conferida = await conferirAssinaturaCompativel({
-    segredos,
+  const conferir = (chaves: string[]) => conferirAssinaturaCompativel({
+    segredos: chaves,
     modo,
     assinatura: req.headers.get(CABECALHO_ASSINATURA),
     timestamp: req.headers.get(CABECALHO_TIMESTAMP),
     corpo: texto,
     agoraMs,
   });
+  // Uma chave em dois sistemas não identifica nenhum: vale como chave comum.
+  const donos: string[] = [];
+  for (const [nome, chaves] of Object.entries(remetentes)) if ((await conferir(chaves)).ok) donos.push(nome);
+  const remetente = donos.length === 1 ? donos[0] : null;
+  const conferida = await conferir([...segredos, ...Object.values(remetentes).flat()]);
   if (!conferida.ok) {
     // sem segredo é erro de configuração do sistema, não do remetente
     const status = conferida.motivo === 'sem_segredo' ? 500 : 401;
@@ -75,7 +82,7 @@ export async function lerPostAssinado(
   try {
     const corpo = JSON.parse(texto);
     if (!corpo || typeof corpo !== 'object' || Array.isArray(corpo)) throw new Error('objeto');
-    return { corpo };
+    return { corpo, remetente };
   } catch {
     return { resposta: json({ erro: 'json_invalido' }, 400) };
   }

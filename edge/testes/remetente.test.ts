@@ -1,0 +1,93 @@
+/**
+ * Só o Departamento Pessoal dá papel de acesso a alguém (0.23.3), conferido no banco.
+ *
+ *   PROMO_TAREFAS_MOTOR=local bash scripts/testar-banco.sh
+ */
+import postgres from 'npm:postgres@3.4.7';
+import { assert, assertEquals, assertRejects } from 'jsr:@std/assert@1';
+import { URL_BANCO } from './_banco.ts';
+
+const sql = postgres(URL_BANCO, { max: 1, onnotice: () => {} });
+// deno-lint-ignore no-explicit-any
+const q = async (texto: string, params: any[] = []) => [...await sql.unsafe(texto, params)] as Record<string, any>[];
+const PESSOA = '00000000-0000-4000-8000-0000000000e1';
+const dados = (extra: Record<string, unknown> = {}) => JSON.stringify({ dp_colaborador_id: PESSOA, sistema: 'tarefa', perfil: 'admin', ...extra });
+const papeis = async () => (await q(`select papel from public.acesso_papeis where colaborador_id = $1 and ativo`, [PESSOA])).map((p) => p.papel);
+async function zerar() {
+  await q(`truncate public.tarefa_inbox, public.evento_inbox, public.evento_inbox_erros, public.acesso_papeis, public.acesso_usuario cascade`);
+}
+const recebida = async (id: string) => (await q(
+  `select i.processado_em is not null as feito, i.remetente, e.erro from public.evento_inbox i
+     left join public.evento_inbox_erros e on e.evento_id = i.evento_id and e.resolvido_em is null where i.evento_id = $1`, [id]))[0];
+
+Deno.test('banco: acesso.* direto no motor, ou por outro sistema, é recusado e nada é gravado', async () => {
+  await zerar();
+  for (const tipo of ['acesso.provisionar', 'acesso.revogar']) {
+    await assertRejects(() => q(`select public.tarefas_processar_evento(gen_random_uuid(), $1, 'dp', $2::jsonb)`, [tipo, dados()]), Error, 'acesso_so_pelo_dp');
+    for (const de of ['supply', '', null, 'DP']) {
+      await assertRejects(() => q(`select public.tarefas_processar_acesso(gen_random_uuid(), $1, 'dp', $2::jsonb, $3)`, [tipo, dados(), de]), Error, 'acesso_so_pelo_dp');
+    }
+  }
+  await assertRejects(() => q(`select public.tarefas_processar_acesso(gen_random_uuid(), 'compra.emitida', 'dp', '{}'::jsonb, 'dp')`), Error, 'tipo_nao_e_de_acesso');
+  assertEquals([await papeis(), (await q(`select 1 from public.tarefa_inbox`)).length], [[], 0]);
+});
+
+Deno.test('banco: pelo DP entra e sai, e a permissão não sobra para a chamada seguinte da mesma transação', async () => {
+  await zerar();
+  await sql.begin(async (tx) => {
+    await tx.unsafe(`select public.tarefas_processar_acesso(gen_random_uuid(), 'acesso.provisionar', 'dp', $1::jsonb, 'dp')`, [dados()]);
+    await assertRejects(() => tx.savepoint((s) => s.unsafe(
+      `select public.tarefas_processar_evento(gen_random_uuid(), 'acesso.provisionar', 'dp', $1::jsonb)`, [dados({ perfil: 'gestor' })])), Error, 'acesso_so_pelo_dp');
+  });
+  assertEquals(await papeis(), ['admin']);
+  await q(`select public.tarefas_processar_acesso(gen_random_uuid(), 'acesso.revogar', 'dp', $1::jsonb, 'dp')`, [dados()]);
+  assertEquals(await papeis(), []);
+});
+
+Deno.test('banco: pela caixa de eventos vale quem assinou, não o que o aviso diz, e o reprocesso respeita', async () => {
+  await zerar();
+  const receber = async (de: string | null) => {
+    const id = crypto.randomUUID();
+    await q(`select public.eventos_receber_identificado($1, $2, 'acesso.provisionar', 'dp', now(), '{}'::jsonb, $3::jsonb)`, [de, id, dados({ remetente: 'dp' })]);
+    return id;
+  };
+  for (const de of ['supply', null]) {
+    const id = await receber(de);
+    const r = await recebida(id);
+    assertEquals([r.feito, r.remetente], [false, de]);
+    assert(r.erro.includes('acesso_so_pelo_dp'), r.erro);
+    await q(`select public.evento_inbox_processar($1)`, [id]);
+    assertEquals([(await recebida(id)).feito, await papeis()], [false, []], 'reprocessar não muda quem mandou');
+  }
+  // Função de borda antiga, que não diz quem assinou.
+  const velha = crypto.randomUUID();
+  await q(`select public.eventos_receber($1, 'acesso.provisionar', 'dp', now(), '{}'::jsonb, $2::jsonb)`, [velha, dados()]);
+  assertEquals([(await recebida(velha)).feito, await papeis()], [false, []]);
+
+  assertEquals(await recebida(await receber('dp')), { feito: true, remetente: 'dp', erro: null });
+  assertEquals(await papeis(), ['admin']);
+});
+
+Deno.test('banco: tratador próprio do sistema também leva quem assinou', async () => {
+  await zerar();
+  await q(`create function public.eventos_tratador_do_sistema(p uuid) returns jsonb language sql set search_path = '' as
+           $f$ select public.tarefas_processar_evento(i.evento_id, i.tipo, i.origem, i.dados) from public.evento_inbox i where i.evento_id = p $f$`);
+  try {
+    for (const [de, papel] of [['supply', []], ['dp', ['admin']]] as const) {
+      await q(`select public.eventos_receber_identificado($1, gen_random_uuid(), 'acesso.provisionar', 'dp', now(), '{}'::jsonb, $2::jsonb)`, [de, dados()]);
+      assertEquals(await papeis(), [...papel]);
+    }
+  } finally {
+    await q(`drop function public.eventos_tratador_do_sistema(uuid)`);
+  }
+});
+
+Deno.test('banco: quem está logado não alcança as portas novas', async () => {
+  const r = await q(`select r.rolname, has_function_privilege(r.rolname, f, 'execute') as pode
+    from pg_roles r, unnest(array['public.tarefas_processar_acesso(uuid,text,text,jsonb,text)',
+      'public.eventos_receber_identificado(text,uuid,text,text,timestamptz,jsonb,jsonb)']) f
+    where r.rolname in ('anon', 'authenticated', 'service_role') order by 1, 2`);
+  assertEquals(r.map((l) => `${l.rolname} ${l.pode}`), ['anon false', 'anon false', 'authenticated false', 'authenticated false', 'service_role true', 'service_role true']);
+});
+
+Deno.test({ name: 'fecha a conexão', fn: () => sql.end(), sanitizeOps: false, sanitizeResources: false });

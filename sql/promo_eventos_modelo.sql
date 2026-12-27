@@ -133,6 +133,9 @@ create index if not exists evento_inbox_tipo_idx on public.evento_inbox (tipo, r
 -- isso era silencio: 200 para quem enviou, linha parada aqui, nenhum motivo.
 -- Falha de tratador continua em evento_inbox_erros.
 alter table public.evento_inbox add column if not exists motivo text;
+-- 0.23.3: sistema que a edge identificou pela chave (remetente.ts); nulo = chave comum. Nunca
+-- vem do corpo do aviso: `origem` é texto que o remetente escreve e não prova nada.
+alter table public.evento_inbox add column if not exists remetente text;
 create index if not exists evento_inbox_motivo_idx
   on public.evento_inbox (motivo, tipo, recebido_em) where motivo is not null;
 
@@ -429,8 +432,9 @@ begin
     on conflict (evento_id) do nothing;
     return found;
   end if;
-  insert into public.evento_inbox (evento_id, tipo, origem, ocorrido_em, ids, dados)
-  values (p_evento_id, p_tipo, p_origem, p_ocorrido_em, coalesce(p_ids, '{}'::jsonb), coalesce(p_dados, '{}'::jsonb))
+  insert into public.evento_inbox (evento_id, tipo, origem, ocorrido_em, ids, dados, remetente)
+  values (p_evento_id, p_tipo, p_origem, p_ocorrido_em, coalesce(p_ids, '{}'::jsonb), coalesce(p_dados, '{}'::jsonb),
+          nullif(current_setting('promo_eventos.remetente', true), ''))
   on conflict (evento_id) do nothing;
   v_novo := found;
   if v_novo then
@@ -448,6 +452,34 @@ end;
 $$;
 revoke all on function public.eventos_receber(uuid, text, text, timestamptz, jsonb, jsonb, text) from public, anon, authenticated;
 grant execute on function public.eventos_receber(uuid, text, text, timestamptz, jsonb, jsonb, text) to service_role;
+
+-- O mesmo recebimento, dizendo quem assinou (0.23.3). A edge usa nos avisos que dão poder a
+-- alguém (acesso.*): sem isso o motor de tarefas os recusa.
+create or replace function public.eventos_receber_identificado(
+  p_remetente text,
+  p_evento_id uuid,
+  p_tipo text,
+  p_origem text,
+  p_ocorrido_em timestamptz,
+  p_ids jsonb,
+  p_dados jsonb
+)
+returns boolean
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_novo boolean;
+begin
+  perform set_config('promo_eventos.remetente', coalesce(p_remetente, ''), true);
+  v_novo := public.eventos_receber(p_evento_id, p_tipo, p_origem, p_ocorrido_em, p_ids, p_dados);
+  perform set_config('promo_eventos.remetente', '', true);
+  return v_novo;
+end;
+$$;
+revoke all on function public.eventos_receber_identificado(text, uuid, text, text, timestamptz, jsonb, jsonb) from public, anon, authenticated;
+grant execute on function public.eventos_receber_identificado(text, uuid, text, text, timestamptz, jsonb, jsonb) to service_role;
 
 -- Roteador do evento recebido (E074/E077). `processar` e o NOME da funcao do
 -- sistema que trata a inbox (o promo-tarefas e `tarefas_processar_evento`); a
@@ -501,6 +533,9 @@ begin
     return null;
   end if;
   begin
+    -- Quem assinou vai junto, para qualquer tratador: o motor só dá papel de acesso a alguém
+    -- se foi o Departamento Pessoal (0.23.3). Falhou, a configuração volta com o resto.
+    perform set_config('promo_tarefas.remetente', coalesce(i.remetente, ''), true);
     if v_fn = 'public.tarefas_processar_evento' then
       -- Os ids universais entram nas regras como campos de `dados` (mesma
       -- mescla que a edge tarefas-inbox faz em inbox.ts); os de `dados` vencem. A hora
@@ -510,6 +545,7 @@ begin
     else
       execute format('select to_jsonb(%s($1))', v_fn) into v_ret using p_evento_id;
     end if;
+    perform set_config('promo_tarefas.remetente', '', true);
   exception when others then
     insert into public.evento_inbox_erros (evento_id, tipo, erro)
     values (i.evento_id, i.tipo, left(SQLERRM, 2000))
@@ -713,12 +749,13 @@ declare
   r record;
   v_id text;
   v_n int := 0;
+  v_ja_publicado boolean;
 begin
   if p_limite is null or p_limite < 1 then
     raise exception 'limite_invalido' using errcode = '22023';
   end if;
   for r in
-    select f.id, f.tipo, f.origem, f.dados, f.ids, f.chave_negocio, f.versao
+    select f.id, f.tipo, f.origem, f.dados, f.ids, f.chave_negocio, f.versao, f.criado_em
       from public.evento_publicacao_falha f
      where f.motivo = 'sem_destino'
        and f.republicado_em is null
@@ -730,12 +767,19 @@ begin
      limit p_limite
        for update of f skip locked
   loop
+    v_ja_publicado := exists (select 1 from public.outbox o where o.tipo = r.tipo and o.chave_unica = r.chave_negocio);
     v_id := public.eventos_publicar(r.tipo, r.origem, r.dados, r.ids, r.chave_negocio, coalesce(r.versao, 1));
     -- 0.19.30: o retorno e texto; 'sem_destino_ativo' nao conta como republicado.
     if v_id is not null and v_id <> 'sem_destino_ativo' then
       update public.evento_publicacao_falha
          set republicado_em = now(), evento_id = v_id::uuid
        where id = r.id;
+      -- 0.23.3: a hora do fato e a da primeira tentativa, nao a de agora. Quem recebe decide por
+      -- ela o que veio antes: com a hora de agora, um "na fila" antigo passaria por mais novo
+      -- que o "entregue" que ja saiu, e abriria uma tarefa que nunca fecha.
+      if not v_ja_publicado then
+        update public.outbox set ocorrido_em = r.criado_em where evento_id = v_id::uuid;
+      end if;
       v_n := v_n + 1;
     end if;
   end loop;
