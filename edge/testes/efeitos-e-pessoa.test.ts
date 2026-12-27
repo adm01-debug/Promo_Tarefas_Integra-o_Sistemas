@@ -263,7 +263,7 @@ Deno.test('tratador do sistema que falha em parte: fica o que deu certo, o event
     begin insert into public.teste_venda values (p) on conflict do nothing; return jsonb_build_object('falhas', '${falhas}'::jsonb); end $f$`);
   const receber = async (tipo: string) => {
     const id = crypto.randomUUID();
-    await q(`select public.eventos_receber($1, $2, 'x', now(), '{}'::jsonb, '{}'::jsonb)`, [id, tipo]);
+    await q(`select public.eventos_receber_identificado('dp', $1, $2, 'x', now(), '{}'::jsonb, '{}'::jsonb)`, [id, tipo]);
     return id;
   };
   const linha = async (id: string) => (await q(`select i.processado_em is not null as feito, x.erro, x.tentativas, x.resolvido_em is not null as resolvido
