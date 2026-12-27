@@ -190,7 +190,12 @@ export function RegraFormDialog({
   }, [sistema, nome, evento, tipo, tituloModelo, respTipo, respValor, conclusao, eventoConclusao, chaveNegocio, sla, folhas, regra, timeId]);
 
   function montarResponsavel(): Responsavel {
-    const base: Responsavel = { tipo: respTipo };
+    // O formulário só edita tipo e valor. O resto (ex.: `criterio`) vem da regra
+    // gravada; trocar o tipo descarta só as chaves do tipo anterior.
+    const anterior = regra?.responsavel;
+    const base: Responsavel = anterior && anterior.tipo === respTipo
+      ? { ...anterior }
+      : { tipo: respTipo, ...(anterior?.criterio ? { criterio: anterior.criterio } : {}) };
     if (respTipo === 'fixo') base.colaborador_id = respValor.trim();
     if (respTipo === 'campo') base.campo = respValor.trim();
     if (respTipo === 'papel') base.papel = respValor.trim();
@@ -199,8 +204,12 @@ export function RegraFormDialog({
 
   function enviar() {
     if (impedimento) return;
+    // Alterar parte da regra gravada: a RPC regrava checklist, quadro, coluna,
+    // prazo_campo e campos travados com o que vier, e o formulário não os edita.
+    // Sem isto, salvar apagava tudo isso (FP-1).
+    const { criado_em: _criado, atualizado_em: _atualizado, ...gravada } = regra ?? ({} as LinhaRegra);
     const rascunho: RascunhoRegra = {
-      ...(regra ? { id: regra.id } : {}),
+      ...gravada,
       sistema: sistema.trim(),
       nome: nome.trim(),
       evento: evento.trim(),
