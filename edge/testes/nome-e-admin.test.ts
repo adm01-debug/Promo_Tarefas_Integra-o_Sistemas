@@ -61,7 +61,7 @@ async function zerar() {
 Deno.test('o nome vem do DP: o social vence o de cadastro, e aviso sem nome não apaga', async () => {
   await zerar();
   assertEquals([await nome(ANA), await nome(BIA)], ['Ana Souza', 'Bia Lima']);
-  await evento('colaborador.atualizado', recorte(ANA, { nome: 'Ana Prado', atualizado_em: '2027-01-05T12:00:00Z' }));
+  await evento('colaborador.atualizado', recorte(ANA, { nome: 'Ana Prado', nome_social: null, atualizado_em: '2027-01-05T12:00:00Z' }));
   assertEquals(await nome(), 'Ana Prado');
   await evento('colaborador.atualizado', recorte(ANA, { atualizado_em: '2027-01-06T12:00:00Z' }));
   await evento('colaborador.atualizado', recorte(ANA, { nome: '  ', atualizado_em: '2027-01-07T12:00:00Z' }));
@@ -84,6 +84,9 @@ Deno.test('nome social: aviso sem o campo não troca pelo de cadastro; vazio diz
     await evento('colaborador.atualizado', recorte(BIA, { nome: 'Beatriz Lima Prado', nome_social: vazio, atualizado_em: `2027-01-${dia}T12:00:00Z` }));
     assertEquals(await nome(BIA), 'Beatriz Lima Prado');
   }
+  // O colega lê a linha inteira: nada nela pode dizer quem usa nome social.
+  assertEquals(await q(`select column_name from information_schema.columns
+    where table_schema = 'public' and table_name = 'acesso_usuario' and column_name ~ 'social|civil|cadastro'`), []);
 });
 
 Deno.test('regra com {nome} no título escreve o nome social, mesmo quando o aviso só traz o de cadastro', async () => {

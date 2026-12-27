@@ -2,16 +2,22 @@
  * Só o Departamento Pessoal dá papel de acesso a alguém (0.23.3), conferido no banco.
  *
  *   PROMO_TAREFAS_MOTOR=local bash scripts/testar-banco.sh
+ *
+ * Nunca aponte PROMO_TAREFAS_TESTE_DB para um banco de verdade: os testes apagam as tabelas.
  */
-import postgres from 'npm:postgres@3.4.7';
+import pg from 'npm:pg@8.13.1';
 import { assert, assertEquals, assertRejects } from 'jsr:@std/assert@1';
-import { URL_BANCO } from './_banco.ts';
 
-const sql = postgres(URL_BANCO, { max: 1, onnotice: () => {} });
-// deno-lint-ignore no-explicit-any
-const q = async (texto: string, params: any[] = []) => [...await sql.unsafe(texto, params)] as Record<string, any>[];
+const URL_DB = Deno.env.get('PROMO_TAREFAS_TESTE_DB');
+if (!URL_DB || !/127\.0\.0\.1|localhost/.test(URL_DB)) {
+  throw new Error('PROMO_TAREFAS_TESTE_DB precisa apontar para o Postgres descartável local (scripts/testar-banco.sh)');
+}
+const db = new pg.Client({ connectionString: URL_DB });
+await db.connect();
+const q = async <T = Record<string, any>>(sql: string, p: unknown[] = []) => (await db.query(sql, p)).rows as T[];
 const PESSOA = '00000000-0000-4000-8000-0000000000e1';
-const dados = (extra: Record<string, unknown> = {}) => JSON.stringify({ dp_colaborador_id: PESSOA, sistema: 'tarefa', perfil: 'admin', ...extra });
+const dados = (extra: Record<string, unknown> = {}) => JSON.stringify({ dp_colaborador_id: PESSOA, sistema: 'tarefa', perfil: 'admin',
+  vigencia: { inicio: '2026-12-01T00:00:00Z', fim: null }, ...extra });
 const papeis = async () => (await q(`select papel from public.acesso_papeis where colaborador_id = $1 and ativo`, [PESSOA])).map((p) => p.papel);
 async function zerar() {
   await q(`truncate public.tarefa_inbox, public.evento_inbox, public.evento_inbox_erros, public.acesso_papeis, public.acesso_usuario cascade`);
@@ -34,11 +40,12 @@ Deno.test('banco: acesso.* direto no motor, ou por outro sistema, é recusado e 
 
 Deno.test('banco: pelo DP entra e sai, e a permissão não sobra para a chamada seguinte da mesma transação', async () => {
   await zerar();
-  await sql.begin(async (tx) => {
-    await tx.unsafe(`select public.tarefas_processar_acesso(gen_random_uuid(), 'acesso.provisionar', 'dp', $1::jsonb, 'dp')`, [dados()]);
-    await assertRejects(() => tx.savepoint((s) => s.unsafe(
-      `select public.tarefas_processar_evento(gen_random_uuid(), 'acesso.provisionar', 'dp', $1::jsonb)`, [dados({ perfil: 'gestor' })])), Error, 'acesso_so_pelo_dp');
-  });
+  await q('begin');
+  await q(`select public.tarefas_processar_acesso(gen_random_uuid(), 'acesso.provisionar', 'dp', $1::jsonb, 'dp')`, [dados()]);
+  await q('savepoint s');
+  await assertRejects(() => q(`select public.tarefas_processar_evento(gen_random_uuid(), 'acesso.provisionar', 'dp', $1::jsonb)`, [dados({ perfil: 'gestor' })]), Error, 'acesso_so_pelo_dp');
+  await q('rollback to savepoint s');
+  await q('commit');
   assertEquals(await papeis(), ['admin']);
   await q(`select public.tarefas_processar_acesso(gen_random_uuid(), 'acesso.revogar', 'dp', $1::jsonb, 'dp')`, [dados()]);
   assertEquals(await papeis(), []);
@@ -90,4 +97,4 @@ Deno.test('banco: quem está logado não alcança as portas novas', async () => 
   assertEquals(r.map((l) => `${l.rolname} ${l.pode}`), ['anon false', 'anon false', 'authenticated false', 'authenticated false', 'service_role true', 'service_role true']);
 });
 
-Deno.test({ name: 'fecha a conexão', fn: () => sql.end(), sanitizeOps: false, sanitizeResources: false });
+Deno.test({ name: 'fim: fecha a conexão', fn: async () => { await db.end(); }, sanitizeResources: false, sanitizeOps: false });
