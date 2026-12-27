@@ -16,7 +16,8 @@ const db = new pg.Client({ connectionString: URL_DB });
 await db.connect();
 const q = async <T = Record<string, any>>(sql: string, p: unknown[] = []) => (await db.query(sql, p)).rows as T[];
 const PESSOA = '00000000-0000-4000-8000-0000000000e1';
-const dados = (extra: Record<string, unknown> = {}) => JSON.stringify({ dp_colaborador_id: PESSOA, sistema: 'tarefa', perfil: 'admin', ...extra });
+const dados = (extra: Record<string, unknown> = {}) => JSON.stringify({ dp_colaborador_id: PESSOA, sistema: 'tarefa', perfil: 'admin',
+  vigencia: { inicio: '2026-12-01T00:00:00Z', fim: null }, ...extra });
 const papeis = async () => (await q(`select papel from public.acesso_papeis where colaborador_id = $1 and ativo`, [PESSOA])).map((p) => p.papel);
 async function zerar() {
   await q(`truncate public.tarefa_inbox, public.evento_inbox, public.evento_inbox_erros, public.acesso_papeis, public.acesso_usuario cascade`);

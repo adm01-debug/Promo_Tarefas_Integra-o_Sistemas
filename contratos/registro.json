@@ -175,6 +175,17 @@
       "schema": "contratos/eventos/conversa.aberta/v1.json"
     },
     {
+      "tipo": "fornecedor.cadastro.alterado",
+      "versao": 1,
+      "evento_matriz": 0,
+      "dono": "Singu_V2",
+      "destinos": [
+        "Promo_Finance_V2 (cadastro de quem recebe pagamento)"
+      ],
+      "chave_negocio": "fornecedor:{singu_empresa_id}:cadastro:{versao_registro}",
+      "schema": "contratos/eventos/fornecedor.cadastro.alterado/v1.json"
+    },
+    {
       "tipo": "fornecedor.chave_pix.bloqueada",
       "versao": 1,
       "evento_matriz": 0,

@@ -496,6 +496,45 @@
       ]
     }
   },
+  "fornecedor.cadastro.alterado@1": {
+    "obrigatorios": [
+      "fornecedor.cadastro.alterado.dados",
+      "fornecedor.cadastro.alterado.dados.alterado_em",
+      "fornecedor.cadastro.alterado.dados.nome",
+      "fornecedor.cadastro.alterado.dados.papeis",
+      "fornecedor.cadastro.alterado.dados.situacao",
+      "fornecedor.cadastro.alterado.dados.versao_registro",
+      "fornecedor.cadastro.alterado.ids",
+      "fornecedor.cadastro.alterado.ids.singu_empresa_id"
+    ],
+    "propriedades": [
+      "fornecedor.cadastro.alterado.dados",
+      "fornecedor.cadastro.alterado.dados.alterado_em",
+      "fornecedor.cadastro.alterado.dados.cnpj",
+      "fornecedor.cadastro.alterado.dados.nome",
+      "fornecedor.cadastro.alterado.dados.papeis",
+      "fornecedor.cadastro.alterado.dados.razao_social",
+      "fornecedor.cadastro.alterado.dados.situacao",
+      "fornecedor.cadastro.alterado.dados.substituida_por",
+      "fornecedor.cadastro.alterado.dados.versao_registro",
+      "fornecedor.cadastro.alterado.ids",
+      "fornecedor.cadastro.alterado.ids.singu_empresa_id"
+    ],
+    "enums": {
+      "fornecedor.cadastro.alterado.dados.papeis[]": [
+        "fornecedor",
+        "prestador",
+        "transportadora"
+      ],
+      "fornecedor.cadastro.alterado.dados.situacao": [
+        "arquivado",
+        "ativo",
+        "deixou_de_ser_fornecedor",
+        "inativo",
+        "suspenso"
+      ]
+    }
+  },
   "fornecedor.chave_pix.bloqueada@1": {
     "obrigatorios": [
       "fornecedor.chave_pix.bloqueada.dados",

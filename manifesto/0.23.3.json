@@ -209,31 +209,33 @@
     },
     "edge/_shared/promo-tarefas": {
       "destino": "supabase/functions/_shared/promo-tarefas",
-      "hash": "9ae73691b8a3a690fc3eba2026443058ff4856afca632911e1f3e39b167ac4cc",
+      "hash": "889bdb82d83af37363957f97d5e9b78f9ed9959747b45fbdddb15755d01a38db",
       "arquivos": {
         "api.ts": "3580c8b752bf56c98e890f7dfb6ca99a841453c6e58f829a7dbb72880f46ada5",
         "assinatura.compativel.test.ts": "c8c9b11787eb89cd1a0a6feb87b350ccb90a23fc435779f4de732d221048c3b2",
         "assinatura.ts": "b83c1e995b5b7e4c4c607013da70661b404e15dca3755db47c4e9acad4a4d1a2",
-        "banco.ts": "fa0e10a1ffe79cbc7170b0026f85dfe92ea8ce4ee8239b68a3928b4db49ace82",
-        "bancoSupabase.ts": "2fc59cb3bac3298bd811e05e8cada5df14e4451b0e63d61ac6475931f16477a0",
+        "banco.ts": "96abb947ae5077bda899c65589db86b9437ce4ef3d7edb6fb0e50f36bbec4f32",
+        "bancoSupabase.ts": "dd73402717cde9928834434238efffb50fcfc2d4d4af4dc4a1298413b296be97",
         "chaveNegocio.test.ts": "d7fb4c481a0b736f21a9baf229d94d96e4f816b64b2b2857c172bceec20ff3d8",
         "chaveNegocio.ts": "696d0a9ef4aaedf6bf8a5da00de4c1654d15e71fe15935dec85887b70a08b265",
-        "contrato.endpoints.test.ts": "0da11a89ecae41deb019632707aa0f658eb6945ab5b50937929ddae6434b9cca",
+        "contrato.endpoints.test.ts": "ecac6c4bfe0e1d6e5feba2c39c828e1425eab5423436d2eea10993ab1ee001bd",
         "contrato.receptor.test.ts": "ca0bccb083ae9424eb731f6ae83e7709d32064cffc7aea238ee302e793d23cf0",
         "contrato.test.ts": "86e780ffa32f44309d5e931f0d6097457f09090f8a658fe65a259fa43f86328e",
         "contrato.ts": "bb2284bf7d80e8fcfc09470c6f247949e7bc0f33d5c7c1ef1ae3ba3872d4b312",
-        "contratos.gerado.ts": "639b59698480a808d64352db93a78f066d11f1804bb902ac11e5112c3d6fd69a",
+        "contratos.gerado.ts": "deeec8ad5d653af3ef639e3d35f20f1bff7e36d24bf1d2aa66a15d4a6c336b15",
         "despachante-cron.test.ts": "8378ee55af43f21ff3bb9ac916294ec80285aee2c443fc2c6bb77340403d60f8",
         "despachante-segredo-destino.test.ts": "3c46b068ba3ad076a6796f868671815fbcfe6510078d255f95bfdc0bb0494f3a",
         "envelope.test.ts": "b53629c48dbcc72606cf2a4726680ac5a221a9295394dfc99d5efa59ae76e6f1",
         "envelope.ts": "a07076ca9aa19d942471083471dfd2f100d6df990b5fa6b72de9ea469bf48b88",
-        "eventos.ts": "6aa9e00ece37a96d0623afd26b6470ad3d47fe1b2ea8ea7d96189d2b034861e2",
+        "eventos.ts": "788699ec73aa1020858dd976bb6a614efedd604edb85615609931c7ef3fa744a",
         "horasUteis.test.ts": "894400c89602e31f29e708faf4d883d783e773b7a4588d168b595544546298d0",
         "horasUteis.ts": "4cb79050c5a8d0f88942cf801432e53375bbda79b8d1d343749bd5cd23d994a5",
-        "http.ts": "2e8cc4abb3aac7050d1d8d56ec8b68b66b72ba4f71e17c9c2f8ad808900fe766",
-        "inbox.ts": "f9016d176ac696977878b43f7b1deb44f7c69e9f9f410529553c8d0336df91f1",
+        "http.ts": "73a71302f54087e265c36779020d5383326fae3a77d241eb8d46bcfa2c0c4e63",
+        "inbox.ts": "2b8de4b2a7eec459062d069a09ac419c5090b51a5573d3035670538f372aaaea",
         "recebedor.dialeto.test.ts": "76585ee5ace22ebd41ad83440b4d8c2c4279902b34ec7b45dd42742e1b0b0868",
         "registrador.test.ts": "04d24e881d9390ee42fa9fe5c71e813f3fb1a0839e074fc000007d8ce6ab7261",
+        "remetente.test.ts": "ef9a24381cc6d5e7c6f780f0861cb6915c3baf9375774b65a2810e9854ede6fa",
+        "remetente.ts": "4b2da59d76a46377d32b8fa29fa2711239d079ab4de6b0101f32a3df65f5ce2c",
         "validacao.ts": "5065bdcdee7dd3c02361aeadfd8e88498600b3410f70b480268003af68c800d8",
         "versionamento.test.ts": "0bf9ffdea8d37f873e872734c2eb5967377ee98f8a1de7d8eaa7dd3ce303ba4e",
         "versionamento.ts": "fc3bdb159bba1b281f5452fecf04797b36f101eafc91a0eef96f884475bc31d3"
@@ -241,9 +243,9 @@
     },
     "edge/tarefas-inbox": {
       "destino": "supabase/functions/tarefas-inbox",
-      "hash": "2dbaab52382bc94312c59c3497b3bbf503b8ab23f5212e199eb3ebb294aeb963",
+      "hash": "39c04fd115c3bad0ec86dd0f3b0f4a9f08a4e9abf1df88b92c3b3d10975d0573",
       "arquivos": {
-        "index.ts": "08910c44a02d284658f533a006de5d0c0f319b2575added1a7a4e7c2ee6f4485"
+        "index.ts": "eb1cec2a399f8e6a31fcf3f3203a20f8daa0d3db121b69162f996108fd82931d"
       }
     },
     "edge/tarefas-api": {
@@ -262,19 +264,19 @@
     },
     "edge/eventos-inbox": {
       "destino": "supabase/functions/eventos-inbox",
-      "hash": "2248eaa07f245528c919a50fc4c436ee2b9cb120914f18d39684dda4d2f53710",
+      "hash": "309fdf90fea4477fe68a5a29d3aee29481409bbd7dc05be67fc5ff0b0368cef5",
       "arquivos": {
-        "index.ts": "63659efdefab38e29e6ccd0618fea79d21ea00a794275634433489bf8c7cc8fa"
+        "index.ts": "eaee2f28c49d304fe3184647e1ff83823cc7b521f763dc9f53a8ce001e49c608"
       }
     },
     "sql": {
       "destino": "supabase/promo-tarefas",
-      "hash": "b9a2f850953f409bcfd4dae51ad4382fd28456d50c990a47dd6c482b4d9d5d4a",
+      "hash": "43ad15219a05c91be75440d8852f00abea534046e7e7aee1377e67bd7c62f372",
       "arquivos": {
         "modelo_chaves_mestras.sql": "570d3b0b5b7eb859dd02c9f1ffbba5b45fc5461227b6da109231db16f451e988",
-        "promo_acessos_modelo.sql": "b2cac8a02d810a6d37b6e1277980c44a58ec89cbc6ef40d8f609024d5d520255",
-        "promo_eventos_modelo.sql": "7a47406213a0deba6c074c4631831cf8283111e3d3ad953ee01e626c72a8f73a",
-        "promo_tarefas_modelo.sql": "c18cc9bdbf842e379c101c0efbc5c6ed573e1df619be5fc5faa17e308b5625d0",
+        "promo_acessos_modelo.sql": "7b5e3c30e942f7b25e0562d44681f09011a7cea58f9c05def5617d64fa4e9cb8",
+        "promo_eventos_modelo.sql": "c03882c9069ae60396c00056b8c3e6605dc46a2c410c9f20d4f51fe13c94011b",
+        "promo_tarefas_modelo.sql": "7941e5156ff699afcca73e2153105c0bea5845c7486f0b5e342efd0dfbfb751d",
         "promo_tarefas_regras_semente.sql": "a6dd3e4984aaee305519215784bc987832d3daf2e8e7803683d29491d7c4e3a7"
       }
     }
