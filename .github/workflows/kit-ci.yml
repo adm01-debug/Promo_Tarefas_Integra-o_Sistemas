@@ -7,7 +7,7 @@ name: kit-ci
 on:
   pull_request:
   push:
-    branches: [main]
+    branches: [main, 'claude/prova-executor-*']
 
 permissions:
   contents: read
@@ -23,7 +23,7 @@ jobs:
 
   verificar:
     name: verificar + manifesto da versão
-    runs-on: ubuntu-24.04
+    runs-on: ${{ vars.EXECUTOR_LOCAL == 'sim' && 'executor-local' || 'ubuntu-24.04' }}
     timeout-minutes: 20
     env:
       # SHA da base da PR, não o nome do branch: com `persist-credentials: false`
