@@ -153,7 +153,7 @@ Deno.test('papel: vale o fato mais novo, chegue na ordem que chegar', async () =
   const acesso = (tipo: string, dia: string, extra: Record<string, unknown> = {}) => q(
     `select public.tarefas_processar_acesso(gen_random_uuid(), $1, 'dp', $2::jsonb, 'dp') as r`,
     ['acesso.' + tipo, JSON.stringify({ dp_colaborador_id: ANA, sistema: 'finance', perfil: 'fiscal', vigencia: { inicio: '2026-12-01T00:00:00Z' }, _ocorrido_em: `2027-01-${dia}T12:00:00Z`, ...extra })])
-    .then((r) => r[0].r.aplicado ?? r[0].r.revogados);
+    .then((r) => r[0].r.aplicado.aplicado ?? r[0].r.aplicado.revogados);
   await zerar();
   await q(`delete from public.acesso_papeis`);
   assertEquals([await acesso('provisionar', '02'), await papeis(ANA)], [true, ['fiscal']]);
