@@ -179,13 +179,16 @@ conferir('8. regra com responsável `fila`: tarefa criada sem dono e invisível 
   t.length === 1 && t[0].responsavel === null && daFila.corpo.tarefas.length === 0,
   { tarefas: t.length, responsavel: t[0]?.responsavel, naApi: daFila.corpo.tarefas?.length });
 
-// 7. dado mal formado não cria tarefa torta: o destino devolve 500 e a entrega registra
+// 7. id fora do formato não cria tarefa torta. Desde a 0.23.3 a regra que falha não devolve o aviso
+// (500 para sempre em quem mandou, e nada das outras regras): a entrega vale, e o erro fica guardado aqui.
 await limpar(); await regra();
 await publicar('pagamento.solicitado', 'compra:3:parcela:1', { supply_pedido_compra_id: COMPRA, compra_id: 'OC-123' });
 await despacharLote({ fila, segredoDe });
 const e7 = await entrega();
-conferir('9. id fora do formato (compra_id texto): destino recusa com 500 e nenhuma tarefa é criada',
-  (await tarefasNoBanco()).length === 0 && e7[0]?.status === 'erro' && String(e7[0]?.erro).includes('http_500'), e7);
+const guardado = await json(CONS, `select coalesce(jsonb_agg(jsonb_build_object('efeito', efeito, 'erro', erro, 'aberto', resolvido_em is null)), '[]'::jsonb) from public.tarefa_inbox_erros`);
+conferir('9. id fora do formato (compra_id texto): nenhuma tarefa é criada, a entrega vale e o erro fica guardado',
+  (await tarefasNoBanco()).length === 0 && e7[0]?.status === 'entregue' && guardado.length === 1
+    && guardado[0].aberto === true && String(guardado[0].efeito).startsWith('criar:') && String(guardado[0].erro).includes('OC-123'), { e7, guardado });
 
 console.log(`\n--- ${ok} ok, ${falhou} falha(s) ---`);
 await server.shutdown();

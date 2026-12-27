@@ -144,6 +144,19 @@
       "chave_negocio": "compra:{supply_pedido_compra_id}:emitida"
     },
     {
+      "tipo": "compra.encerrada",
+      "versao": 1,
+      "evento_matriz": 0,
+      "dono": "Promo_Supply_V2",
+      "destinos": [
+        "Promo_Finance_V2 (saldo pelas peças aceitas)",
+        "Estoki_V2 (o que deixa de chegar)",
+        "Loggi_Flow_V2 (o que deixa de chegar)"
+      ],
+      "chave_negocio": "compra:{supply_pedido_compra_id}:encerrada",
+      "schema": "contratos/eventos/compra.encerrada/v1.json"
+    },
+    {
       "tipo": "conta_pagar.criada",
       "versao": 1,
       "evento_matriz": 46,
