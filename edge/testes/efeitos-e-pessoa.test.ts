@@ -203,9 +203,11 @@ Deno.test('aviso que falha cinco vezes abre uma tarefa só, que fecha quando ele
   const [antes] = await q(`select valor from public.tarefa_config where chave = 'aviso_parado'`);
   try {
     await q(`update public.tarefa_config set valor = '{"sistema":null,"time_id":"ti"}' where chave = 'aviso_parado'`);
+    await q(`insert into public.acesso_papeis (colaborador_id, sistema, papel) values ($1, 'tarefa', 'admin')`, [BIA]);
     await evento('colaborador.desligado', ficha(ANA, { chefe_id: 'nao-e-id', atualizado_em: '2027-01-05T12:00:00Z' }));
     for (let i = 0; i < 5; i++) await refazer();
-    assertEquals((await q(`select sistema, time_id from public.tarefas where titulo like '%colaborador.desligado'`)), [{ sistema: 'teste', time_id: 'ti' }]);
+    assertEquals((await q(`select sistema, time_id, responsavel_id from public.tarefas where titulo like '%colaborador.desligado'`)),
+      [{ sistema: 'teste', time_id: 'ti', responsavel_id: BIA }], 'ninguém é do time de TI: vai para quem administra');
   } finally {
     await q(`update public.tarefa_config set valor = $1::jsonb where chave = 'aviso_parado'`, [JSON.stringify(antes.valor)]);
   }

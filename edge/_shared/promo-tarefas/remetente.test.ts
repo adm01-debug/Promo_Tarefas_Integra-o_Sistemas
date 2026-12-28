@@ -57,6 +57,27 @@ Deno.test('só o DP, com a chave dele, provisiona acesso; dizer que é o DP no e
   }
 });
 
+Deno.test('histórico (0.23.4): a marca do envelope chega às duas portas; acesso, falta de data e marca em `dados` não passam', async () => {
+  const mandarH = async (handler: (r: Request) => Promise<Response>, tipo: string, extra: Record<string, unknown>) => {
+    const corpo = JSON.stringify({ evento_id: crypto.randomUUID(), tipo, origem: 'dp', ids: {}, dados: { x: 1, _historico: true }, ...extra });
+    const r = await handler(new Request('http://local/x', { method: 'POST', headers: await cabecalhosAssinados(DE.dp, corpo), body: corpo }));
+    return `${r.status} ${(await r.json()).erro ?? ''}`.trim();
+  };
+  const ocorrido_em = '2026-12-01T10:00:00Z';
+  for (const porta of PORTAS) {
+    const p = portas();
+    assertEquals(await mandarH(p[porta], 'acesso.provisionar', { historico: true, ocorrido_em }), '422 acesso_nao_vai_como_historico', porta);
+    assertEquals(await mandarH(p[porta], 'colaborador.admitido', { historico: true }), '422 historico_sem_data', porta);
+    assertEquals(p.chegou.length, 0);
+    assertEquals(await mandarH(p[porta], 'colaborador.admitido', { historico: true, ocorrido_em }), '200', porta);
+    assertEquals(await mandarH(p[porta], 'colaborador.admitido', { ocorrido_em }), '200', porta);
+  }
+  const t = portas();
+  await mandarH(t['tarefas-inbox'], 'colaborador.admitido', { historico: true, ocorrido_em });
+  await mandarH(t['tarefas-inbox'], 'colaborador.admitido', { historico: 'true', ocorrido_em });
+  assertEquals(t.chegou.map((e) => e.dados._historico), [true, undefined], 'só a marca do envelope, e só o valor verdadeiro');
+});
+
 Deno.test('quem se identifica só manda o que publica; teste de rota e aviso do kit todos mandam', async () => {
   for (const porta of PORTAS) {
     const p = portas();

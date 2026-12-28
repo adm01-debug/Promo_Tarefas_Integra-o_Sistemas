@@ -212,7 +212,7 @@
     },
     "edge/_shared/promo-tarefas": {
       "destino": "supabase/functions/_shared/promo-tarefas",
-      "hash": "1f49e63c20d206e4a4f18ae2260fd9847991979fe81bfe119b7e913e2665f666",
+      "hash": "008b4c809af7e3dc8e3031644b249b33ef1a6850220d312fac9a21f7f0348105",
       "arquivos": {
         "api.ts": "3580c8b752bf56c98e890f7dfb6ca99a841453c6e58f829a7dbb72880f46ada5",
         "assinatura.compativel.test.ts": "c8c9b11787eb89cd1a0a6feb87b350ccb90a23fc435779f4de732d221048c3b2",
@@ -230,14 +230,14 @@
         "despachante-segredo-destino.test.ts": "3c46b068ba3ad076a6796f868671815fbcfe6510078d255f95bfdc0bb0494f3a",
         "envelope.test.ts": "b53629c48dbcc72606cf2a4726680ac5a221a9295394dfc99d5efa59ae76e6f1",
         "envelope.ts": "a07076ca9aa19d942471083471dfd2f100d6df990b5fa6b72de9ea469bf48b88",
-        "eventos.ts": "2052d387901eb9c86ef7f73b6826e2ca2dae7f6a9efeabc212b888fef09a217e",
+        "eventos.ts": "7fd1b402f42982db9b8c88730b2de4e1e24d2c66d4f62c2821dbba42bfc1601e",
         "horasUteis.test.ts": "894400c89602e31f29e708faf4d883d783e773b7a4588d168b595544546298d0",
         "horasUteis.ts": "4cb79050c5a8d0f88942cf801432e53375bbda79b8d1d343749bd5cd23d994a5",
         "http.ts": "805b89ada70d44d63d5115f243a60022121ace8c11930c8c02a7ff0318f3724a",
-        "inbox.ts": "07feb90f4657bf5b3fed8cbe46f667a1a27b3581434ca68999c5bd40c3de19b9",
+        "inbox.ts": "52059cccb5c9a4fbf1549490c01741c3bf0bdfd3c811f808434f8194cb586c5b",
         "recebedor.dialeto.test.ts": "76585ee5ace22ebd41ad83440b4d8c2c4279902b34ec7b45dd42742e1b0b0868",
         "registrador.test.ts": "04d24e881d9390ee42fa9fe5c71e813f3fb1a0839e074fc000007d8ce6ab7261",
-        "remetente.test.ts": "73ca0c08e2e00e3e7195e65a9aca2a84ead9bd9ab5df83d6fb72765a46b682f2",
+        "remetente.test.ts": "be2c50f9503a1afeee50893626db81c51da007e6dd20cf97331ae82841bf0eb2",
         "remetente.ts": "93d29a2524ff9fcbe3b7c28faea6263bca3684cf2275e00a2d3c23c366d63004",
         "validacao.ts": "5065bdcdee7dd3c02361aeadfd8e88498600b3410f70b480268003af68c800d8",
         "versionamento.test.ts": "0bf9ffdea8d37f873e872734c2eb5967377ee98f8a1de7d8eaa7dd3ce303ba4e",
@@ -274,12 +274,12 @@
     },
     "sql": {
       "destino": "supabase/promo-tarefas",
-      "hash": "aec07ab0c1aa0786b6f3ef9fa250c18be0d72993e688db585bae9df1f215fef5",
+      "hash": "6638961a0eda6c44bfdb0064c55e8f20723f0f60dfd69134ebb9956f509f66b3",
       "arquivos": {
         "modelo_chaves_mestras.sql": "570d3b0b5b7eb859dd02c9f1ffbba5b45fc5461227b6da109231db16f451e988",
         "promo_acessos_modelo.sql": "87f908ffd36560c0ed8ae507094e102748ce61055d03d8341a612c4ae8610614",
-        "promo_eventos_modelo.sql": "d200ccaf4ef3ae35798c6bdac78518ac644f529d3477bfd488d3d282ab390e29",
-        "promo_tarefas_modelo.sql": "56b03394944693a44563ac75ffe610a6c0207ee7314997884e254c9d91a5f932",
+        "promo_eventos_modelo.sql": "6e3ed84b6fda213c713d7aa94124b1bb4e2008a5994ae9e1eb12c114f889d548",
+        "promo_tarefas_modelo.sql": "0eecf8de4715391bee079181f06614893a88e76c43640371352f5ea631e588e6",
         "promo_tarefas_regras_semente.sql": "930fba5bd7ffa01818c1e9ceb124e9ec89d3c4b7b6e7ecad5ba15594a0c6ad91"
       }
     }

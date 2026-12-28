@@ -3286,6 +3286,13 @@ begin
     v_quem := public.tarefas_resolver_responsavel(jsonb_strip_nulls(jsonb_build_object('tipo', 'papel',
       'papel', public.tarefas_config('papel_coordenador', '"coordenador"'::jsonb) #>> '{}', 'departamento_id', i.time_id)),
       '{}'::jsonb, i.time_id);
+    -- 0.23.4: time sem ninguém (ou nenhum time) deixaria a tarefa sem quem a visse: vai para quem administra.
+    if v_quem->>'colaborador_id' is null and not exists (
+         select 1 from public.acesso_usuario u
+          where u.time_id = i.time_id and public.tarefas_disponivel(coalesce(u.dp_colaborador_id, u.colaborador_id))) then
+      v_quem := jsonb_build_object('colaborador_id',
+        (public.tarefas_ocupantes('admin', null, 'tarefa') || public.tarefas_ocupantes('*', null, 'tarefa'))[1]);
+    end if;
     -- O texto do erro pode citar dado de pessoa: fica só na tabela.
     insert into public.tarefas (sistema, tipo, titulo, descricao, responsavel_id, responsavel_origem, time_id, status, prioridade,
                                 prazo, sla_horas_uteis, chave_idempotencia)
