@@ -72,6 +72,12 @@ Para ligar o automático num sistema, nesta ordem: as pessoas reais do DP já en
 
 **Feriado só onde vale:** grave o lugar do sistema em `tarefa_config`, chave `calendario_local`: `{"uf": "SP", "cidade": "São Paulo"}`, escrito como o DP escreve. Sem ela, todo feriado do espelho conta.
 
+**Retirada de acesso:** só se desfaz por `acesso.provisionar` mais novo; atualização de cadastro nunca devolve papel. Com hora, vale o aviso mais novo. Retirada que vem só com a data vale até o fim daquele dia (ou até agora, se for hoje). Empate, liberação sem data ou do mesmo dia sem ordem certa: a pessoa fica **sem** o papel e quem administra recebe a tarefa "Conferir acesso". Para o DP: mande sempre a hora, e nunca a retirada do sistema inteiro junto com uma liberação no mesmo instante; para trocar um papel por outro, retire só o antigo (`perfil`). Quem tem tratador próprio de `acesso.*` segue a mesma regra, ou deixa o kit cuidar.
+
+**Segredo por sistema, antes de ligar qualquer destino para ele:** `PROMO_TAREFAS_WEBHOOK_SECRETS` (porta `tarefas-inbox` e `tarefas-api`) e `PROMO_EVENTOS_WEBHOOK_SECRETS` (`eventos-inbox`), cada um com um valor novo, só daquele sistema. Sem segredo nenhum cadastrado, a porta recusa tudo (`500 sem_segredo`). Confira com um aviso `kit.rota.teste` aceito.
+
+**Ocorrência resolvida:** `ocorrencia.resolvida` aceita `quantidade_considerada` (número ou nulo): até qual correção do Estoque o Compras tinha visto. Quem ainda não manda continua válido; quem **recebe** precisa da 0.23.4 antes de o Compras passar a mandar.
+
 O primeiro administrador de acessos de cada sistema é ligado pelo próprio sistema (`service_role`), com o sim do dono.
 
 ## 0.23.3: ordem dos avisos, chave por remetente, ciclo do lead e contrato desligado

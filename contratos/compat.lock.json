@@ -2308,6 +2308,7 @@
       "ocorrencia.resolvida.dados",
       "ocorrencia.resolvida.dados.desfecho",
       "ocorrencia.resolvida.dados.ocorrencia_id",
+      "ocorrencia.resolvida.dados.quantidade_considerada",
       "ocorrencia.resolvida.dados.resolvida_em",
       "ocorrencia.resolvida.dados.valor_abatimento",
       "ocorrencia.resolvida.ids",
