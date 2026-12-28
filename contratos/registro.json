@@ -1,6 +1,29 @@
 {
   "versao_registro": 1,
-  "atualizado_em": "2026-12-26",
+  "atualizado_em": "2026-12-27",
+  "sistemas": {
+    "dp": "Departamento_Pessoal_V3",
+    "singu": "Singu_V2",
+    "champions": "Promo_Champions_V2.1",
+    "gifts": "Promo_Gifts_V4",
+    "supply": "Promo_Supply_V2",
+    "finance": "Promo_Finance_V2",
+    "estoki": "Estoki_V2",
+    "loggi": "Loggi_Flow_V2",
+    "lalamove": "Lalamove_V2",
+    "design": "Promo_Design_V2",
+    "fast": "Fast_Gravacoes_V2",
+    "zapp": "Zapp_Web_V2",
+    "hello": "Hello_V3",
+    "fuxico": "Fuxico_V2",
+    "lux": "Promo_Lux_V2",
+    "site": "Promo_Brindes_V1",
+    "site_premium": "Promo_Brindes_Premium_V1",
+    "sicoob": "Brindes_Sicoob_V2",
+    "fator_x": "Fator_X_V2",
+    "task_gifts": "Task_Gifts_V2",
+    "promo_360": "Promo_360_V1"
+  },
   "eventos": [
     {
       "tipo": "acesso.provisionar",
@@ -10,7 +33,8 @@
       "destinos": [
         "todos os sistemas (receptor acesso-sync, componente promo-acessos)"
       ],
-      "schema": "contratos/eventos/acesso.provisionar/v1.json"
+      "schema": "contratos/eventos/acesso.provisionar/v1.json",
+      "so_identificado": true
     },
     {
       "tipo": "acesso.revogar",
@@ -20,7 +44,8 @@
       "destinos": [
         "todos os sistemas (receptor acesso-sync, componente promo-acessos)"
       ],
-      "schema": "contratos/eventos/acesso.revogar/v1.json"
+      "schema": "contratos/eventos/acesso.revogar/v1.json",
+      "so_identificado": true
     },
     {
       "tipo": "calendario.feriado.criado",
@@ -119,6 +144,19 @@
       "chave_negocio": "compra:{supply_pedido_compra_id}:emitida"
     },
     {
+      "tipo": "compra.encerrada",
+      "versao": 1,
+      "evento_matriz": 0,
+      "dono": "Promo_Supply_V2",
+      "destinos": [
+        "Promo_Finance_V2 (saldo pelas peças aceitas)",
+        "Estoki_V2 (o que deixa de chegar)",
+        "Loggi_Flow_V2 (o que deixa de chegar)"
+      ],
+      "chave_negocio": "compra:{supply_pedido_compra_id}:encerrada",
+      "schema": "contratos/eventos/compra.encerrada/v1.json"
+    },
+    {
       "tipo": "conta_pagar.criada",
       "versao": 1,
       "evento_matriz": 46,
@@ -148,6 +186,17 @@
       ],
       "chave_negocio": "conversa:{zapp_contato_id}:{origem_registro_id}",
       "schema": "contratos/eventos/conversa.aberta/v1.json"
+    },
+    {
+      "tipo": "fornecedor.cadastro.alterado",
+      "versao": 1,
+      "evento_matriz": 0,
+      "dono": "Singu_V2",
+      "destinos": [
+        "Promo_Finance_V2 (cadastro de quem recebe pagamento)"
+      ],
+      "chave_negocio": "fornecedor:{singu_empresa_id}:cadastro:{versao_registro}",
+      "schema": "contratos/eventos/fornecedor.cadastro.alterado/v1.json"
     },
     {
       "tipo": "fornecedor.chave_pix.bloqueada",
@@ -796,17 +845,65 @@
       "schema": "contratos/eventos/lead.criado/v1.json"
     },
     {
+      "tipo": "lead.fila.alterada",
+      "versao": 1,
+      "evento_matriz": 1,
+      "dono": "Singu_V2",
+      "destinos": [
+        "Promo_Champions_V2.1 (quadro Leads do componente promo-tarefas)"
+      ],
+      "chave_negocio": "lead:{singu_lead_id}:fila:{volta}:{situacao}",
+      "schema": "contratos/eventos/lead.fila.alterada/v1.json",
+      "publicador_unico": "Singu_V2"
+    },
+    {
       "tipo": "lead.atribuido",
       "versao": 1,
       "evento_matriz": 0,
-      "dono": "Promo_Champions_V2.1",
+      "dono": "Singu_V2",
       "destinos": [
         "Promo_Champions_V2.1 (quadro Leads do componente promo-tarefas)",
-        "Singu_V2",
-        "Zapp_Web_V2"
+        "Zapp_Web_V2",
+        "Promo_Brindes_V1"
       ],
       "chave_negocio": "lead:{singu_lead_id}:atribuicao:{atribuicao_id}",
-      "schema": "contratos/eventos/lead.atribuido/v1.json"
+      "schema": "contratos/eventos/lead.atribuido/v1.json",
+      "publicador_unico": "Singu_V2"
+    },
+    {
+      "tipo": "lead.repassado",
+      "versao": 1,
+      "evento_matriz": 1,
+      "dono": "Promo_Champions_V2.1",
+      "destinos": [
+        "Singu_V2"
+      ],
+      "chave_negocio": "lead:{singu_lead_id}:repasse:{repasse_id}",
+      "schema": "contratos/eventos/lead.repassado/v1.json",
+      "publicador_unico": "Promo_Champions_V2.1"
+    },
+    {
+      "tipo": "lead.consentimento.retirado",
+      "versao": 1,
+      "evento_matriz": 41,
+      "dono": "a porta de entrada onde a pessoa retirou: Promo_Brindes_V1 e Promo_Brindes_Premium_V1; as outras portas de lead.captado quando tiverem esse pedido",
+      "destinos": [
+        "Singu_V2",
+        "Promo_Champions_V2.1"
+      ],
+      "chave_negocio": "lead:{lead_captado_id}:consentimento_retirado",
+      "schema": "contratos/eventos/lead.consentimento.retirado/v1.json"
+    },
+    {
+      "tipo": "lead.dados.corrigidos",
+      "versao": 1,
+      "evento_matriz": 1,
+      "dono": "a porta de entrada onde a pessoa corrigiu: Promo_Brindes_V1 e Promo_Brindes_Premium_V1; as outras portas de lead.captado quando tiverem essa correcao",
+      "destinos": [
+        "Singu_V2"
+      ],
+      "chave_negocio": "lead:{lead_captado_id}:correcao:{correcao_id}",
+      "schema": "contratos/eventos/lead.dados.corrigidos/v1.json"
     },
     {
       "tipo": "interacao.registrada",

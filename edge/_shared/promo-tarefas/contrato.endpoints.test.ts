@@ -39,6 +39,8 @@ import { criarHandlerInbox } from './inbox.ts';
 import { ErroDeValidacaoSchema, MENSAGENS, MOTIVOS_DE_CAMPO, type MotivoDoCampo } from './validacao.ts';
 
 const SEGREDO = 'segredo-de-teste-sem-valor-em-producao';
+/** acesso.* só entra com a chave própria do Departamento Pessoal (0.23.3, remetente.ts). */
+const SEGREDO_DP = 'chave-de-teste-do-dp';
 const UUID_A = '11111111-1111-4111-8111-111111111111';
 const UUID_B = '22222222-2222-4222-8222-222222222222';
 const EV = '33333333-3333-4333-8333-333333333333';
@@ -88,7 +90,7 @@ async function postar(handler: (r: Request) => Promise<Response>, corpo: unknown
   const texto = typeof corpo === 'string' ? corpo : JSON.stringify(corpo);
   const res = await handler(new Request('http://local/edge', {
     method: 'POST',
-    headers: await cabecalhosAssinados(SEGREDO, texto),
+    headers: await cabecalhosAssinados(texto.includes('"tipo":"acesso.') ? SEGREDO_DP : SEGREDO, texto),
     body: texto,
   }));
   const bruto = await res.text();
@@ -107,7 +109,7 @@ function tarefasInbox(modoContrato: ModoContrato = 'off') {
   const { banco, chamadas } = bancoFalso();
   const avisos: string[] = [];
   const handler = criarHandlerInbox({
-    segredos: [SEGREDO], banco, modoContrato, registro: EM_DIA, logErro: (...a) => avisos.push(a.map(String).join(' ')),
+    segredos: [SEGREDO], remetentes: { dp: [SEGREDO_DP] }, banco, modoContrato, registro: EM_DIA, logErro: (...a) => avisos.push(a.map(String).join(' ')),
   });
   return { handler, chamadas, avisos };
 }
@@ -116,7 +118,7 @@ function eventosInbox(modoContrato: ModoContrato = 'off', modoEnvelope: ModoEnve
   const { caixa, recebidos } = caixaFalsa();
   const avisos: string[] = [];
   const handler = criarHandlerRecebedor({
-    segredos: [SEGREDO], caixa, modoContrato, modoEnvelope, registro: EM_DIA, logErro: (...a) => avisos.push(a.map(String).join(' ')),
+    segredos: [SEGREDO], remetentes: { dp: [SEGREDO_DP] }, caixa, modoContrato, modoEnvelope, registro: EM_DIA, logErro: (...a) => avisos.push(a.map(String).join(' ')),
   });
   return { handler, recebidos, avisos };
 }
@@ -531,6 +533,20 @@ Deno.test('tarefas-inbox exigir: apelido de id (pedido_id) é conferido como uni
   const r = await postar(handler, { ...PEDIDO_OK, ids: { ...resto, pedido_id: champions_pedido_id } });
   assertEquals(r.status, 200, r.texto);
   assertEquals(dados.pedido_id, champions_pedido_id);
+});
+
+Deno.test('tarefas-inbox: a hora do fato vai junto dos dados (0.23.3); sem ela, nenhum campo a mais', async () => {
+  const { banco } = bancoFalso();
+  let dados: Record<string, unknown> = {};
+  const handler = criarHandlerInbox({
+    segredos: [SEGREDO],
+    banco: { ...banco, processarEvento: (e) => { dados = e.dados; return banco.processarEvento(e); } },
+  });
+  const aviso = { evento_id: EV, tipo: 'credito.decidido', origem: 'finance', ids: { champions_pedido_id: UUID_A }, dados: { _ocorrido_em: 'forjada' } };
+  assertEquals((await postar(handler, { ...aviso, ocorrido_em: '2027-01-11T09:05:00Z' })).status, 200);
+  assertEquals(dados._ocorrido_em, '2027-01-11T09:05:00Z');   // a do envelope vence a que vier nos dados
+  assertEquals((await postar(handler, { ...aviso, dados: {} })).status, 200);
+  assertEquals('_ocorrido_em' in dados, false);
 });
 
 // =============================================================================

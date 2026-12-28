@@ -15,9 +15,9 @@ function erro(r: { erros: string[] }): string {
   return r.erros.join(' | ');
 }
 
-Deno.test('o registro tem os 98 contratos da espinha e dos acrescimos', () => {
+Deno.test('o registro tem os 104 contratos da espinha e dos acrescimos', () => {
   const tipos = tiposRegistrados();
-  assertEquals(tipos.length, 98);   // 64 até a 0.22.0 + 33 da 0.23.0 + 1 da 0.23.1 (contratos/exemplos/)
+  assertEquals(tipos.length, 104);   // 64 até a 0.22.0 + 33 da 0.23.0 + 7 da 0.23.1 à 0.23.3 (contratos/exemplos/)
   for (
     const t of [
       'orcamento.criado', 'pedido.criado', 'os.aberta', 'os.fechada', 'compra.emitida',

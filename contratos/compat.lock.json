@@ -376,6 +376,36 @@
     ],
     "enums": {}
   },
+  "compra.encerrada@1": {
+    "obrigatorios": [
+      "compra.encerrada.dados",
+      "compra.encerrada.dados.itens[].preco_unitario",
+      "compra.encerrada.dados.itens[].quantidade_aceita",
+      "compra.encerrada.dados.itens[].quantidade_comprada",
+      "compra.encerrada.dados.motivo",
+      "compra.encerrada.dados.quantidade_final",
+      "compra.encerrada.dados.quantidade_total",
+      "compra.encerrada.ids",
+      "compra.encerrada.ids.supply_pedido_compra_id"
+    ],
+    "propriedades": [
+      "compra.encerrada.dados",
+      "compra.encerrada.dados.compra_numero",
+      "compra.encerrada.dados.itens",
+      "compra.encerrada.dados.itens[].champions_item_id",
+      "compra.encerrada.dados.itens[].preco_unitario",
+      "compra.encerrada.dados.itens[].quantidade_aceita",
+      "compra.encerrada.dados.itens[].quantidade_comprada",
+      "compra.encerrada.dados.motivo",
+      "compra.encerrada.dados.preco_unitario",
+      "compra.encerrada.dados.quantidade_final",
+      "compra.encerrada.dados.quantidade_total",
+      "compra.encerrada.ids",
+      "compra.encerrada.ids.champions_cancelamento_id",
+      "compra.encerrada.ids.supply_pedido_compra_id"
+    ],
+    "enums": {}
+  },
   "conta_pagar.criada@1": {
     "obrigatorios": [
       "conta_pagar.criada.dados",
@@ -493,6 +523,45 @@
         "loggi",
         "singu",
         "supply"
+      ]
+    }
+  },
+  "fornecedor.cadastro.alterado@1": {
+    "obrigatorios": [
+      "fornecedor.cadastro.alterado.dados",
+      "fornecedor.cadastro.alterado.dados.alterado_em",
+      "fornecedor.cadastro.alterado.dados.nome",
+      "fornecedor.cadastro.alterado.dados.papeis",
+      "fornecedor.cadastro.alterado.dados.situacao",
+      "fornecedor.cadastro.alterado.dados.versao_registro",
+      "fornecedor.cadastro.alterado.ids",
+      "fornecedor.cadastro.alterado.ids.singu_empresa_id"
+    ],
+    "propriedades": [
+      "fornecedor.cadastro.alterado.dados",
+      "fornecedor.cadastro.alterado.dados.alterado_em",
+      "fornecedor.cadastro.alterado.dados.cnpj",
+      "fornecedor.cadastro.alterado.dados.nome",
+      "fornecedor.cadastro.alterado.dados.papeis",
+      "fornecedor.cadastro.alterado.dados.razao_social",
+      "fornecedor.cadastro.alterado.dados.situacao",
+      "fornecedor.cadastro.alterado.dados.substituida_por",
+      "fornecedor.cadastro.alterado.dados.versao_registro",
+      "fornecedor.cadastro.alterado.ids",
+      "fornecedor.cadastro.alterado.ids.singu_empresa_id"
+    ],
+    "enums": {
+      "fornecedor.cadastro.alterado.dados.papeis[]": [
+        "fornecedor",
+        "prestador",
+        "transportadora"
+      ],
+      "fornecedor.cadastro.alterado.dados.situacao": [
+        "arquivado",
+        "ativo",
+        "deixou_de_ser_fornecedor",
+        "inativo",
+        "suspenso"
       ]
     }
   },
@@ -953,6 +1022,7 @@
       "pagamento.solicitado.dados.compra.id",
       "pagamento.solicitado.dados.compra.moeda",
       "pagamento.solicitado.dados.compra.numero",
+      "pagamento.solicitado.dados.compra.quantidade_total",
       "pagamento.solicitado.dados.compra.valor_total",
       "pagamento.solicitado.dados.empresa_pagadora",
       "pagamento.solicitado.dados.empresa_pagadora.cnpj",
@@ -2283,6 +2353,49 @@
       ]
     }
   },
+  "lead.fila.alterada@1": {
+    "obrigatorios": [
+      "lead.fila.alterada.dados",
+      "lead.fila.alterada.dados.alterado_em",
+      "lead.fila.alterada.dados.situacao",
+      "lead.fila.alterada.dados.volta",
+      "lead.fila.alterada.ids",
+      "lead.fila.alterada.ids.singu_contato_id",
+      "lead.fila.alterada.ids.singu_lead_id"
+    ],
+    "propriedades": [
+      "lead.fila.alterada.dados",
+      "lead.fila.alterada.dados.alterado_em",
+      "lead.fila.alterada.dados.atribuicao_id",
+      "lead.fila.alterada.dados.empresa_nome",
+      "lead.fila.alterada.dados.motivo",
+      "lead.fila.alterada.dados.prazo_em",
+      "lead.fila.alterada.dados.situacao",
+      "lead.fila.alterada.dados.volta",
+      "lead.fila.alterada.ids",
+      "lead.fila.alterada.ids.lead_captado_id",
+      "lead.fila.alterada.ids.singu_contato_id",
+      "lead.fila.alterada.ids.singu_empresa_id",
+      "lead.fila.alterada.ids.singu_lead_id"
+    ],
+    "enums": {
+      "lead.fila.alterada.dados.motivo": [
+        "cadastro_repetido",
+        "empresa_reprovada",
+        "fornecedor",
+        "parado_15_dias",
+        "reaberto",
+        "sem_qualidade",
+        "sem_vendedor",
+        "vendedor_sem_acesso"
+      ],
+      "lead.fila.alterada.dados.situacao": [
+        "descartado",
+        "entregue",
+        "na_fila"
+      ]
+    }
+  },
   "lead.atribuido@1": {
     "obrigatorios": [
       "lead.atribuido.dados",
@@ -2295,12 +2408,17 @@
     ],
     "propriedades": [
       "lead.atribuido.dados",
+      "lead.atribuido.dados.atribuicao_anterior_id",
       "lead.atribuido.dados.atribuicao_id",
       "lead.atribuido.dados.atribuido_em",
       "lead.atribuido.dados.criterio",
       "lead.atribuido.dados.empresa_nome",
+      "lead.atribuido.dados.prazo_em",
+      "lead.atribuido.dados.repasse_aceito",
+      "lead.atribuido.dados.repasse_id",
       "lead.atribuido.ids",
       "lead.atribuido.ids.dp_colaborador_id",
+      "lead.atribuido.ids.lead_captado_id",
       "lead.atribuido.ids.singu_contato_id",
       "lead.atribuido.ids.singu_empresa_id",
       "lead.atribuido.ids.singu_lead_id"
@@ -2309,7 +2427,98 @@
       "lead.atribuido.dados.criterio": [
         "carteira",
         "coordenador",
+        "repasse",
         "rodizio"
+      ]
+    }
+  },
+  "lead.repassado@1": {
+    "obrigatorios": [
+      "lead.repassado.dados",
+      "lead.repassado.dados.repassado_em",
+      "lead.repassado.dados.repasse_id",
+      "lead.repassado.ids",
+      "lead.repassado.ids.dp_colaborador_anterior_id",
+      "lead.repassado.ids.dp_colaborador_id",
+      "lead.repassado.ids.singu_lead_id"
+    ],
+    "propriedades": [
+      "lead.repassado.dados",
+      "lead.repassado.dados.repassado_em",
+      "lead.repassado.dados.repasse_id",
+      "lead.repassado.ids",
+      "lead.repassado.ids.dp_colaborador_anterior_id",
+      "lead.repassado.ids.dp_colaborador_id",
+      "lead.repassado.ids.singu_lead_id"
+    ],
+    "enums": {}
+  },
+  "lead.consentimento.retirado@1": {
+    "obrigatorios": [
+      "lead.consentimento.retirado.dados",
+      "lead.consentimento.retirado.dados.origem_sistema",
+      "lead.consentimento.retirado.dados.retirado_em",
+      "lead.consentimento.retirado.ids",
+      "lead.consentimento.retirado.ids.lead_captado_id"
+    ],
+    "propriedades": [
+      "lead.consentimento.retirado.dados",
+      "lead.consentimento.retirado.dados.origem_sistema",
+      "lead.consentimento.retirado.dados.retirado_em",
+      "lead.consentimento.retirado.ids",
+      "lead.consentimento.retirado.ids.lead_captado_id",
+      "lead.consentimento.retirado.ids.singu_contato_id",
+      "lead.consentimento.retirado.ids.singu_lead_id"
+    ],
+    "enums": {
+      "lead.consentimento.retirado.dados.origem_sistema": [
+        "fuxico",
+        "hello",
+        "lux",
+        "site",
+        "site_premium",
+        "zapp"
+      ]
+    }
+  },
+  "lead.dados.corrigidos@1": {
+    "obrigatorios": [
+      "lead.dados.corrigidos.dados",
+      "lead.dados.corrigidos.dados.campo",
+      "lead.dados.corrigidos.dados.correcao_id",
+      "lead.dados.corrigidos.dados.corrigido_em",
+      "lead.dados.corrigidos.dados.origem_sistema",
+      "lead.dados.corrigidos.dados.valor_novo",
+      "lead.dados.corrigidos.ids",
+      "lead.dados.corrigidos.ids.lead_captado_id"
+    ],
+    "propriedades": [
+      "lead.dados.corrigidos.dados",
+      "lead.dados.corrigidos.dados.campo",
+      "lead.dados.corrigidos.dados.correcao_id",
+      "lead.dados.corrigidos.dados.corrigido_em",
+      "lead.dados.corrigidos.dados.origem_sistema",
+      "lead.dados.corrigidos.dados.valor_novo",
+      "lead.dados.corrigidos.ids",
+      "lead.dados.corrigidos.ids.lead_captado_id",
+      "lead.dados.corrigidos.ids.singu_contato_id",
+      "lead.dados.corrigidos.ids.singu_lead_id"
+    ],
+    "enums": {
+      "lead.dados.corrigidos.dados.campo": [
+        "cnpj",
+        "email",
+        "empresa",
+        "nome",
+        "telefone"
+      ],
+      "lead.dados.corrigidos.dados.origem_sistema": [
+        "fuxico",
+        "hello",
+        "lux",
+        "site",
+        "site_premium",
+        "zapp"
       ]
     }
   },
@@ -2468,6 +2677,7 @@
         "whatsapp"
       ],
       "singu.consentimento.alterado.dados.finalidade": [
+        "contato_comercial",
         "marketing",
         "todas"
       ],

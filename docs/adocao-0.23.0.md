@@ -20,6 +20,59 @@ O código das funções é **idêntico** nas duas. A 0.23.1 muda:
 | Champions, Loggi e Departamento Pessoal | Só antes de ligar `exigir`: em `exigir`, a 0.23.0 recusa o que não conhece |
 | Zapp, que copia as telas | Recebe os rótulos e o teto na próxima subida |
 
+## 0.23.2: nome da pessoa, administrador e retirada de consentimento
+
+Nas funções muda só o registro de contratos. Muda:
+
+- **banco, modelo de acessos:** `acesso_usuario` ganha `nome`, e entra `acesso_colegas_do_time()`, que devolve os colegas do time com nome. Quem já tinha uma função com esse nome (Supply) passa a ter a do kit;
+- **banco, modelo de tarefas:** o aviso `colaborador.*` do DP grava o nome (o social, se houver; sem o campo `nome_social` no aviso, o nome que já estava fica), e regra com `{nome}` no título usa o mesmo. O administrador do módulo, papel `admin` ou `*` no sistema `tarefa`, configura regra, robô e modelo de aviso de qualquer time. Aprovar texto de aviso continua só com quem o dono listar;
+- **banco, modelo de acessos:** delegação só vale enquanto quem delegou está ativo e no prazo;
+- telas: sem lista de colegas do sistema, o painel da tarefa usa a do time, e o comentário mostra o nome em vez de "Colega";
+- registro de contratos: entra `lead.consentimento.retirado` (site -> Singu e Champions), e `lead.atribuido` ganha `lead_captado_id`, opcional, com o site entre os destinos. `singu.consentimento.alterado` ganha a finalidade `contato_comercial`. **Não cadastre o site como destino ainda:** ele não tem a porta de entrada.
+
+| Situação | O que fazer |
+|---|---|
+| Banco com a parte de acessos e de tarefas (Finance, Gifts, Supply, Zapp e, no futuro, Estoki e Champions) | Uma migration nova com os dois modelos, nesta ordem: acessos, tarefas. Quem tem ajuste próprio por cima (Supply) repete o ajuste no fim |
+| Banco só com eventos | Nada |
+| Site, Singu e Champions | Subir os arquivos antes de ligar `exigir`: em `exigir`, a 0.23.0 e a 0.23.1 recusam o contrato novo e o campo novo. Em `off` ou `avisar`, aceitam os dois |
+| Pessoas que já estão no espelho | O nome chega no próximo aviso do DP sobre cada uma. Para vir de uma vez, o DP reenvia `colaborador.atualizado` |
+
+## 0.23.3: ordem dos avisos, chave por remetente, ciclo do lead e contrato desligado
+
+- **banco, modelo de tarefas:** se o aviso que conclui chegar antes do que abre, a tarefa não nasce para ficar aberta para sempre. Decide a **hora do fato**, não a de chegada: fim de antes não engole a tarefa, e fim atrasado não fecha a que nasceu depois dele;
+- **função `tarefas-inbox`:** passa a mandar a hora do fato junto dos dados (`_ocorrido_em`). Banco antigo só guarda o campo. Função antiga com banco novo: tudo como antes. A melhora só vale com os dois na 0.23.3;
+- **banco, modelo de eventos:** aviso que esperou um destino e foi republicado sai com a hora do fato, e não a da republicação; `contratos_produzidos` ganha `ativo`, com quem e quando mudou, e `eventos_contrato_ativar(tipo, ativo, quem)`. Todo contrato já gravado fica ligado;
+- **chave por remetente:** a porta passa a saber quem mandou. Cada sistema que envia ganha a própria variável em quem recebe, `PROMO_EVENTOS_DE_<SISTEMA>` (nomes em `sistemas`, no registro de contratos), e só entra com o que ele publica. `acesso.provisionar` e `acesso.revogar` **só entram com a chave do Departamento Pessoal**; o banco confere de novo;
+- **um efeito não derruba o outro:** quem saiu perde o acesso antes de tudo (pessoa inativa e papéis desligados); cadastro, papéis, cada regra e cada robô rodam isolados; o que falha fica em `tarefa_inbox_erros` e é refeito sozinho pela rotina dos robôs. Aviso malformado e `acesso.*` continuam tudo ou nada;
+- **tratador próprio do sistema** (`eventos_tratador_do_sistema`): pode devolver `{"falhas":[{"efeito","erro"}]}`. O que deu certo fica, o evento segue aberto e `eventos_reprocessar_erros()` tenta de novo;
+- **pessoa:** ficha de desligado editada depois continua fora; quem volta recebe papel novo do DP (o antigo não renasce); recontratado com o mesmo e-mail recebe o login da ficha antiga quando não há dúvida, e o resto aparece em `acesso_login_com_outra_pessoa`;
+- **auditoria de acesso:** para quem está logado, quem fez e a origem saem do login. Só o sistema grava em nome de outra pessoa ou de robô;
+- registro de contratos: `compra.encerrada` (Supply -> Finance, Estoki e Loggi; serve também para compra cancelada, com `quantidade_final` zero) e, no `pagamento.solicitado`, `compra.quantidade_total`; `fornecedor.cadastro.alterado` (Singu -> Finance); `lead.fila.alterada` (Singu -> Champions), `lead.repassado` (Champions -> Singu), `lead.dados.corrigidos` (site -> Singu); `lead.atribuido` passa a ser do Singu e ganha o repasse;
+- regras R-03 e R-04 com os avisos novos. A semente não reescreve o que já foi carregado: quem já semeou o Champions ajusta as duas na tela;
+- a liberação de acesso mais velha que a retirada não religa o papel (`acesso_papeis.fato_em`);
+- aviso que falha 5 vezes abre a tarefa "Tratar aviso parado" para o coordenador, no sistema e no time da regra. Para o que não é de regra (cadastro de pessoa), **preencha `tarefa_config.aviso_parado`** com o time que deve ver: `{"sistema": null, "time_id": "ti"}`;
+- `acesso.*` que não vem assinado pelo DP é recusado sem ser guardado, nas duas portas, para o DP tentar de novo;
+- sobre a rotina que refaz o que falhou: **Antes de adotar, veja o que já está em `evento_inbox_erros`:** a rotina nova refaz sozinha o que estiver lá (menos `acesso.*`). O Estoki tem 3 `compra.emitida` desde 24 e 25/12;
+- `scripts/check-publicador.mjs`: reprova se dois sistemas publicarem o mesmo aviso de lead.
+
+| Situação | O que fazer |
+|---|---|
+| Quem já vai aplicar os modelos da 0.23.2 (Finance, Gifts, Supply, Zapp) | Aplicar os desta versão no lugar: trazem tudo da 0.23.2. Ordem: acessos, eventos, tarefas, semente |
+| Banco só com eventos | Quem publica aviso que abre ou fecha tarefa em outro sistema (Singu, por exemplo): aplicar o modelo de eventos, pela hora na republicação. Os demais, só se forem usar o `ativo` do contrato |
+| Quem tem tratador próprio (Champions, Estoki, Finance, Zapp) | Cada efeito no próprio bloco, e tirar o acesso primeiro: chame `tarefas_tirar_acesso` antes do kit. Efeito seu tem de aguentar ser repetido pelo mesmo `evento_id`. Não some as falhas do kit às suas |
+| Quem usa o módulo de tarefas ou recebe acesso do DP | Cadastrar `PROMO_EVENTOS_DE_DP` **antes** de aplicar o modelo de tarefas desta versão, com as funções novas no ar. Sem ela, ou com função antiga, o acesso que o DP mandar é recusado. O DP tenta 7 vezes, por cerca de 1 hora; depois o aviso vira `morto` e só sai à mão. **Uma retirada de acesso perdida assim deixa a pessoa com acesso:** depois de adotar, confira a fila de saída do DP e reenvie o que estiver morto |
+| Singu, Champions e Zapp | Subir os arquivos antes de ligar `exigir`: as versões anteriores recusam os contratos e campos novos nesse modo |
+
+### Trocar a chave comum pela chave de cada um
+
+**Comece pelo DP.** Até ligar `exigir`, `colaborador.*` ainda entra com a chave comum, e ele muda o chefe da pessoa, que configura o time.
+
+1. Em quem recebe: subir as funções desta versão e cadastrar `PROMO_EVENTOS_DE_<SISTEMA>` com uma chave **nova** para cada remetente. A comum (`PROMO_EVENTOS_WEBHOOK_SECRETS`, `PROMO_TAREFAS_WEBHOOK_SECRETS`) segue valendo, menos para `acesso.*`.
+2. Em cada remetente: pôr a chave nova no cofre, no lugar da comum daquele destino.
+3. Todos trocados: `PROMO_EVENTOS_REMETENTE=exigir` em quem recebe, e apagar a comum.
+
+A mesma chave em dois sistemas, ou que também esteja na lista comum, não identifica ninguém e vale como comum: **não cadastre a chave comum em `PROMO_EVENTOS_DE_*`**. Recusas: `403 tipo_de_outro_sistema`, `403 remetente_nao_identificado`, `403 remetente_desconhecido`.
+
 ## Três regras
 
 1. **Deixe `PROMO_EVENTOS_CONTRATO` em `off` ou `avisar`** até os sistemas que enviam para você terem subido. Em `exigir`, cópia antiga recusa `pedido.formalizado@2` e os contratos novos.
@@ -57,6 +110,8 @@ Publique só as funções que o sistema já publica. **Prova:** aviso assinado e
 Não é cópia simples, é Claude: **Champions** (funções da 0.15.1 com quatro arquivos alterados e sem trava), **Fator X** (fila própria incompatível), **Promo 360** e **Task Gifts** (entrada própria; o Task Gifts precisa aceitar `kit.rota.teste`).
 
 ## Parte B: banco (Claude, com ensaio em banco descartável)
+
+**Antes de ensaiar, compare as tabelas de verdade com as do modelo:** colunas, `check`, chaves, índices únicos e gatilhos (`pg_get_constraintdef`, `pg_indexes`, `pg_get_triggerdef`). Monte o banco de ensaio com o que está em produção, nunca recriando a tabela de memória. No Zapp, uma lista fechada de nomes de projeto existia na tabela real e faltava no ensaio: ele passou, e em produção teria falhado.
 
 Migration nova em cada sistema, na ordem **acessos, eventos, tarefas, semente**, só os que ele já usa. O modelo é reaplicável. Quem não tem tarefas aplica só eventos.
 

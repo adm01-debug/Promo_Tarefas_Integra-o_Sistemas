@@ -34,10 +34,15 @@ import {
   registrarAvisos,
 } from './eventos.ts';
 import type { Registro } from './contratos.gerado.ts';
+import { type ChavesPorRemetente, conferirRemetente, type ModoRemetente } from './remetente.ts';
 import { comAvisos } from './versionamento.ts';
 
 export function criarHandlerInbox(opts: {
   segredos: string[];
+  /** 0.23.3: chave de cada sistema; a que conferir diz quem mandou (remetente.ts). */
+  remetentes?: ChavesPorRemetente;
+  /** `transicao` (padrão) aceita a chave comum no que não dá poder a ninguém | `exigir`. */
+  modoRemetente?: ModoRemetente;
   /** 'transicao' aceita também o dialeto sem carimbo (ver assinatura.ts); padrão 'estrito'. */
   modoAssinatura?: ModoAssinatura;
   /** Quanto cobra do contrato registrado: `off` (padrão) | `avisar` | `exigir`. */
@@ -53,10 +58,16 @@ export function criarHandlerInbox(opts: {
   logErro?: LogErro;
 }): (req: Request) => Promise<Response> {
   return async (req) => {
-    const lido = await lerPostAssinado(req, opts.segredos, opts.agoraMs?.(), opts.modoAssinatura);
+    const lido = await lerPostAssinado(req, opts.segredos, opts.agoraMs?.(), opts.modoAssinatura, opts.remetentes);
     if ('resposta' in lido) return lido.resposta;
     const lidoEnvelope = lerEnvelope(lido.corpo);
     if ('erro' in lidoEnvelope) return recusaDoEnvelope(lidoEnvelope);
+    const { remetente } = lido;
+    const semDireito = conferirRemetente({ remetente, tipo: lidoEnvelope.envelope.tipo, modo: opts.modoRemetente, registro: opts.registro });
+    if (semDireito) {
+      registradorDe(opts.logErro)('tarefas-inbox: remetente recusado', remetente ?? 'chave comum', lidoEnvelope.envelope.tipo);
+      return semDireito;
+    }
     // O contrato descreve ids universais: confere com os apelidos já trocados,
     // sem mudar o que vai para as regras (elas recebem os ids como vieram).
     const universal = { ...lidoEnvelope.envelope, ids: normalizarIds(lidoEnvelope.envelope.ids) };
@@ -78,14 +89,17 @@ export function criarHandlerInbox(opts: {
       rotulo: 'tarefas-inbox',
     });
     if (recusa) return comAvisos(recusa, avisos);
-    const { evento_id, tipo, origem, ids, dados } = lidoEnvelope.envelope;
+    const { evento_id, tipo, origem, ocorrido_em, ids, dados } = lidoEnvelope.envelope;
     try {
       const resultado = await opts.banco.processarEvento({
         evento_id,
         tipo,
         origem,
-        // ids universais (Parte 2.5) ficam disponíveis às regras como campos de `dados`
-        dados: { ...ids, ...dados },
+        remetente,
+        // ids universais (Parte 2.5) ficam disponíveis às regras como campos de `dados`. A hora
+        // do fato vai junto (0.23.3): é por ela que o motor sabe o que veio antes. Banco
+        // de versão anterior só guarda o campo, sem usar.
+        dados: { ...ids, ...dados, ...(ocorrido_em ? { _ocorrido_em: ocorrido_em } : {}) },
       });
       // Tipo que nada aqui usa: 200 (a entrega deu certo), com o motivo na resposta e no log.
       if (resultado.sem_tratador) log('tarefas-inbox: sem_tratador', tipo, evento_id);

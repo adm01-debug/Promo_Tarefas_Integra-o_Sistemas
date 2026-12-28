@@ -31,6 +31,7 @@ import {
   CABECALHO_DESCONTINUADO,
   comAvisos,
 } from './versionamento.ts';
+import { type ChavesPorRemetente, conferirRemetente, type ModoRemetente } from './remetente.ts';
 
 export interface Envelope {
   evento_id: string;
@@ -263,8 +264,8 @@ export function criarHandlerDespachante(opts: {
 // Recebedor genérico
 // -----------------------------------------------------------------------------
 export interface CaixaDeEntrada {
-  /** true = novo; false = repetido. */
-  receber(envelope: Envelope): Promise<boolean>;
+  /** true = novo; false = repetido. `remetente`: sistema que a chave identificou (remetente.ts). */
+  receber(envelope: Envelope, remetente?: string | null): Promise<boolean>;
 }
 
 /**
@@ -351,6 +352,10 @@ export function registrarAvisos(log: LogErro, rotulo: string, avisos: AvisoDeDes
 
 export function criarHandlerRecebedor(opts: {
   segredos: string[];
+  /** 0.23.3: chave de cada sistema; a que conferir diz quem mandou (remetente.ts). */
+  remetentes?: ChavesPorRemetente;
+  /** `transicao` (padrão) aceita a chave comum no que não dá poder a ninguém | `exigir`. */
+  modoRemetente?: ModoRemetente;
   caixa: CaixaDeEntrada;
   modoContrato?: ModoContrato;
   modoEnvelope?: ModoEnvelope;
@@ -364,10 +369,15 @@ export function criarHandlerRecebedor(opts: {
   logErro?: LogErro;
 }): (req: Request) => Promise<Response> {
   return async (req) => {
-    const lido = await lerPostAssinado(req, opts.segredos, opts.agoraMs?.(), opts.modoAssinatura);
+    const lido = await lerPostAssinado(req, opts.segredos, opts.agoraMs?.(), opts.modoAssinatura, opts.remetentes);
     if ('resposta' in lido) return lido.resposta;
     const r = lerEnvelope(lido.corpo);
     if ('erro' in r) return recusaDoEnvelope(r);
+    const semDireito = conferirRemetente({ remetente: lido.remetente, tipo: r.envelope.tipo, modo: opts.modoRemetente, registro: opts.registro });
+    if (semDireito) {
+      registradorDe(opts.logErro)('eventos-inbox: remetente recusado', lido.remetente ?? 'chave comum', r.envelope.tipo);
+      return semDireito;
+    }
     // Apelidos: aceita o nome curto do contrato antigo e grava o universal.
     r.envelope.ids = normalizarIds(r.envelope.ids);
     const correlacao = correlacaoDe(r.envelope);
@@ -391,7 +401,7 @@ export function criarHandlerRecebedor(opts: {
     if (recusa) return comAvisos(recusa, avisos);
     if (correlacao) r.envelope.ids = { ...r.envelope.ids, correlacao_id: correlacao };
     try {
-      const novo = await opts.caixa.receber(r.envelope);
+      const novo = await opts.caixa.receber(r.envelope, lido.remetente);
       return comAvisos(json({ ok: true, repetido: !novo }), avisos);
     } catch (erro) {
       log('eventos-inbox: falha', r.envelope.tipo, r.envelope.evento_id, motivoDoErro(erro));
@@ -426,8 +436,11 @@ export function criarFilaSupabase(cliente: ClienteRpcEventos): FilaDeSaida {
 
 export function criarCaixaSupabase(cliente: ClienteRpcEventos): CaixaDeEntrada {
   return {
-    async receber(e) {
-      const { data, error } = await cliente.rpc('eventos_receber', {
+    async receber(e, remetente) {
+      // Papel de acesso só entra dizendo quem mandou (0.23.3).
+      const acesso = e.tipo.startsWith('acesso.');
+      const { data, error } = await cliente.rpc(acesso ? 'eventos_receber_identificado' : 'eventos_receber', {
+        ...(acesso ? { p_remetente: remetente ?? null } : {}),
         p_evento_id: e.evento_id, p_tipo: e.tipo, p_origem: e.origem,
         p_ocorrido_em: e.ocorrido_em ?? null, p_ids: e.ids, p_dados: e.dados,
       });

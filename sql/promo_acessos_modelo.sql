@@ -35,6 +35,7 @@ create table if not exists public.acesso_usuario (
   user_id         uuid unique,                            -- espelho canonico de auth_user_id
   colaborador_id  uuid unique,                            -- pessoa (DP V3)
   dp_colaborador_id uuid unique,                          -- nome canonico da pessoa no E027
+  nome            text,                                   -- o que se mostra: social, ou o de cadastro (DP V3, 0.23.2)
   email           text not null default '',
   ativo           boolean not null default true,
   valido_ate      timestamptz,
@@ -57,6 +58,7 @@ begin
   execute 'alter table public.acesso_usuario add column if not exists user_id uuid';
   execute 'alter table public.acesso_usuario add column if not exists auth_user_id uuid';
   execute 'alter table public.acesso_usuario add column if not exists dp_colaborador_id uuid';
+  execute 'alter table public.acesso_usuario add column if not exists nome text';
   execute 'alter table public.acesso_usuario add column if not exists departamento_id text';
   execute 'alter table public.acesso_usuario add column if not exists time_id text';
   execute 'alter table public.acesso_usuario add column if not exists chefe_id uuid';
@@ -125,6 +127,10 @@ create table if not exists public.acesso_papeis (
   atualizado_em   timestamptz not null default now(),
   unique (colaborador_id, sistema, papel)
 );
+-- 0.23.3: quando o DP deu ou tirou o papel (hora do fato, não a de chegada). Aviso atrasado não
+-- passa por cima do mais novo. Papel '#tudo' (e sistema '#tudo', no desligamento) é só a marca de que
+-- tudo foi tirado naquela hora: nunca fica ativo. Não confundir com o papel curinga '*', que é real.
+alter table public.acesso_papeis add column if not exists fato_em timestamptz;
 create index if not exists acesso_papeis_papel_idx on public.acesso_papeis (papel) where ativo;
 create index if not exists acesso_papeis_colaborador_idx on public.acesso_papeis (colaborador_id) where ativo;
 
@@ -222,7 +228,8 @@ as $$
 $$;
 
 -- Papeis ativos do colaborador, com a delegacao somada (quem esta de ferias
--- empresta os papeis). `p_sistema` nulo = todos.
+-- empresta os papeis). `p_sistema` nulo = todos. Quem emprestou tem de continuar ativo e no
+-- prazo (0.23.2): com a pessoa desligada, o que ela delegou cai junto, na hora.
 create or replace function public.acesso_meus_papeis(p_sistema text default null)
 returns table (sistema text, papel text, origem text)
 language sql
@@ -242,6 +249,9 @@ as $$
   delegado as (
     select p.sistema, p.papel, 'delegado'::text as origem
       from public.acesso_delegacao d
+      join public.acesso_usuario dono on dono.colaborador_id = d.de_colaborador
+                                     and dono.ativo
+                                     and (dono.valido_ate is null or dono.valido_ate > now())
       join public.acesso_papeis p on p.colaborador_id = d.de_colaborador
       , eu
      where d.para_colaborador = eu.id
@@ -316,6 +326,9 @@ begin
   if p_escopo = 'D' then
     return exists (
       select 1 from public.acesso_delegacao d
+        join public.acesso_usuario dono on dono.colaborador_id = d.de_colaborador
+                                       and dono.ativo
+                                       and (dono.valido_ate is null or dono.valido_ate > now())
        where d.para_colaborador = v_eu
          and d.de_colaborador = p_alvo
          and d.revogada_em is null
@@ -326,7 +339,9 @@ end;
 $$;
 
 -- Auditoria a partir do app/edge. Devolve o id gravado. `antes`/`depois` vao como
--- jsonb; a conta vem do login, nunca do corpo da chamada.
+-- jsonb. Quem fez sai do login, nunca do corpo da chamada (0.23.3): para quem esta logado,
+-- `p_colaborador_id` e `p_origem` sao ignorados. So o sistema (service_role ou rotina do
+-- banco, sem login) grava em nome de alguem ou de um robo.
 create or replace function public.acesso_auditar(
   p_entidade text,
   p_entidade_id text,
@@ -344,6 +359,7 @@ set search_path = ''
 as $$
 declare
   v_id bigint;
+  v_logado boolean := auth.uid() is not null;
 begin
   if nullif(btrim(coalesce(p_entidade, '')), '') is null
      or nullif(btrim(coalesce(p_acao, '')), '') is null then
@@ -353,8 +369,8 @@ begin
     (tenant_id, entidade, entidade_id, acao, colaborador_id, ator_user_id, antes, depois, origem)
   values
     (p_tenant_id, btrim(p_entidade), p_entidade_id, btrim(p_acao),
-     coalesce(p_colaborador_id, public.acesso_meu_colaborador_id()), auth.uid(),
-     p_antes, p_depois, coalesce(p_origem, 'app'))
+     case when v_logado then public.acesso_meu_colaborador_id() else p_colaborador_id end, auth.uid(),
+     p_antes, p_depois, case when v_logado then 'app' else coalesce(p_origem, 'app') end)
   returning id into v_id;
   return v_id;
 end;
@@ -416,6 +432,26 @@ create policy acesso_usuario_ler_time on public.acesso_usuario
   using (
     time_id is not null and time_id = public.acesso_meu_time_id()
   );
+
+-- Colegas do meu time, com nome, para a tela citar e mostrar quem e quem (0.23.2). Vale
+-- tambem para o sistema que fecha a leitura da tabela a so a propria linha. O drop e porque
+-- `create or replace` nao muda as colunas devolvidas (o Supply ja tinha uma, sem o nome).
+drop function if exists public.acesso_colegas_do_time();
+create function public.acesso_colegas_do_time()
+returns table (colaborador_id uuid, nome text, email text, cargo_id text, departamento_id text)
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select u.colaborador_id, u.nome, u.email, u.cargo_id, u.departamento_id
+    from public.acesso_usuario u
+   where u.ativo
+     and u.time_id is not null
+     and u.time_id = public.acesso_meu_time_id()
+$$;
+revoke all on function public.acesso_colegas_do_time() from public, anon;
+grant execute on function public.acesso_colegas_do_time() to authenticated, service_role;
 
 -- O app atualiza apenas contato proprio (email/apelido do perfil); ativo, papel,
 -- chefe e time sao do DP.

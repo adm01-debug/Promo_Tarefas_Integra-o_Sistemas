@@ -418,6 +418,28 @@ Deno.test('adoção em banco antigo: tipo de retorno trocado, visão protegida e
   }
 });
 
+Deno.test('contrato produzido se desliga sem apagar, com quem e quando; banco da 0.23.2 ganha a coluna já ligada', async () => {
+  const q = async (sql: string, p: unknown[] = []) => (await destino.query(sql, p)).rows;
+  const tipo = 'teste.contrato_ativo';
+  try {
+    await q(`insert into public.contratos_produzidos (tipo, versao, dono) values ($1, 1, 'Teste')`, [tipo]);   // como as versões antigas gravam
+    const linha = async () => (await q(`select ativo, ativo_mudou_em is not null as quando, ativo_mudou_por as quem from public.contratos_produzidos where tipo = $1`, [tipo]))[0];
+    assertEquals(await linha(), { ativo: true, quando: false, quem: null });
+    assertEquals((await q(`select public.eventos_contrato_ativar($1, false, 'ana@exemplo.invalid') as r`, [tipo]))[0].r, false);
+    assertEquals(await linha(), { ativo: false, quando: true, quem: 'ana@exemplo.invalid' });
+    await q(`select public.eventos_contrato_ativar($1, false, 'bia@exemplo.invalid')`, [tipo]);   // já estava desligado
+    assertEquals((await linha()).quem, 'ana@exemplo.invalid');
+    await q(`select public.eventos_contrato_ativar($1, true, 'bia@exemplo.invalid')`, [tipo]);
+    assertEquals(await linha(), { ativo: true, quando: true, quem: 'bia@exemplo.invalid' });
+    for (const [args, erro] of [[`'nao.existe', false, 'x'`, 'contrato_inexistente'], [`'${tipo}', false, ' '`, 'quem_mudou_obrigatorio'], [`'${tipo}', null, 'x'`, 'parametro_invalido']]) {
+      await assertRejects(() => q(`select public.eventos_contrato_ativar(${args})`), Error, erro);
+    }
+    assertEquals((await q(`select has_function_privilege('authenticated', 'public.eventos_contrato_ativar(text,boolean,text)', 'execute') as app`))[0].app, false);
+  } finally {
+    await q(`delete from public.contratos_produzidos where tipo = $1`, [tipo]);
+  }
+});
+
 Deno.test({
   name: 'fim: fecha conexões e servidor',
   fn: async () => { await servidor.shutdown(); await origem.end(); await destino.end(); },
