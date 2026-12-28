@@ -68,6 +68,8 @@ Para ligar o automático num sistema, nesta ordem: as pessoas reais do DP já en
 
 **Aviso histórico:** o que aconteceu antes de um destino ser ligado chega com a data original e a marca `historico`. O espelho fica em dia; não nasce tarefa e ninguém é avisado. Depois que o destino estiver na 0.23.4, quem publica confere lá, roda `select eventos_destino_aceitar_historico('<destino>', true)` e, **uma vez**, `select eventos_republicar_sem_destino('<tipo>')`. Nunca por rotina. Quem trata avisos com função própria lê `evento_inbox.historico`. Atenção: até a 0.23.3 a mesma chamada republicava o que estava guardado como aviso de agora; quem quer isso, de propósito, passa `p_historico := false`.
 
+**Aviso parado sem time:** se ninguém disponível é do time configurado em `tarefa_config.aviso_parado`, a tarefa vai para quem administra o módulo.
+
 **Feriado só onde vale:** grave o lugar do sistema em `tarefa_config`, chave `calendario_local`: `{"uf": "SP", "cidade": "São Paulo"}`, escrito como o DP escreve. Sem ela, todo feriado do espelho conta.
 
 O primeiro administrador de acessos de cada sistema é ligado pelo próprio sistema (`service_role`), com o sim do dono.
