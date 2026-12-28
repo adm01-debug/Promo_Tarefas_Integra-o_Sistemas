@@ -2131,6 +2131,62 @@ begin
 end;
 $$;
 
+-- 0.23.4: aviso datado sem hora chega como meia-noite (de Brasília ou UTC) e perderia para tudo o
+-- que houve no mesmo dia. Devolve o dia quando é esse o caso; nulo quando a hora veio.
+create or replace function public.tarefas_dia_sem_hora(p_em timestamptz)
+returns date
+language sql
+immutable
+set search_path = ''
+as $$
+  select case when (p_em at time zone 'UTC')::time = time '00:00' then (p_em at time zone 'UTC')::date
+              when (p_em at time zone 'America/Sao_Paulo')::time = time '00:00' then (p_em at time zone 'America/Sao_Paulo')::date end
+$$;
+
+-- A hora que vale para uma retirada: sem hora, a mais tarde possível naquele dia (até agora).
+create or replace function public.tarefas_hora_da_retirada(p_em timestamptz)
+returns timestamptz
+language sql
+stable
+set search_path = ''
+as $$
+  select case when d.dia is null then p_em
+              else greatest(d.dia::timestamp at time zone 'America/Sao_Paulo',
+                            least(now(), ((d.dia + 1)::timestamp at time zone 'America/Sao_Paulo') - interval '1 microsecond')) end
+    from (select public.tarefas_dia_sem_hora(p_em) as dia) d
+$$;
+
+-- Ficha que tira alguém (desligado ou sem acesso), datada sem hora: não perde para a edição do mesmo dia.
+create or replace function public.tarefas_ficha_sem_hora(p_tipo text, p_dados jsonb)
+returns jsonb
+language plpgsql
+stable
+security definer
+set search_path = ''
+as $$
+declare
+  v_em  timestamptz := nullif(p_dados->>'atualizado_em', '')::timestamptz;
+  v_dia date := public.tarefas_dia_sem_hora(v_em);
+begin
+  if v_dia is null or not (p_tipo = 'colaborador.desligado' or lower(btrim(coalesce(p_dados->>'status', ''))) = 'desligado'
+                           or lower(btrim(coalesce(p_dados->>'ativo', ''))) = 'false') then
+    return p_dados;
+  end if;
+  return p_dados || jsonb_build_object('atualizado_em', greatest(public.tarefas_hora_da_retirada(v_em),
+    (select max(u.dp_atualizado_em) from public.acesso_usuario u
+      where u.dp_colaborador_id = coalesce(nullif(p_dados->>'colaborador_id', ''), nullif(p_dados->>'dp_colaborador_id', ''))::uuid
+        and (u.dp_atualizado_em at time zone 'America/Sao_Paulo')::date = v_dia)));
+exception when others then
+  return p_dados;                                     -- data ruim não segura a retirada
+end;
+$$;
+revoke all on function public.tarefas_dia_sem_hora(timestamptz) from public, anon, authenticated;
+revoke all on function public.tarefas_hora_da_retirada(timestamptz) from public, anon, authenticated;
+revoke all on function public.tarefas_ficha_sem_hora(text, jsonb) from public, anon, authenticated;
+grant execute on function public.tarefas_dia_sem_hora(timestamptz) to service_role;
+grant execute on function public.tarefas_hora_da_retirada(timestamptz) to service_role;
+grant execute on function public.tarefas_ficha_sem_hora(text, jsonb) to service_role;
+
 -- Papel tirado deixa marca com a hora do fato, mesmo que ele nem existisse aqui (0.23.3): a
 -- liberação mais velha, atrasada ou refeita, pode chegar depois e não pode religar nada.
 create or replace function public.tarefas_marcar_papel_tirado(
@@ -2177,7 +2233,7 @@ begin
   update public.acesso_usuario set ativo = false, atualizado_em = now()
    where (dp_colaborador_id = v_id or colaborador_id = v_id) and ativo;
   if v_desligado then
-    v_em := coalesce(v_em, public.tarefas_hora_do_fato(p_dados), now());
+    v_em := public.tarefas_hora_da_retirada(coalesce(v_em, public.tarefas_hora_do_fato(p_dados), now()));
     update public.acesso_papeis set ativo = false, atualizado_em = now(), origem_evento_id = p_evento_id, fato_em = v_em
      where colaborador_id = v_id and ativo and (fato_em is null or fato_em <= v_em);
     perform public.tarefas_marcar_papel_tirado(v_id, '#tudo', '#tudo', p_evento_id, v_em);
@@ -2206,7 +2262,11 @@ declare
   v_id      uuid := coalesce(nullif(p_dados->>'dp_colaborador_id', ''), nullif(p_dados->>'colaborador_id', ''))::uuid;
   v_sistema text := nullif(btrim(p_dados->>'sistema'), '');
   v_papel   text := nullif(btrim(p_dados->>'perfil'), '');
-  v_em      timestamptz := coalesce(public.tarefas_hora_do_fato(p_dados), now());
+  v_fato    timestamptz := public.tarefas_hora_do_fato(p_dados);
+  v_dia     date := public.tarefas_dia_sem_hora(v_fato);          -- 0.23.4: veio só a data
+  v_em      timestamptz := coalesce(v_fato, now());
+  v_tirado  timestamptz;
+  v_duvida  boolean;
   v_n       int;
 begin
   if coalesce(current_setting('promo_tarefas.remetente', true), '') <> 'dp' then
@@ -2232,15 +2292,27 @@ begin
       update set dp_colaborador_id = coalesce(public.acesso_usuario.dp_colaborador_id, excluded.dp_colaborador_id);
     -- 0.23.3: liberação mais velha que a retirada (deste papel, do sistema todo ou da pessoa) não
     -- religa nada. Linha tirada antes desta versão não tem a hora do fato: vale a da gravação.
-    if exists (select 1 from public.acesso_papeis p
-                where p.colaborador_id = v_id and not p.ativo and p.sistema in (v_sistema, '#tudo') and p.papel in (v_papel, '#tudo')
-                  and coalesce(p.fato_em, p.atualizado_em) > v_em) then
-      return jsonb_build_object('colaborador_id', v_id, 'papel', v_papel, 'aplicado', false, 'motivo', 'evento_mais_velho');
+    -- 0.23.4: só religa a que for comprovadamente mais nova. Sem data, no mesmo instante ou no mesmo
+    -- dia sem ganhar na hora, fica sem o papel, e quem administra recebe a tarefa de conferir.
+    if v_dia is not null then
+      v_em := v_dia::timestamp at time zone 'America/Sao_Paulo';
+    end if;
+    select max(coalesce(p.fato_em, p.atualizado_em)) into v_tirado from public.acesso_papeis p
+     where p.colaborador_id = v_id and not p.ativo and p.sistema in (v_sistema, '#tudo') and p.papel in (v_papel, '#tudo');
+    if v_tirado >= v_em or (v_tirado is not null and v_fato is null) then
+      v_duvida := v_fato is null
+        or (v_tirado at time zone 'America/Sao_Paulo')::date = (v_em at time zone 'America/Sao_Paulo')::date;
+      if v_duvida then
+        perform public.tarefas_avisar_acesso(p_evento_id, v_id, v_sistema, v_papel);
+      end if;
+      return jsonb_build_object('colaborador_id', v_id, 'papel', v_papel, 'aplicado', false,
+        'motivo', case when v_duvida then 'acesso_em_duvida' else 'evento_mais_velho' end);
     end if;
     insert into public.acesso_papeis as p (colaborador_id, sistema, papel, ativo, desde, valido_ate, origem_evento_id, fato_em)
     values (v_id, v_sistema, v_papel, true,
             nullif(p_dados #>> '{vigencia,inicio}', '')::timestamptz,
-            nullif(p_dados #>> '{vigencia,fim}', '')::timestamptz, p_evento_id, v_em)
+            nullif(p_dados #>> '{vigencia,fim}', '')::timestamptz, p_evento_id,
+            case when v_fato is not null then v_em end)          -- sem data, qualquer retirada vence
     on conflict (colaborador_id, sistema, papel) do update set
       ativo = true, desde = excluded.desde, valido_ate = excluded.valido_ate,
       origem_evento_id = excluded.origem_evento_id, atualizado_em = now(), fato_em = excluded.fato_em
@@ -2249,11 +2321,20 @@ begin
     return jsonb_strip_nulls(jsonb_build_object('colaborador_id', v_id, 'papel', v_papel, 'aplicado', v_n > 0,
       'motivo', case when v_n = 0 then 'evento_mais_velho' end));
   end if;
+  -- 0.23.4: retirada sem hora vence a liberação do mesmo dia; empate também tira. Nos dois casos não
+  -- dá para saber qual foi a última: fica sem o papel, com tarefa para conferir.
+  v_em := public.tarefas_hora_da_retirada(v_em);
+  select count(*) > 0, greatest(v_em, max(p.fato_em)) into v_duvida, v_em from public.acesso_papeis p
+   where p.colaborador_id = v_id and p.sistema = v_sistema and (v_papel is null or p.papel = v_papel) and p.ativo
+     and (p.fato_em = v_em or (p.fato_em at time zone 'America/Sao_Paulo')::date = v_dia);
   update public.acesso_papeis set ativo = false, atualizado_em = now(), origem_evento_id = p_evento_id, fato_em = v_em
    where colaborador_id = v_id and sistema = v_sistema and (v_papel is null or papel = v_papel) and ativo
      and (fato_em is null or fato_em <= v_em);
   get diagnostics v_n = row_count;
   perform public.tarefas_marcar_papel_tirado(v_id, v_sistema, coalesce(v_papel, '#tudo'), p_evento_id, v_em);
+  if v_duvida then
+    perform public.tarefas_avisar_acesso(p_evento_id, v_id, v_sistema, v_papel);
+  end if;
   return jsonb_strip_nulls(jsonb_build_object('colaborador_id', v_id, 'papel', v_papel, 'revogados', v_n));
 end;
 $$;
@@ -2787,6 +2868,9 @@ begin
   -- saiu perde o acesso primeiro. Aviso malformado (classe 22) continua recusado inteiro, para o
   -- remetente saber, menos se ele já tirou o acesso de alguém. acesso.* também é tudo ou nada: refeito
   -- depois, devolveria um papel já revogado.
+  if p_tipo like 'colaborador.%' then
+    p_dados := public.tarefas_ficha_sem_hora(p_tipo, p_dados);    -- 0.23.4
+  end if;
   if v_so is null and p_tipo like 'colaborador.%' then
     v_saiu := public.tarefas_tirar_acesso(p_tipo, p_evento_id, p_dados);
   end if;
@@ -3242,6 +3326,50 @@ $$;
 revoke all on function public.tarefas_reprocessar_erros(int, timestamptz) from public, anon, authenticated;
 grant execute on function public.tarefas_reprocessar_erros(int, timestamptz) to service_role;
 
+-- O sistema em que as tarefas deste banco aparecem: o combinado na adoção, ou o das regras e quadros.
+create or replace function public.tarefas_sistema_da_casa()
+returns text
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select coalesce(nullif(public.tarefas_config('aviso_parado', '{}'::jsonb)->>'sistema', ''),
+    (select r.sistema from public.regras_tarefa r group by r.sistema order by count(*) desc, r.sistema limit 1),
+    (select q.sistema from public.tarefa_quadros q group by q.sistema order by count(*) desc, q.sistema limit 1))
+$$;
+revoke all on function public.tarefas_sistema_da_casa() from public, anon, authenticated;
+grant execute on function public.tarefas_sistema_da_casa() to service_role;
+
+-- 0.23.4: retirada e liberação do mesmo papel sem dar para saber qual foi a última. A pessoa fica sem
+-- o papel; quem administra confere no DP. Falha aqui nunca desfaz a retirada.
+create or replace function public.tarefas_avisar_acesso(p_evento_id uuid, p_colaborador uuid, p_sistema text, p_papel text)
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_sla  numeric := (public.tarefas_config('robo_parado_sla_horas_uteis', '4'::jsonb) #>> '{}')::numeric;
+  v_quem uuid := (public.tarefas_ocupantes('admin', null, 'tarefa') || public.tarefas_ocupantes('*', null, 'tarefa'))[1];
+begin
+  insert into public.tarefas (sistema, tipo, titulo, descricao, responsavel_id, responsavel_origem, time_id, status, prioridade,
+                              prazo, sla_horas_uteis, ref_tipo, ref_id, chave_idempotencia)
+  values (coalesce(public.tarefas_sistema_da_casa(), p_sistema), 'acesso_em_duvida',
+    left('Conferir acesso: ' || coalesce(p_papel, 'todos os papéis') || ' em ' || p_sistema, 200),
+    'O Departamento Pessoal mandou tirar e dar este acesso, e não dá para saber qual foi o último. A pessoa ficou SEM o acesso. '
+      || 'Se ela deve ter, conceda de novo no Departamento Pessoal. Aviso ' || p_evento_id || '.',
+    v_quem, case when v_quem is not null then 'papel' else 'fila' end,
+    nullif(public.tarefas_config('aviso_parado', '{}'::jsonb)->>'time_id', ''), 'todo', 'high',
+    public.tarefas_prazo_horas_uteis(now(), v_sla), v_sla, 'colaborador', p_colaborador, 'acesso_em_duvida:' || p_evento_id)
+  on conflict (chave_idempotencia) where chave_idempotencia is not null do nothing;
+exception when others then
+  raise warning 'tarefas_avisar_acesso: % (evento %)', sqlerrm, p_evento_id;
+end;
+$$;
+revoke all on function public.tarefas_avisar_acesso(uuid, uuid, text, text) from public, anon, authenticated;
+grant execute on function public.tarefas_avisar_acesso(uuid, uuid, text, text) to service_role;
+
 create or replace function public.tarefas_avisar_parados(p_limite int default 50)
 returns int
 language plpgsql
@@ -3253,9 +3381,7 @@ declare
   -- As telas filtram pelo sistema da casa, e tarefa sem dono só aparece para o time dela. Vale o da
   -- regra ou do quadro que falhou; o que não é de regra vai para o padrão abaixo.
   v_padrao jsonb := public.tarefas_config('aviso_parado', '{}'::jsonb);
-  v_casa text := coalesce(nullif(v_padrao->>'sistema', ''),
-    (select r.sistema from public.regras_tarefa r group by r.sistema order by count(*) desc, r.sistema limit 1),
-    (select q.sistema from public.tarefa_quadros q group by q.sistema order by count(*) desc, q.sistema limit 1));
+  v_casa text := public.tarefas_sistema_da_casa();
   v_quem jsonb;
   i record;
   v_n int := 0;

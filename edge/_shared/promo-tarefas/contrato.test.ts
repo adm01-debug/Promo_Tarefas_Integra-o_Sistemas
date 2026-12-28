@@ -1107,13 +1107,18 @@ Deno.test('ocorrencia.resolvida: Supply avisa Finance e Estoki para tirar a rete
     dados: { ...base.dados, desfecho: 'abatimento', valor_abatimento: 120.5 },
   });
   assertEquals(completo.ok, true, erro(completo));
+  // 0.23.4: ate qual correcao do Estoque o Compras tinha visto; opcional, e pode ser desconhecida.
+  for (const quantidade_considerada of [0, 12, null]) {
+    const r = validarContrato('ocorrencia.resolvida', 1, { ...base, dados: { ...base.dados, quantidade_considerada } });
+    assertEquals(r.ok, true, erro(r));
+  }
   assertEquals(validarContrato('ocorrencia.resolvida', 1, { ...base, ids: {} }).ok, false);
   for (const falta of ['ocorrencia_id', 'resolvida_em', 'desfecho']) {
     const dados: Record<string, unknown> = { ...base.dados };
     delete dados[falta];
     assertEquals(validarContrato('ocorrencia.resolvida', 1, { ...base, dados }).ok, false, falta);
   }
-  for (const ruim of [{ desfecho: 'outro' }, { valor_abatimento: -1 }, { resolucao: 'fornecedor aceitou' }, { contato_nome: 'x' }]) {
+  for (const ruim of [{ desfecho: 'outro' }, { valor_abatimento: -1 }, { quantidade_considerada: -1 }, { quantidade_considerada: '3' }, { resolucao: 'fornecedor aceitou' }, { contato_nome: 'x' }]) {
     const r = validarContrato('ocorrencia.resolvida', 1, { ...base, dados: { ...base.dados, ...ruim } });
     assertEquals(r.ok, false, JSON.stringify(ruim));
   }
