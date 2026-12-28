@@ -39,7 +39,7 @@ Nas funções muda só o registro de contratos. Muda:
 
 ## 0.23.4: o login de cada sistema se liga à pessoa
 
-A pessoa nasce no Departamento Pessoal; o login, em cada sistema. Sem ligar os dois, a pessoa entra e nenhum papel vale. Só o modelo de **acessos** muda no banco (e a rotina dos robôs, no de tarefas).
+A pessoa nasce no Departamento Pessoal; o login, em cada sistema. Sem ligar os dois, a pessoa entra e nenhum papel vale. Mudam os três modelos do banco: acessos, eventos e tarefas.
 
 - **Sozinho, só sem dúvida nenhuma:** e-mail da empresa igual ao do login, login confirmado e sem bloqueio, uma pessoa e um login com aquele e-mail. **Nasce desligado em cada sistema.**
 - **Administrador, nunca sozinho:** pessoa com papel `admin` ou `*` vai para a lista; quem liga é gente.
@@ -65,6 +65,10 @@ Para ligar o automático num sistema, nesta ordem: as pessoas reais do DP já en
 **Prazo:** conta só o expediente (segunda a sexta, 8h às 18h) mesmo onde o calendário de feriados do DP ainda não chegou; antes, ali, contava hora corrida. Prazo de tarefa que já existe não muda.
 
 **Quem cobre a pessoa:** `dp_substituto_id` em `ferias.aprovada`, `ferias.alterada` e `ferias.iniciada`, e `ausencia.alterada` (DP -> Singu) para as outras ausências. O motivo nunca sai do DP.
+
+**Aviso histórico:** o que aconteceu antes de um destino ser ligado chega com a data original e a marca `historico`. O espelho fica em dia; não nasce tarefa e ninguém é avisado. Depois que o destino estiver na 0.23.4, quem publica confere lá, roda `select eventos_destino_aceitar_historico('<destino>', true)` e, **uma vez**, `select eventos_republicar_sem_destino('<tipo>')`. Nunca por rotina. Quem trata avisos com função própria lê `evento_inbox.historico`. Atenção: até a 0.23.3 a mesma chamada republicava o que estava guardado como aviso de agora; quem quer isso, de propósito, passa `p_historico := false`.
+
+**Feriado só onde vale:** grave o lugar do sistema em `tarefa_config`, chave `calendario_local`: `{"uf": "SP", "cidade": "São Paulo"}`, escrito como o DP escreve. Sem ela, todo feriado do espelho conta.
 
 O primeiro administrador de acessos de cada sistema é ligado pelo próprio sistema (`service_role`), com o sim do dono.
 

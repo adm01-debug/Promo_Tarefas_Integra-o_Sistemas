@@ -31,6 +31,7 @@ import {
   lerEnvelope,
   type ModoContrato,
   recusaDoEnvelope,
+  recusaDoHistorico,
   registrarAvisos,
 } from './eventos.ts';
 import type { Registro } from './contratos.gerado.ts';
@@ -68,6 +69,8 @@ export function criarHandlerInbox(opts: {
       registradorDe(opts.logErro)('tarefas-inbox: remetente recusado', remetente ?? 'chave comum', lidoEnvelope.envelope.tipo);
       return semDireito;
     }
+    const historicoRuim = recusaDoHistorico(lidoEnvelope.envelope);
+    if (historicoRuim) return historicoRuim;
     // O contrato descreve ids universais: confere com os apelidos já trocados,
     // sem mudar o que vai para as regras (elas recebem os ids como vieram).
     const universal = { ...lidoEnvelope.envelope, ids: normalizarIds(lidoEnvelope.envelope.ids) };
@@ -89,7 +92,9 @@ export function criarHandlerInbox(opts: {
       rotulo: 'tarefas-inbox',
     });
     if (recusa) return comAvisos(recusa, avisos);
-    const { evento_id, tipo, origem, ocorrido_em, ids, dados } = lidoEnvelope.envelope;
+    const { evento_id, tipo, origem, ocorrido_em, ids, historico } = lidoEnvelope.envelope;
+    // A marca de histórico só vale no envelope: a que vier dentro de `dados` não entra.
+    const { _historico: _, ...dados } = lidoEnvelope.envelope.dados;
     try {
       const resultado = await opts.banco.processarEvento({
         evento_id,
@@ -99,7 +104,7 @@ export function criarHandlerInbox(opts: {
         // ids universais (Parte 2.5) ficam disponíveis às regras como campos de `dados`. A hora
         // do fato vai junto (0.23.3): é por ela que o motor sabe o que veio antes. Banco
         // de versão anterior só guarda o campo, sem usar.
-        dados: { ...ids, ...dados, ...(ocorrido_em ? { _ocorrido_em: ocorrido_em } : {}) },
+        dados: { ...ids, ...dados, ...(ocorrido_em ? { _ocorrido_em: ocorrido_em } : {}), ...(historico ? { _historico: true } : {}) },
       });
       // Tipo que nada aqui usa: 200 (a entrega deu certo), com o motivo na resposta e no log.
       if (resultado.sem_tratador) log('tarefas-inbox: sem_tratador', tipo, evento_id);

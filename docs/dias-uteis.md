@@ -20,7 +20,7 @@ O dono do calendário é o **Departamento Pessoal V3**. Nenhum feriado fica no c
 | Edge (Deno) | o mesmo espelho: `select data, origem, uf, cidade from tarefa_feriados where removido_em is null` e passe a lista às funções. |
 | Tela | a lista que a leitura assinada `calendario-api` do DP (ação `feriados`) devolve, ou a do espelho. |
 
-Sem local, a lista inteira conta (é o calendário da empresa). Com local, ficam os nacionais e os do estado/cidade: `feriadosDoLocal(lista, { uf, cidade })` no TypeScript, `tarefas_feriados_do_espelho('GO', 'Goiânia')` no SQL. O nome da cidade é comparado como o DP escreve (maiúscula não importa; acento conta).
+Sem local, vale o lugar do sistema (0.23.4): `tarefa_config.calendario_local` = `{"uf": "SP", "cidade": "São Paulo"}`, usado também no prazo das tarefas; assim 25/01 só para o prazo de quem trabalha na capital paulista. Sem essa configuração, a lista inteira conta, como até a 0.23.3. Com local, ficam os nacionais e os do estado/cidade: `feriadosDoLocal(lista, { uf, cidade })` no TypeScript, `tarefas_feriados_do_espelho('GO', 'Goiânia')` no SQL. O nome da cidade é comparado como o DP escreve (maiúscula não importa; acento conta).
 
 ### Uma linha por feriado do DP (0.19.6)
 

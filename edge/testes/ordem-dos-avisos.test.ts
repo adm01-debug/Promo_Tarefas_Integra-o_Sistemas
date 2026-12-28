@@ -52,6 +52,29 @@ Deno.test('na ordem certa nada muda: abre, e o aviso seguinte conclui', async ()
   assertEquals(await q('select 1 from public.tarefa_fechamentos_adiantados'), []);
 });
 
+Deno.test('histórico (0.23.4): o espelho fica em dia, sem tarefa, conclusão nem robô', async () => {
+  await zerar();
+  await regra('credito.solicitado', 'credito.decidido', 'pedido:{champions_pedido_id}');
+  await regra('colaborador.admitido', 'colaborador.desligado', 'admissao:{colaborador_id}');
+  const r = await chega('credito.solicitado', { ...pedido, _historico: true }, ANTES);
+  assertEquals([r.criadas, r.concluidas, r.sem_tratador ?? false], [[], [], false]);
+  assertEquals(await status(), []);
+
+  // O mesmo fato, agora, cria; e um "decidido" antigo não a conclui.
+  await chega('credito.solicitado', pedido, ANTES);
+  await chega('credito.decidido', { ...pedido, _historico: true }, DEPOIS);
+  assertEquals(await status(), ['todo']);
+
+  const id = crypto.randomUUID();
+  await chega('colaborador.admitido', { colaborador_id: id, nome: 'Ana', status: 'ativo', _historico: true }, ANTES);
+  assertEquals((await q(`select nome from public.acesso_usuario where dp_colaborador_id = $1`, [id])).map((l) => l.nome), ['Ana']);
+  assertEquals((await status()).length, 1, 'pessoa antiga entra no espelho sem tarefa de admissão');
+
+  // Pedido de tarefa de outro sistema, antigo, também não cria.
+  await chega('tarefa.solicitada', { sistema_dono: 'x', sistema_destino: 'teste', solicitacao_id: 's1', titulo: 'Velha', _historico: true }, ANTES);
+  assertEquals((await status()).length, 1);
+});
+
 Deno.test('ordem trocada: o que conclui chega antes, e a tarefa não nasce para ficar aberta', async () => {
   await zerar();
   await regra('credito.solicitado', 'credito.decidido', 'pedido:{champions_pedido_id}');
@@ -196,7 +219,7 @@ Deno.test('aviso que esperou destino e foi republicado leva a hora do fato, não
     await q(`select public.eventos_destino_salvar('teste.lead', 'https://exemplo.invalid/x', array['lead.fila.alterada'], 'PROMO_EVENTOS_TESTE', true)`);
     const entregue = await publicar('entregue');
     await q(`update public.outbox set ocorrido_em = '2027-01-11T12:00:00Z' where evento_id = $1`, [entregue]);
-    assertEquals((await q(`select public.eventos_republicar_sem_destino('lead.fila.alterada') as n`))[0].n, 1);
+    assertEquals((await q(`select public.eventos_republicar_sem_destino('lead.fila.alterada', 500, false) as n`))[0].n, 1);
     const saida = async () => (await q(`select dados->>'situacao' as s, to_char(ocorrido_em at time zone 'UTC', 'HH24') as h from public.outbox
                                          where tipo = 'lead.fila.alterada' order by ocorrido_em`)).map((l) => `${l.s} ${l.h}h`);
     assertEquals(await saida(), ['na_fila 10h', 'entregue 12h']);
@@ -210,7 +233,7 @@ Deno.test('aviso que esperou destino e foi republicado leva a hora do fato, não
     // Falha repetida de um aviso que já saiu não muda a hora dele.
     await q(`insert into public.evento_publicacao_falha (tipo, chave_negocio, origem, motivo, versao, dados, ids, criado_em)
              values ('lead.fila.alterada', 'lead:l1:fila:0:entregue', 'singu', 'sem_destino', 1, '{"situacao":"entregue","volta":0}', '{}', '2027-01-11T08:00:00Z')`);
-    await q(`select public.eventos_republicar_sem_destino('lead.fila.alterada')`);
+    await q(`select public.eventos_republicar_sem_destino('lead.fila.alterada', 500, false)`);
     assertEquals(await saida(), ['na_fila 10h', 'entregue 12h']);
   } finally {
     await q(`delete from public.outbox_entregas where evento_id in (select evento_id from public.outbox where tipo = 'lead.fila.alterada')`);
