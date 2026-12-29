@@ -212,7 +212,7 @@
     },
     "edge/_shared/promo-tarefas": {
       "destino": "supabase/functions/_shared/promo-tarefas",
-      "hash": "b540700fdcc60d6697c67dd8ed7fabd64e5bc429fa51806351c535ee8aec69e2",
+      "hash": "d4faed7b6786656c8be89b426d05e3145ee28948c6aa363f1c377893297602ee",
       "arquivos": {
         "api.ts": "3580c8b752bf56c98e890f7dfb6ca99a841453c6e58f829a7dbb72880f46ada5",
         "assinatura.compativel.test.ts": "c8c9b11787eb89cd1a0a6feb87b350ccb90a23fc435779f4de732d221048c3b2",
@@ -221,7 +221,7 @@
         "bancoSupabase.ts": "dd73402717cde9928834434238efffb50fcfc2d4d4af4dc4a1298413b296be97",
         "chaveNegocio.test.ts": "d7fb4c481a0b736f21a9baf229d94d96e4f816b64b2b2857c172bceec20ff3d8",
         "chaveNegocio.ts": "696d0a9ef4aaedf6bf8a5da00de4c1654d15e71fe15935dec85887b70a08b265",
-        "contrato.endpoints.test.ts": "534ada6afac66831a06a7d44930be0ba044db72a32b315106bf6976934411a81",
+        "contrato.endpoints.test.ts": "2af1ae40c33f4ee144bf57781e08e56f6792fbbc6b689fe391bd4e5807dd458f",
         "contrato.receptor.test.ts": "ca0bccb083ae9424eb731f6ae83e7709d32064cffc7aea238ee302e793d23cf0",
         "contrato.test.ts": "7d29e3c5d2ea042ca4589a508164bf4ddc8b453a88d7cf0b44bd3172edcfe46a",
         "contrato.ts": "9e66d5cdeda74a5e4be1e4d1b113a8641042caaf4eacd5983c74de02fbeb8a9f",

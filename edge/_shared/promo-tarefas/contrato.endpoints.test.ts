@@ -39,8 +39,16 @@ import { criarHandlerInbox } from './inbox.ts';
 import { ErroDeValidacaoSchema, MENSAGENS, MOTIVOS_DE_CAMPO, type MotivoDoCampo } from './validacao.ts';
 
 const SEGREDO = 'segredo-de-teste-sem-valor-em-producao';
-/** acesso.* só entra com a chave própria do Departamento Pessoal (0.23.3, remetente.ts). */
-const SEGREDO_DP = 'chave-de-teste-do-dp';
+/** Aviso `so_identificado` só entra com a chave própria de quem o publica (0.23.3 e 0.23.4, remetente.ts). */
+const CHAVE_DO_DONO: Record<string, string> = { dp: 'chave-de-teste-do-dp', supply: 'chave-de-teste-do-supply' };
+const REMETENTES = Object.fromEntries(Object.entries(CHAVE_DO_DONO).map(([s, c]) => [s, [c]]));
+function chaveDe(texto: string): string {
+  const ev = REGISTRO.eventos.find((e) => e.so_identificado && texto.includes(`"tipo":"${e.tipo}"`));
+  if (!ev) return SEGREDO;
+  const curto = Object.entries(REGISTRO.sistemas ?? {}).find(([, nome]) => ev.dono === nome)?.[0];
+  assert(curto && CHAVE_DO_DONO[curto], `${ev.tipo}: falta a chave de teste de ${ev.dono}`);
+  return CHAVE_DO_DONO[curto];
+}
 const UUID_A = '11111111-1111-4111-8111-111111111111';
 const UUID_B = '22222222-2222-4222-8222-222222222222';
 const EV = '33333333-3333-4333-8333-333333333333';
@@ -90,7 +98,7 @@ async function postar(handler: (r: Request) => Promise<Response>, corpo: unknown
   const texto = typeof corpo === 'string' ? corpo : JSON.stringify(corpo);
   const res = await handler(new Request('http://local/edge', {
     method: 'POST',
-    headers: await cabecalhosAssinados(texto.includes('"tipo":"acesso.') ? SEGREDO_DP : SEGREDO, texto),
+    headers: await cabecalhosAssinados(chaveDe(texto), texto),
     body: texto,
   }));
   const bruto = await res.text();
@@ -109,7 +117,7 @@ function tarefasInbox(modoContrato: ModoContrato = 'off') {
   const { banco, chamadas } = bancoFalso();
   const avisos: string[] = [];
   const handler = criarHandlerInbox({
-    segredos: [SEGREDO], remetentes: { dp: [SEGREDO_DP] }, banco, modoContrato, registro: EM_DIA, logErro: (...a) => avisos.push(a.map(String).join(' ')),
+    segredos: [SEGREDO], remetentes: REMETENTES, banco, modoContrato, registro: EM_DIA, logErro: (...a) => avisos.push(a.map(String).join(' ')),
   });
   return { handler, chamadas, avisos };
 }
@@ -118,7 +126,7 @@ function eventosInbox(modoContrato: ModoContrato = 'off', modoEnvelope: ModoEnve
   const { caixa, recebidos } = caixaFalsa();
   const avisos: string[] = [];
   const handler = criarHandlerRecebedor({
-    segredos: [SEGREDO], remetentes: { dp: [SEGREDO_DP] }, caixa, modoContrato, modoEnvelope, registro: EM_DIA, logErro: (...a) => avisos.push(a.map(String).join(' ')),
+    segredos: [SEGREDO], remetentes: REMETENTES, caixa, modoContrato, modoEnvelope, registro: EM_DIA, logErro: (...a) => avisos.push(a.map(String).join(' ')),
   });
   return { handler, recebidos, avisos };
 }
