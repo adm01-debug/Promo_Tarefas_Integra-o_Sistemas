@@ -75,6 +75,10 @@ motor_docker() {
     # O stub é idempotente.
     psql -h 127.0.0.1 -p "$porta" -U supabase_admin -d postgres -v ON_ERROR_STOP=1 -q -o /dev/null \
       -f scripts/db/storage-stub.sql
+    # auth.users da imagem é a de antes de o serviço de login migrar: faltam colunas que todo projeto tem.
+    psql -h 127.0.0.1 -p "$porta" -U supabase_admin -d postgres -v ON_ERROR_STOP=1 -q -o /dev/null \
+      -c "alter table auth.users add column if not exists email_confirmed_at timestamptz default now(), add column if not exists deleted_at timestamptz, add column if not exists banned_until timestamptz" \
+      -c "grant select on auth.users to service_role"
     # pg_cron só no destino (E093): o destino prova o agendamento de verdade e a
     # origem, sem a extensão, prova o caminho "nada agendado" (agenda.test.ts).
     # launch_active_jobs = off: os jobs ficam agendados e ativos, mas o pg_cron

@@ -212,7 +212,7 @@
     },
     "edge/_shared/promo-tarefas": {
       "destino": "supabase/functions/_shared/promo-tarefas",
-      "hash": "d4faed7b6786656c8be89b426d05e3145ee28948c6aa363f1c377893297602ee",
+      "hash": "1e9509b507373ad41b26fd17b49c5baea71a512c642f79ee990182c7a4ebf8e9",
       "arquivos": {
         "api.ts": "3580c8b752bf56c98e890f7dfb6ca99a841453c6e58f829a7dbb72880f46ada5",
         "assinatura.compativel.test.ts": "c8c9b11787eb89cd1a0a6feb87b350ccb90a23fc435779f4de732d221048c3b2",
@@ -221,20 +221,22 @@
         "bancoSupabase.ts": "dd73402717cde9928834434238efffb50fcfc2d4d4af4dc4a1298413b296be97",
         "chaveNegocio.test.ts": "d7fb4c481a0b736f21a9baf229d94d96e4f816b64b2b2857c172bceec20ff3d8",
         "chaveNegocio.ts": "696d0a9ef4aaedf6bf8a5da00de4c1654d15e71fe15935dec85887b70a08b265",
-        "contrato.endpoints.test.ts": "2af1ae40c33f4ee144bf57781e08e56f6792fbbc6b689fe391bd4e5807dd458f",
+        "contrato.endpoints.test.ts": "60ef87a719a64a23fd2d0da6ded8e2a11e6383056d8b96eeee91196316f4eec6",
         "contrato.receptor.test.ts": "ca0bccb083ae9424eb731f6ae83e7709d32064cffc7aea238ee302e793d23cf0",
-        "contrato.test.ts": "7d29e3c5d2ea042ca4589a508164bf4ddc8b453a88d7cf0b44bd3172edcfe46a",
+        "contrato.test.ts": "1eeb6dee5938e98aac0b1eb5a667d2b4c1f81cf17c6376ead0b9ae6b4df344aa",
         "contrato.ts": "9e66d5cdeda74a5e4be1e4d1b113a8641042caaf4eacd5983c74de02fbeb8a9f",
-        "contratos.gerado.ts": "9aa4730d379c1ea1db283a1fd4fd2fd795da1a13ce698f79831f04ef9108da70",
+        "contratos.gerado.ts": "d3d086c7e40f796709d4364d053f6936ee137e1c6282c83a1204c89fd2720d53",
+        "dataDaRetirada.test.ts": "eaba584cb314f1db0f25ccd8a54166d282939027e7e2c57fc9a83bd375f6fcf4",
+        "dataDaRetirada.ts": "0391c06feb6f22b1634e6d9257e0f802b4231f5a0cbceb26d4129ac382fad518",
         "despachante-cron.test.ts": "8378ee55af43f21ff3bb9ac916294ec80285aee2c443fc2c6bb77340403d60f8",
         "despachante-segredo-destino.test.ts": "3c46b068ba3ad076a6796f868671815fbcfe6510078d255f95bfdc0bb0494f3a",
         "envelope.test.ts": "b53629c48dbcc72606cf2a4726680ac5a221a9295394dfc99d5efa59ae76e6f1",
         "envelope.ts": "a07076ca9aa19d942471083471dfd2f100d6df990b5fa6b72de9ea469bf48b88",
-        "eventos.ts": "7fd1b402f42982db9b8c88730b2de4e1e24d2c66d4f62c2821dbba42bfc1601e",
+        "eventos.ts": "db18b6af63c8aa552d826e51930c139839eba1af3d1b3f091f99270211f1eef8",
         "horasUteis.test.ts": "894400c89602e31f29e708faf4d883d783e773b7a4588d168b595544546298d0",
         "horasUteis.ts": "4cb79050c5a8d0f88942cf801432e53375bbda79b8d1d343749bd5cd23d994a5",
         "http.ts": "805b89ada70d44d63d5115f243a60022121ace8c11930c8c02a7ff0318f3724a",
-        "inbox.ts": "52059cccb5c9a4fbf1549490c01741c3bf0bdfd3c811f808434f8194cb586c5b",
+        "inbox.ts": "7f93c00896191bea4c2073aeeee540c48730a3897ebdd3350a55045d8ae39220",
         "recebedor.dialeto.test.ts": "76585ee5ace22ebd41ad83440b4d8c2c4279902b34ec7b45dd42742e1b0b0868",
         "registrador.test.ts": "04d24e881d9390ee42fa9fe5c71e813f3fb1a0839e074fc000007d8ce6ab7261",
         "remetente.test.ts": "be2c50f9503a1afeee50893626db81c51da007e6dd20cf97331ae82841bf0eb2",
@@ -274,12 +276,12 @@
     },
     "sql": {
       "destino": "supabase/promo-tarefas",
-      "hash": "f78d978c6164951db1c5db6ab73c0e3024d41dc93ba0002ad365c510f6125ce3",
+      "hash": "1534af4e4752a12538e58231128ddc891e58a2d5b8df1d5da1c678ab81fffd23",
       "arquivos": {
         "modelo_chaves_mestras.sql": "570d3b0b5b7eb859dd02c9f1ffbba5b45fc5461227b6da109231db16f451e988",
-        "promo_acessos_modelo.sql": "87f908ffd36560c0ed8ae507094e102748ce61055d03d8341a612c4ae8610614",
-        "promo_eventos_modelo.sql": "6e3ed84b6fda213c713d7aa94124b1bb4e2008a5994ae9e1eb12c114f889d548",
-        "promo_tarefas_modelo.sql": "bc71351e8e0df7f9f616b8d2bbfc1bd6bf501f472a7232de78862f926fa49e16",
+        "promo_acessos_modelo.sql": "36587f417decc0c07c2adc031cfb2def1756af2065e5d00c6885bd8f507443fb",
+        "promo_eventos_modelo.sql": "8319a71485ff8b67df242e849c6291c0bfac6a3bfae8676128eeac5d483becbe",
+        "promo_tarefas_modelo.sql": "c07da97aa67365eeebc9882c0c568237df0059dcb8acde8a0a7957a816d173a8",
         "promo_tarefas_regras_semente.sql": "930fba5bd7ffa01818c1e9ceb124e9ec89d3c4b7b6e7ecad5ba15594a0c6ad91"
       }
     }

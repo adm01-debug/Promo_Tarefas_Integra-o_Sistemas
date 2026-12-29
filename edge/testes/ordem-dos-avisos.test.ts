@@ -219,7 +219,7 @@ Deno.test('aviso que esperou destino e foi republicado leva a hora do fato, não
     await q(`select public.eventos_destino_salvar('teste.lead', 'https://exemplo.invalid/x', array['lead.fila.alterada'], 'PROMO_EVENTOS_TESTE', true)`);
     const entregue = await publicar('entregue');
     await q(`update public.outbox set ocorrido_em = '2027-01-11T12:00:00Z' where evento_id = $1`, [entregue]);
-    assertEquals((await q(`select public.eventos_republicar_sem_destino('lead.fila.alterada', 500, false) as n`))[0].n, 1);
+    assertEquals((await q(`select public.eventos_republicar_como_atual('lead.fila.alterada') as n`))[0].n, 1);
     const saida = async () => (await q(`select dados->>'situacao' as s, to_char(ocorrido_em at time zone 'UTC', 'HH24') as h from public.outbox
                                          where tipo = 'lead.fila.alterada' order by ocorrido_em`)).map((l) => `${l.s} ${l.h}h`);
     assertEquals(await saida(), ['na_fila 10h', 'entregue 12h']);
@@ -233,7 +233,7 @@ Deno.test('aviso que esperou destino e foi republicado leva a hora do fato, não
     // Falha repetida de um aviso que já saiu não muda a hora dele.
     await q(`insert into public.evento_publicacao_falha (tipo, chave_negocio, origem, motivo, versao, dados, ids, criado_em)
              values ('lead.fila.alterada', 'lead:l1:fila:0:entregue', 'singu', 'sem_destino', 1, '{"situacao":"entregue","volta":0}', '{}', '2027-01-11T08:00:00Z')`);
-    await q(`select public.eventos_republicar_sem_destino('lead.fila.alterada', 500, false)`);
+    await q(`select public.eventos_republicar_como_atual('lead.fila.alterada')`);
     assertEquals(await saida(), ['na_fila 10h', 'entregue 12h']);
   } finally {
     await q(`delete from public.outbox_entregas where evento_id in (select evento_id from public.outbox where tipo = 'lead.fila.alterada')`);

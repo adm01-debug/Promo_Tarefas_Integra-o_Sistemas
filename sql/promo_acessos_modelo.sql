@@ -658,6 +658,41 @@ begin
 end;
 $$;
 
+-- Virou administrador depois de o login ter sido ligado sozinho: a ligacao se solta e vai para a lista ate
+-- uma pessoa confirmar. Vale para qualquer caminho que de o papel. Ligacao feita por gente nao muda.
+create or replace function public.acesso_login_virou_administrador()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_conta uuid;
+begin
+  if not new.ativo or new.papel not in ('admin', '*') or new.valido_ate <= now() then
+    return null;
+  end if;
+  select coalesce(u.auth_user_id, u.user_id) into v_conta
+    from public.acesso_usuario u where u.colaborador_id = new.colaborador_id for update;
+  if v_conta is null
+     or (select a.origem from public.acesso_auditoria a
+          where a.entidade = 'acesso_login' and a.entidade_id = new.colaborador_id::text and a.acao = 'ligou'
+          order by a.id desc limit 1) is distinct from 'automatico' then
+    return null;
+  end if;
+  update public.acesso_usuario set auth_user_id = null, user_id = null, atualizado_em = now()
+   where colaborador_id = new.colaborador_id;
+  perform public.acesso_auditar('acesso_login', new.colaborador_id::text, 'desligou', null,
+    jsonb_build_object('colaborador_id', new.colaborador_id, 'conta', v_conta),
+    jsonb_build_object('motivo', 'recebeu papel de administrador: uma pessoa precisa confirmar o login'), 'automatico');
+  return null;
+end;
+$$;
+drop trigger if exists acesso_papeis_administrador on public.acesso_papeis;
+create trigger acesso_papeis_administrador
+  after insert or update of ativo, papel, valido_ate, colaborador_id on public.acesso_papeis
+  for each row execute function public.acesso_login_virou_administrador();
+
 -- Administrador de acessos, ou o proprio sistema (sem login).
 create or replace function public.acesso_login_exigir_admin()
 returns void
@@ -817,7 +852,7 @@ declare
   f text;
 begin
   foreach f in array array['acesso_login_situacao(uuid)', 'acesso_login_vale(uuid)', 'acesso_login_gravar(uuid,uuid,text,text,text)',
-                           'acesso_ligar_login(uuid)', 'acesso_ligar_logins(int)', 'acesso_login_configurar(boolean,text[],text,text)'] loop
+                           'acesso_ligar_login(uuid)', 'acesso_ligar_logins(int)', 'acesso_login_virou_administrador()', 'acesso_login_configurar(boolean,text[],text,text)'] loop
     execute format('revoke all on function public.%s from public, anon, authenticated', f);
   end loop;
   foreach f in array array['acesso_login_exigir_admin()', 'acesso_login_pendencias(boolean)', 'acesso_login_pedir(text)',
@@ -849,3 +884,15 @@ begin
   end if;
 end
 $$;
+
+-- -----------------------------------------------------------------------------
+-- Ajustes do proprio sistema (0.23.4). Quem muda uma funcao, visao ou regra do kit guarda a mudanca em
+-- `public.promo_kit_ajustes_do_sistema()`; cada modelo a chama no fim, e subir de versao nao a desfaz.
+-- O kit nunca cria essa funcao. Ela roda com quem aplica a migration, nunca com o app.
+-- -----------------------------------------------------------------------------
+do $$ begin
+  if to_regprocedure('public.promo_kit_ajustes_do_sistema()') is not null then
+    revoke all on function public.promo_kit_ajustes_do_sistema() from public, anon, authenticated, service_role;
+    perform public.promo_kit_ajustes_do_sistema();
+  end if;
+end $$;

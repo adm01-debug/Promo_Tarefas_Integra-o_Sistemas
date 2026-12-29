@@ -522,6 +522,59 @@
     ],
     "enums": {}
   },
+  "compra.aviso_recusado@1": {
+    "obrigatorios": [
+      "compra.aviso_recusado.dados",
+      "compra.aviso_recusado.dados.aviso_id",
+      "compra.aviso_recusado.dados.aviso_tipo",
+      "compra.aviso_recusado.dados.motivo",
+      "compra.aviso_recusado.dados.recusado_em",
+      "compra.aviso_recusado.dados.revisao",
+      "compra.aviso_recusado.dados.texto",
+      "compra.aviso_recusado.ids",
+      "compra.aviso_recusado.ids.supply_pedido_compra_id"
+    ],
+    "propriedades": [
+      "compra.aviso_recusado.dados",
+      "compra.aviso_recusado.dados.aviso_id",
+      "compra.aviso_recusado.dados.aviso_tipo",
+      "compra.aviso_recusado.dados.motivo",
+      "compra.aviso_recusado.dados.recusado_em",
+      "compra.aviso_recusado.dados.resolvido_em",
+      "compra.aviso_recusado.dados.resolvido_por_aviso_id",
+      "compra.aviso_recusado.dados.revisao",
+      "compra.aviso_recusado.dados.texto",
+      "compra.aviso_recusado.ids",
+      "compra.aviso_recusado.ids.ocorrencia_id",
+      "compra.aviso_recusado.ids.supply_pedido_compra_id"
+    ],
+    "enums": {
+      "compra.aviso_recusado.dados.aviso_tipo": [
+        "compra.encerrada",
+        "ocorrencia.resolvida",
+        "pagamento.solicitado"
+      ],
+      "compra.aviso_recusado.dados.motivo": [
+        "conta_duplicada",
+        "dados_incompletos",
+        "desconto_invalido",
+        "desfecho_desconhecido",
+        "empresa_pagadora_desconhecida",
+        "erro_interno",
+        "itens_nao_fecham",
+        "ja_encerrada_diferente",
+        "ja_registrado_diferente",
+        "origem_nao_aceita",
+        "parcelas_invalidas",
+        "parcelas_nao_somam_o_total",
+        "preco_maior_que_o_pedido",
+        "prioridade_invalida",
+        "quantidade_diferente_do_pagamento",
+        "quantidade_invalida",
+        "sem_motivo"
+      ]
+    }
+  },
   "conta_pagar.criada@1": {
     "obrigatorios": [
       "conta_pagar.criada.dados",
