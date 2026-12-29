@@ -1,5 +1,5 @@
 import "@testing-library/jest-dom";
-import { expect, vi } from "vitest";
+import { afterAll, expect, vi } from "vitest";
 import { configure } from "@testing-library/react";
 // CT-67 — matcher de acessibilidade do axe (`expect(container).toHaveNoViolations()`)
 // disponível para TODA a suíte via `setupFiles` (vitest.config.ts). O matcher
@@ -168,3 +168,9 @@ Object.defineProperty(HTMLElement.prototype, 'getBoundingClientRect', {
 // inteiro — inclusive para o caso de um `waitFor` que nunca satisfaz.
 // ==========================================================================
 configure({ asyncUtilTimeout: 5000 });
+
+// Aviso do react-query sai por `setTimeout(0)`. O último de um arquivo podia disparar depois de o jsdom ser
+// desmontado ("window is not defined") e reprovar a suíte com todos os testes verdes. O relógio é guardado
+// aqui porque o arquivo pode terminar com relógio falso.
+const relogioReal = globalThis.setTimeout;
+afterAll(() => new Promise<void>((ok) => { relogioReal(ok, 20); }));

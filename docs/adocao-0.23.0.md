@@ -76,6 +76,8 @@ Para ligar o automático num sistema, nesta ordem: as pessoas reais do DP já en
 
 **Segredo por sistema, antes de ligar qualquer destino para ele:** `PROMO_TAREFAS_WEBHOOK_SECRETS` (porta `tarefas-inbox` e `tarefas-api`) e `PROMO_EVENTOS_WEBHOOK_SECRETS` (`eventos-inbox`), cada um com um valor novo, só daquele sistema. Sem segredo nenhum cadastrado, a porta recusa tudo (`500 sem_segredo`). Confira com um aviso `kit.rota.teste` aceito.
 
+**Aviso recusado pelo Finance:** `compra.aviso_recusado` (Finance -> Supply) mostra em Compras o que o Finance não aceitou de `pagamento.solicitado`, `compra.encerrada` ou `ocorrencia.resolvida`, com motivo de lista fechada e uma frase fixa. O Finance manda um aviso quando a recusa aparece, outro se o motivo muda e outro, com `resolvido_em`, quando se resolve; `revisao` sobe a cada um, e no Supply vale a maior de cada `aviso_id`. Nunca o texto do erro: ele pode citar outra conta.
+
 **Ocorrência resolvida:** `ocorrencia.resolvida` aceita `quantidade_considerada` (número ou nulo): até qual correção do Estoque o Compras tinha visto. Quem ainda não manda continua válido; quem **recebe** precisa da 0.23.4 antes de o Compras passar a mandar.
 
 **Ajustes do próprio sistema:** quem mudou uma função, visão ou regra do kit guarda a mudança em `public.promo_kit_ajustes_do_sistema()`. Os modelos a chamam no fim, e subir de versão não a desfaz. Crie a função na mesma migration, antes dos modelos. O Supply tem os dele prontos em `docs/ajustes/promo-supply.sql`.

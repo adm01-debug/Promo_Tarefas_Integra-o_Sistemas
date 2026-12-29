@@ -1,0 +1,33 @@
+{
+  "tipo": "compra.aviso_recusado",
+  "versao": 1,
+  "valido": {
+    "ids": {
+      "supply_pedido_compra_id": "5b0f3a52-8c1e-4a57-9d55-2f4f0b7c9a10"
+    },
+    "dados": {
+      "aviso_id": "0d5a1c7e-3a5b-4c1f-8a77-6b1f5a3e9c21",
+      "aviso_tipo": "compra.encerrada",
+      "motivo": "itens_nao_fecham",
+      "texto": "As quantidades dos itens não fecham com o total da compra. Confira e envie de novo.",
+      "recusado_em": "2026-12-29T13:00:00Z",
+      "revisao": 2,
+      "resolvido_em": "2026-12-29T14:10:00Z",
+      "resolvido_por_aviso_id": "7c2f9b40-51d8-4c0e-9a5e-2f0b8d6a4e13"
+    }
+  },
+  "invalido": {
+    "ids": {
+      "supply_pedido_compra_id": "5b0f3a52-8c1e-4a57-9d55-2f4f0b7c9a10"
+    },
+    "dados": {
+      "aviso_id": "0d5a1c7e-3a5b-4c1f-8a77-6b1f5a3e9c21",
+      "aviso_tipo": "compra.encerrada",
+      "motivo": "P0001: a conta 'Aluguel' ja existe",
+      "texto": "As quantidades dos itens não fecham com o total da compra. Confira e envie de novo.",
+      "recusado_em": "2026-12-29T13:00:00Z",
+      "revisao": 1
+    }
+  },
+  "por_que_invalido": "dados.motivo: fora da lista; o texto do erro pode citar outra conta"
+}
