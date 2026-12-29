@@ -62,7 +62,7 @@ Para ligar o automático num sistema, nesta ordem: as pessoas reais do DP já en
 
 **Quem é quem:** com a chave de um sistema, o aviso não pode dizer que veio de outro: `403 origem_nao_confere`. Nome livre em `origem` continua passando; o que prova quem mandou é a chave.
 
-**Prazo:** conta só o expediente (segunda a sexta, 8h às 18h) mesmo onde o calendário de feriados do DP ainda não chegou; antes, ali, contava hora corrida. Prazo de tarefa que já existe não muda.
+**Prazo:** conta só o expediente (segunda a sexta, 8h às 18h) mesmo onde o calendário de feriados do DP ainda não chegou; antes, ali, contava hora corrida. **Antes de adotar, veja se `tarefa_feriados` tem os feriados do ano que vem:** com a lista vazia, feriado conta como dia de trabalho. Prazo de tarefa que já existe não muda.
 
 **Quem cobre a pessoa:** `dp_substituto_id` em `ferias.aprovada`, `ferias.alterada` e `ferias.iniciada`, e `ausencia.alterada` (DP -> Singu) para as outras ausências. O motivo nunca sai do DP.
 
@@ -82,7 +82,7 @@ Para ligar o automático num sistema, nesta ordem: as pessoas reais do DP já en
 
 **Ajustes do próprio sistema:** quem mudou uma função, visão ou regra do kit guarda a mudança em `public.promo_kit_ajustes_do_sistema()`. Os modelos a chamam no fim, e subir de versão não a desfaz. Crie a função na mesma migration, antes dos modelos. O Supply tem os dele prontos em `docs/ajustes/promo-supply.sql`.
 
-**Voltar de versão:** reaplique, na ordem acessos, eventos, tarefas e semente, os modelos da versão anterior. Nada precisa ser apagado antes, e os dados ficam. `scripts/testar-volta.sh` prova isso para a 0.23.0, a 0.23.1 e a 0.23.3. O que é só da 0.23.4 (ligação de login, `historico`) continua no banco, sem uso.
+**Voltar de versão:** reaplique, na ordem acessos, eventos, tarefas e semente, os modelos da versão anterior. Nada precisa ser apagado antes, e os dados ficam. `scripts/testar-volta.sh` prova isso para a 0.23.0, a 0.23.1 e a 0.23.3. **Exceção:** quem vem da 0.19 ou de antes (Zapp e Hello), porque lá `eventos_publicar` devolve outro tipo. Nesses, a volta começa por apagar essa função, com a assinatura que estiver no banco, e vai escrita e ensaiada na PR de adoção. O que é só da 0.23.4 (ligação de login, `historico`) continua no banco, sem uso.
 
 O primeiro administrador de acessos de cada sistema é ligado pelo próprio sistema (`service_role`), com o sim do dono.
 
