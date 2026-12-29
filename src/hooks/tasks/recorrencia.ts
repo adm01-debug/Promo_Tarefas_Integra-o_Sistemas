@@ -79,7 +79,7 @@ export function proximaOcorrencia(tarefa: WorkItemEquipe, opcoes: OpcoesRecorren
   const serie = tarefa.parent_recurrence_id ?? tarefa.id;
   const prazo = proximoPrazoRecorrente(tarefa.due_date, tarefa.recurrence_rule, opcoes);
   return {
-    chave_idempotencia: chaveDaOcorrencia(serie, prazo, opcoes.fuso),
+    chave_idempotencia: chaveDaOcorrencia(serie, tarefa.assigned_to, prazo, opcoes.fuso),
     rascunho: {
       title: tarefa.title,
       description: tarefa.description,
