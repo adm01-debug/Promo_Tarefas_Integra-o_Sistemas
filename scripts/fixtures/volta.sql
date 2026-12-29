@@ -4,7 +4,13 @@ insert into public.evento_destinos (nome, url, tipos, segredo_env) values ('volt
 select 'publica=' || (public.eventos_publicar('volta.antes', 'teste', '{}', '{}', 'v:' || gen_random_uuid()) ~ '^[0-9a-f-]{36}$');
 select 'sem_destino=' || public.eventos_publicar('volta.depois', 'teste', '{}', '{}', 'd:' || gen_random_uuid());
 update public.evento_destinos set tipos = array['volta.antes', 'volta.depois'] where nome = 'volta';
-select 'republica=' || (public.eventos_republicar_sem_destino('volta.depois') >= 0);
+-- Na 0.23.4 aviso antigo só vai para quem diz que aceita; nas de antes a função não existe, ou sobrou sem uso.
+do $$ begin
+  if to_regprocedure('public.eventos_destino_aceitar_historico(text,boolean)') is not null then
+    perform public.eventos_destino_aceitar_historico('volta', true);
+  end if;
+end $$;
+select 'republica=' || (public.eventos_republicar_sem_destino('volta.depois') = 1);
 select 'reserva=' || (jsonb_array_length(public.eventos_reservar_lote(5)) > 0);
 select 'recebe=' || public.eventos_receber(gen_random_uuid(), 'volta.antes', 'teste', now(), '{}'::jsonb, '{}'::jsonb);
 select 'pessoa=' || coalesce(public.tarefas_processar_evento(gen_random_uuid(), 'colaborador.criado', 'dp', jsonb_build_object('colaborador_id', '00000000-0000-4000-8000-0000000000c1', 'nome', 'Ana',
