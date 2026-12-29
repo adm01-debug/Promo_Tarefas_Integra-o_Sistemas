@@ -2165,9 +2165,12 @@ security definer
 set search_path = ''
 as $$
 declare
-  v_em  timestamptz := nullif(p_dados->>'atualizado_em', '')::timestamptz;
-  v_dia date := public.tarefas_dia_sem_hora(v_em);
+  v_em  timestamptz;
+  v_dia date;
 begin
+  -- Aqui dentro, e não no declare: erro no declare não passa pelo exception abaixo.
+  v_em := nullif(p_dados->>'atualizado_em', '')::timestamptz;
+  v_dia := public.tarefas_dia_sem_hora(v_em);
   if v_dia is null or not (p_tipo = 'colaborador.desligado' or lower(btrim(coalesce(p_dados->>'status', ''))) = 'desligado'
                            or lower(btrim(coalesce(p_dados->>'ativo', ''))) = 'false') then
     return p_dados;
@@ -3350,9 +3353,11 @@ security definer
 set search_path = ''
 as $$
 declare
-  v_sla  numeric := (public.tarefas_config('robo_parado_sla_horas_uteis', '4'::jsonb) #>> '{}')::numeric;
-  v_quem uuid := (public.tarefas_ocupantes('admin', null, 'tarefa') || public.tarefas_ocupantes('*', null, 'tarefa'))[1];
+  v_sla  numeric;
+  v_quem uuid;
 begin
+  v_sla := (public.tarefas_config('robo_parado_sla_horas_uteis', '4'::jsonb) #>> '{}')::numeric;
+  v_quem := (public.tarefas_ocupantes('admin', null, 'tarefa') || public.tarefas_ocupantes('*', null, 'tarefa'))[1];
   insert into public.tarefas (sistema, tipo, titulo, descricao, responsavel_id, responsavel_origem, time_id, status, prioridade,
                               prazo, sla_horas_uteis, ref_tipo, ref_id, chave_idempotencia)
   values (coalesce(public.tarefas_sistema_da_casa(), p_sistema), 'acesso_em_duvida',

@@ -55,7 +55,7 @@ Deno.test('na ordem certa nada muda: abre, e o aviso seguinte conclui', async ()
 Deno.test('histórico (0.23.4): o espelho fica em dia, sem tarefa, conclusão nem robô', async () => {
   await zerar();
   await regra('credito.solicitado', 'credito.decidido', 'pedido:{champions_pedido_id}');
-  await regra('colaborador.admitido', 'colaborador.desligado', 'admissao:{colaborador_id}');
+  await regra('colaborador.criado', 'colaborador.desligado', 'admissao:{colaborador_id}');
   const r = await chega('credito.solicitado', { ...pedido, _historico: true }, ANTES);
   assertEquals([r.criadas, r.concluidas, r.sem_tratador ?? false], [[], [], false]);
   assertEquals(await status(), []);
@@ -66,7 +66,7 @@ Deno.test('histórico (0.23.4): o espelho fica em dia, sem tarefa, conclusão ne
   assertEquals(await status(), ['todo']);
 
   const id = crypto.randomUUID();
-  await chega('colaborador.admitido', { colaborador_id: id, nome: 'Ana', status: 'ativo', _historico: true }, ANTES);
+  await chega('colaborador.criado', { colaborador_id: id, nome: 'Ana', status: 'ativo', _historico: true }, ANTES);
   assertEquals((await q(`select nome from public.acesso_usuario where dp_colaborador_id = $1`, [id])).map((l) => l.nome), ['Ana']);
   assertEquals((await status()).length, 1, 'pessoa antiga entra no espelho sem tarefa de admissão');
 
