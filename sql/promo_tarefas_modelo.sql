@@ -3011,7 +3011,11 @@ begin
 
   -- 0.23.4: aviso de antes de este sistema passar a receber. O espelho acima já ficou em dia, pela hora
   -- do fato; pedido, regra e robô não rodam: não nasce tarefa de coisa velha e ninguém é avisado.
+  -- O gatilho do próprio sistema na outbox não manda a marca: vale a que está gravada no aviso.
   v_historico := coalesce(p_dados->>'_historico', '') = 'true';
+  if not v_historico and to_regclass('public.outbox') is not null then
+    v_historico := exists (select 1 from public.outbox o where o.evento_id = p_evento_id and o.historico);
+  end if;
 
   -- Pedido de outro sistema (A-20, robô "criar tarefa" de lá): tarefa.solicitada v1.
   -- O mesmo pedido (sistema_dono + solicitacao_id) vira uma tarefa só, mesmo com outro evento_id.
@@ -5229,3 +5233,15 @@ end;
 $$;
 revoke all on function public.tarefas_pode(text, uuid, uuid, text) from public, anon;
 grant execute on function public.tarefas_pode(text, uuid, uuid, text) to authenticated, service_role;
+
+-- -----------------------------------------------------------------------------
+-- Ajustes do proprio sistema (0.23.4). Quem muda uma funcao, visao ou regra do kit guarda a mudanca em
+-- `public.promo_kit_ajustes_do_sistema()`; cada modelo a chama no fim, e subir de versao nao a desfaz.
+-- O kit nunca cria essa funcao. Ela roda com quem aplica a migration, nunca com o app.
+-- -----------------------------------------------------------------------------
+do $$ begin
+  if to_regprocedure('public.promo_kit_ajustes_do_sistema()') is not null then
+    revoke all on function public.promo_kit_ajustes_do_sistema() from public, anon, authenticated, service_role;
+    perform public.promo_kit_ajustes_do_sistema();
+  end if;
+end $$;

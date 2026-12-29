@@ -258,13 +258,17 @@ create index if not exists evento_publicacao_falha_aberta_idx
 -- CREATE OR REPLACE nao muda o tipo de retorno.
 drop function if exists public.eventos_publicar(text, text, jsonb, jsonb, text);
 drop function if exists public.eventos_publicar(text, text, jsonb, jsonb, text, int);
-create or replace function public.eventos_publicar(
+-- 0.23.4: o miolo, com a data e a marca de histórico já na gravação. Gatilho do próprio sistema na
+-- outbox roda no insert: marcar depois era tarde, e o aviso velho virava tarefa nova.
+create or replace function public.eventos_publicar_em(
   p_tipo text,
   p_origem text,
-  p_dados jsonb default '{}'::jsonb,
-  p_ids jsonb default '{}'::jsonb,
-  p_chave_unica text default null,
-  p_versao int default 1
+  p_dados jsonb,
+  p_ids jsonb,
+  p_chave_unica text,
+  p_versao int,
+  p_ocorrido_em timestamptz,
+  p_historico boolean
 )
 returns text
 language plpgsql
@@ -306,8 +310,9 @@ begin
     return 'sem_destino_ativo';
   end if;
 
-  insert into public.outbox (tipo, versao, origem, dados, ids, chave_unica)
-  values (p_tipo, p_versao, p_origem, coalesce(p_dados, '{}'::jsonb), coalesce(p_ids, '{}'::jsonb), v_chave)
+  insert into public.outbox (tipo, versao, origem, dados, ids, chave_unica, ocorrido_em, historico)
+  values (p_tipo, p_versao, p_origem, coalesce(p_dados, '{}'::jsonb), coalesce(p_ids, '{}'::jsonb), v_chave,
+          coalesce(p_ocorrido_em, now()), coalesce(p_historico, false))
   on conflict (tipo, chave_unica) where chave_unica is not null do nothing
   returning evento_id::text into v_id;
 
@@ -323,6 +328,24 @@ begin
    where d.ativo and (p_tipo = any (d.tipos) or '*' = any (d.tipos));
   return v_id;
 end;
+$$;
+revoke all on function public.eventos_publicar_em(text, text, jsonb, jsonb, text, int, timestamptz, boolean) from public, anon, authenticated;
+grant execute on function public.eventos_publicar_em(text, text, jsonb, jsonb, text, int, timestamptz, boolean) to service_role;
+
+create or replace function public.eventos_publicar(
+  p_tipo text,
+  p_origem text,
+  p_dados jsonb default '{}'::jsonb,
+  p_ids jsonb default '{}'::jsonb,
+  p_chave_unica text default null,
+  p_versao int default 1
+)
+returns text
+language sql
+security definer
+set search_path = ''
+as $$
+  select public.eventos_publicar_em(p_tipo, p_origem, p_dados, p_ids, p_chave_unica, p_versao, null, false)
 $$;
 -- O grant e por assinatura de ENTRADA (sem o tipo de retorno): nao precisa mudar,
 -- mas a linha fica aqui para a reaplicacao conferir o que espera.
@@ -869,12 +892,14 @@ grant execute on function public.eventos_reenviar_janela(text, timestamptz, time
 -- 0.23.4: o que é de antes de o destino ser ligado sai como HISTÓRICO, com a data original, e só se
 -- todos os destinos do tipo aceitam (aceita_historico); senão fica esperando, com aviso no registro
 -- do banco. Chame à mão, uma vez, ao ligar o destino. NUNCA por rotina: ligar um destino despejaria
--- o acumulado. p_historico = false diz, de propósito, "trate como de agora" (cria tarefa e avisa).
-drop function if exists public.eventos_republicar_sem_destino(text, int);
-create or replace function public.eventos_republicar_sem_destino(
-  p_tipo text default null,
-  p_limite int default 500,
-  p_historico boolean default null
+-- o acumulado. `eventos_republicar_como_atual` diz, de propósito, "trate como de agora" (cria tarefa e avisa).
+-- As duas portas têm nome próprio, e a antiga guarda a assinatura de sempre: reaplicar um modelo de
+-- versão anterior troca a função, em vez de deixar duas e a chamada ambígua.
+drop function if exists public.eventos_republicar_sem_destino(text, int, boolean);
+create or replace function public.eventos_republicar(
+  p_tipo text,
+  p_limite int,
+  p_historico boolean
 )
 returns int
 language plpgsql
@@ -918,18 +943,15 @@ begin
       v_motivo := r.tipo || case when r.tipo like 'acesso.%' then ' não vai como histórico' else ', destino sem aceita_historico: ' || v_presos end;
       continue;
     end if;
-    v_id := public.eventos_publicar(r.tipo, r.origem, r.dados, r.ids, r.chave_negocio, coalesce(r.versao, 1));
+    -- 0.23.3: a hora do fato e a da primeira tentativa, nao a de agora. Quem recebe decide por
+    -- ela o que veio antes: com a hora de agora, um "na fila" antigo passaria por mais novo
+    -- que o "entregue" que ja saiu, e abriria uma tarefa que nunca fecha.
+    v_id := public.eventos_publicar_em(r.tipo, r.origem, r.dados, r.ids, r.chave_negocio, coalesce(r.versao, 1), r.criado_em, v_historico);
     -- 0.19.30: o retorno e texto; 'sem_destino_ativo' nao conta como republicado.
     if v_id is not null and v_id <> 'sem_destino_ativo' then
       update public.evento_publicacao_falha
          set republicado_em = now(), evento_id = v_id::uuid
        where id = r.id;
-      -- 0.23.3: a hora do fato e a da primeira tentativa, nao a de agora. Quem recebe decide por
-      -- ela o que veio antes: com a hora de agora, um "na fila" antigo passaria por mais novo
-      -- que o "entregue" que ja saiu, e abriria uma tarefa que nunca fecha.
-      if not v_ja_publicado then
-        update public.outbox set ocorrido_em = r.criado_em, historico = v_historico where evento_id = v_id::uuid;
-      end if;
       v_n := v_n + 1;
     end if;
   end loop;
@@ -939,8 +961,23 @@ begin
   return v_n;
 end;
 $$;
-revoke all on function public.eventos_republicar_sem_destino(text, int, boolean) from public, anon, authenticated;
-grant execute on function public.eventos_republicar_sem_destino(text, int, boolean) to service_role;
+create or replace function public.eventos_republicar_sem_destino(p_tipo text default null, p_limite int default 500)
+returns int
+language sql
+security definer
+set search_path = ''
+as $$ select public.eventos_republicar(p_tipo, p_limite, null) $$;
+create or replace function public.eventos_republicar_como_atual(p_tipo text, p_limite int default 500)
+returns int
+language sql
+security definer
+set search_path = ''
+as $$ select public.eventos_republicar(p_tipo, p_limite, false) $$;
+revoke all on function public.eventos_republicar(text, int, boolean) from public, anon, authenticated, service_role;
+revoke all on function public.eventos_republicar_sem_destino(text, int) from public, anon, authenticated;
+revoke all on function public.eventos_republicar_como_atual(text, int) from public, anon, authenticated;
+grant execute on function public.eventos_republicar_sem_destino(text, int) to service_role;
+grant execute on function public.eventos_republicar_como_atual(text, int) to service_role;
 
 -- -----------------------------------------------------------------------------
 -- 4.1b Segredo do cron do despachante conferido no Vault. O job do pg_cron manda
@@ -1368,3 +1405,15 @@ grant all on public.evento_destinos, public.outbox, public.outbox_entregas, publ
 grant select, insert, update on public.contratos_produzidos to service_role;
 grant usage on sequence public.evento_publicacao_falha_id_seq to service_role;
 -- Sem policy para anon/authenticated = nenhuma linha (deny por padrão); service_role ignora RLS.
+
+-- -----------------------------------------------------------------------------
+-- Ajustes do proprio sistema (0.23.4). Quem muda uma funcao, visao ou regra do kit guarda a mudanca em
+-- `public.promo_kit_ajustes_do_sistema()`; cada modelo a chama no fim, e subir de versao nao a desfaz.
+-- O kit nunca cria essa funcao. Ela roda com quem aplica a migration, nunca com o app.
+-- -----------------------------------------------------------------------------
+do $$ begin
+  if to_regprocedure('public.promo_kit_ajustes_do_sistema()') is not null then
+    revoke all on function public.promo_kit_ajustes_do_sistema() from public, anon, authenticated, service_role;
+    perform public.promo_kit_ajustes_do_sistema();
+  end if;
+end $$;

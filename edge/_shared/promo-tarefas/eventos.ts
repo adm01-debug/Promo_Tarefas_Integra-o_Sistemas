@@ -31,6 +31,7 @@ import {
   CABECALHO_DESCONTINUADO,
   comAvisos,
 } from './versionamento.ts';
+import { corrigirDatasDaRetirada, dataLegivel } from './dataDaRetirada.ts';
 import { type ChavesPorRemetente, conferirRemetente, type ModoRemetente } from './remetente.ts';
 
 export interface Envelope {
@@ -73,7 +74,8 @@ export const EnvelopeSchema = z.object({
     ),
   ocorrido_em: z.unknown()
     .transform((v) => v ?? null)
-    .pipe(z.string().refine((s) => !Number.isNaN(Date.parse(s))).nullable()),
+    // "2026-02-30" passa no Date.parse e cai no Postgres: era 500, e o remetente insistia à toa (0.23.4).
+    .pipe(z.string().refine((s) => !Number.isNaN(Date.parse(s)) && (dataLegivel(s) || !/^\d{4}-\d{2}-\d{2}/.test(s))).nullable()),
   versao: z.unknown().transform((v) => (typeof v === 'number' ? v : 1)),
   origem: z.unknown().transform((v) => (typeof v === 'string' ? v : null)),
   historico: z.unknown().transform((v) => (v === true ? true : undefined)),
@@ -381,7 +383,8 @@ export function criarHandlerRecebedor(opts: {
   return async (req) => {
     const lido = await lerPostAssinado(req, opts.segredos, opts.agoraMs?.(), opts.modoAssinatura, opts.remetentes);
     if ('resposta' in lido) return lido.resposta;
-    const r = lerEnvelope(lido.corpo);
+    const { corpo, corrigidas } = corrigirDatasDaRetirada(lido.corpo, { agoraMs: opts.agoraMs?.(), exigirHora: opts.modoEnvelope === 'v2' });
+    const r = lerEnvelope(corpo);
     if ('erro' in r) return recusaDoEnvelope(r);
     const semDireito = conferirRemetente({ remetente: lido.remetente, tipo: r.envelope.tipo, origem: r.envelope.origem, modo: opts.modoRemetente, registro: opts.registro });
     if (semDireito) {
@@ -394,8 +397,9 @@ export function criarHandlerRecebedor(opts: {
     r.envelope.ids = normalizarIds(r.envelope.ids);
     const correlacao = correlacaoDe(r.envelope);
     const log = registradorDe(opts.logErro);
+    if (Object.keys(corrigidas).length) log('eventos-inbox: retirada com data ilegível, vale a hora de chegada', r.envelope.tipo, r.envelope.evento_id, JSON.stringify(corrigidas));
     const versao = conferirVersaoDoEnvelope({
-      corpo: lido.corpo,
+      corpo,
       envelope: r.envelope,
       modo: opts.modoEnvelope ?? 'v1',
       sunsetV1: opts.sunsetEnvelopeV1,

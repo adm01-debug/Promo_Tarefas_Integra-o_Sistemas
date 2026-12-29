@@ -79,6 +79,33 @@ Deno.test('sem dúvida nenhuma, liga na hora do aviso, e também quando o login 
     [['ligou', null, 'automatico', 'Departamento Pessoal', ANA], ['ligou', null, 'automatico', 'Departamento Pessoal', BIA]]);
 });
 
+Deno.test('quem vira administrador depois não fica ligado sozinho: espera uma pessoa confirmar', async () => {
+  const papel = (id: string, perfil: string, sistema = 'acesso') => q(`select public.tarefas_processar_acesso(gen_random_uuid(), 'acesso.provisionar', 'dp', $1::jsonb, 'dp')`,
+    [JSON.stringify({ dp_colaborador_id: id, sistema, perfil, vigencia: { inicio: '2027-01-01T00:00:00Z' }, _ocorrido_em: new Date().toISOString() })]);
+  const listada = async (nome: string) => (await q(`select motivo from public.acesso_login_pendencias() where nome = $1`, [nome])).map((l) => l.motivo);
+  for (const [perfil, sistema] of [['admin', 'acesso'], ['*', 'finance']]) {
+    await zerar();
+    await automatico();
+    await novoLogin(conta(ANA), email('ana'));
+    await evento('colaborador.criado', ficha(ANA, 'ana'));
+    await papel(ANA, 'fiscal', 'finance');
+    assertEquals(await loginDe(ANA), conta(ANA), 'papel comum não mexe na ligação');
+    await papel(ANA, perfil, sistema);
+    assertEquals([await loginDe(ANA), await listada('ana')], [null, ['papel_de_administrador']], `${perfil} em ${sistema}`);
+    assertEquals((await como(conta(ANA), `select public.acesso_tem_papel('admin', 'acesso') as r`))[0].r, false);
+    // Nenhum caminho religa sozinho: nem aviso novo, nem a rotina.
+    await evento('colaborador.atualizado', ficha(ANA, 'ana', { atualizado_em: '2027-01-05T12:00:00Z' }));
+    await q(`select public.acesso_ligar_logins()`);
+    assertEquals(await loginDe(ANA), null);
+    assertEquals((await trilha()).map((l) => [l.acao, l.origem]), [['ligou', 'automatico'], ['desligou', 'automatico']]);
+    // Uma pessoa confirma: fica, mesmo com o papel dado de novo.
+    await q(`select public.acesso_login_ligar($1, $2, 'Diretoria')`, [ANA, conta(ANA)]);
+    await papel(ANA, perfil, sistema);
+    await papel(ANA, 'admin', 'tarefa');
+    assertEquals([await loginDe(ANA), await listada('ana')], [conta(ANA), []]);
+  }
+});
+
 Deno.test('cada dúvida segura a ligação e diz o motivo', async () => {
   const casos: Array<[string, () => Promise<unknown>]> = [
     ['mais_de_um_login', () => novoLogin(conta(BIA), 'Ana@empresa.invalid')],

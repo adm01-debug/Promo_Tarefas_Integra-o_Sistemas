@@ -42,7 +42,7 @@ Nas funções muda só o registro de contratos. Muda:
 A pessoa nasce no Departamento Pessoal; o login, em cada sistema. Sem ligar os dois, a pessoa entra e nenhum papel vale. Mudam os três modelos do banco: acessos, eventos e tarefas.
 
 - **Sozinho, só sem dúvida nenhuma:** e-mail da empresa igual ao do login, login confirmado e sem bloqueio, uma pessoa e um login com aquele e-mail. **Nasce desligado em cada sistema.**
-- **Administrador, nunca sozinho:** pessoa com papel `admin` ou `*` vai para a lista; quem liga é gente.
+- **Administrador, nunca sozinho:** pessoa com papel `admin` ou `*` vai para a lista; quem liga é gente. Vale também depois: se o login foi ligado sozinho e a pessoa vira administradora, a ligação se solta e espera alguém confirmar. Até lá ela fica sem os papéis; ligação feita por gente não muda.
 - **O resto é lista** (`acesso_login_pendencias`), com o motivo, para quem tem o papel `admin` do sistema `acesso`. Ele liga (`acesso_login_ligar`, dizendo quem pediu) e desliga (`acesso_login_desligar`, dizendo o motivo), nunca a si mesmo. Quem entrou e não foi reconhecido pede com `acesso_login_pedir`.
 - Tudo fica em `acesso_auditoria` (entidade `acesso_login`): quem pediu, quem ligou, quem desligou, quem mudou a configuração.
 - Ninguém muda mais o e-mail do próprio cadastro: ele virou a chave da ligação.
@@ -66,17 +66,21 @@ Para ligar o automático num sistema, nesta ordem: as pessoas reais do DP já en
 
 **Quem cobre a pessoa:** `dp_substituto_id` em `ferias.aprovada`, `ferias.alterada` e `ferias.iniciada`, e `ausencia.alterada` (DP -> Singu) para as outras ausências. O motivo nunca sai do DP.
 
-**Aviso histórico:** o que aconteceu antes de um destino ser ligado chega com a data original e a marca `historico`. O espelho fica em dia; não nasce tarefa e ninguém é avisado. Depois que o destino estiver na 0.23.4, quem publica confere lá, roda `select eventos_destino_aceitar_historico('<destino>', true)` e, **uma vez**, `select eventos_republicar_sem_destino('<tipo>')`. Nunca por rotina. Quem trata avisos com função própria lê `evento_inbox.historico`. Atenção: até a 0.23.3 a mesma chamada republicava o que estava guardado como aviso de agora; quem quer isso, de propósito, passa `p_historico := false`.
+**Aviso histórico:** o que aconteceu antes de um destino ser ligado chega com a data original e a marca `historico`. O espelho fica em dia; não nasce tarefa e ninguém é avisado. Depois que o destino estiver na 0.23.4, quem publica confere lá, roda `select eventos_destino_aceitar_historico('<destino>', true)` e, **uma vez**, `select eventos_republicar_sem_destino('<tipo>')`. Nunca por rotina. Quem trata avisos com função própria lê `evento_inbox.historico`. Atenção: até a 0.23.3 a mesma chamada republicava o que estava guardado como aviso de agora; quem quer isso, de propósito, chama `select eventos_republicar_como_atual('<tipo>')`. A data e a marca já vão na gravação da outbox: sistema com gatilho próprio ali (o Finance) não cria tarefa de aviso velho, sem mudar nada nele.
 
 **Aviso parado sem time:** se ninguém disponível é do time configurado em `tarefa_config.aviso_parado`, a tarefa vai para quem administra o módulo.
 
 **Feriado só onde vale:** grave o lugar do sistema em `tarefa_config`, chave `calendario_local`: `{"uf": "SP", "cidade": "São Paulo"}`, escrito como o DP escreve. Sem ela, todo feriado do espelho conta.
 
-**Retirada de acesso:** só se desfaz por `acesso.provisionar` mais novo; atualização de cadastro nunca devolve papel. Com hora, vale o aviso mais novo. Retirada que vem só com a data vale até o fim daquele dia (ou até agora, se for hoje). Empate, liberação sem data ou do mesmo dia sem ordem certa: a pessoa fica **sem** o papel e quem administra recebe a tarefa "Conferir acesso". Para o DP: mande sempre a hora, e nunca a retirada do sistema inteiro junto com uma liberação no mesmo instante; para trocar um papel por outro, retire só o antigo (`perfil`). Quem tem tratador próprio de `acesso.*` segue a mesma regra, ou deixa o kit cuidar.
+**Retirada de acesso:** só se desfaz por `acesso.provisionar` mais novo; atualização de cadastro nunca devolve papel. Com hora, vale o aviso mais novo. Retirada que vem só com a data vale até o fim daquele dia (ou até agora, se for hoje). Empate, liberação sem data ou do mesmo dia sem ordem certa: a pessoa fica **sem** o papel e quem administra recebe a tarefa "Conferir acesso". Para o DP: mande sempre a hora, e nunca a retirada do sistema inteiro junto com uma liberação no mesmo instante; para trocar um papel por outro, retire só o antigo (`perfil`). Data ilegível não segura a retirada, nem a do próprio aviso, nem com o contrato em `exigir`: vale a hora de chegada, e o que veio fica em `dados._datas_corrigidas` e no log da função. Os demais avisos seguem recusados (422). Quem tem tratador próprio de `acesso.*` segue a mesma regra, ou deixa o kit cuidar.
 
 **Segredo por sistema, antes de ligar qualquer destino para ele:** `PROMO_TAREFAS_WEBHOOK_SECRETS` (porta `tarefas-inbox` e `tarefas-api`) e `PROMO_EVENTOS_WEBHOOK_SECRETS` (`eventos-inbox`), cada um com um valor novo, só daquele sistema. Sem segredo nenhum cadastrado, a porta recusa tudo (`500 sem_segredo`). Confira com um aviso `kit.rota.teste` aceito.
 
 **Ocorrência resolvida:** `ocorrencia.resolvida` aceita `quantidade_considerada` (número ou nulo): até qual correção do Estoque o Compras tinha visto. Quem ainda não manda continua válido; quem **recebe** precisa da 0.23.4 antes de o Compras passar a mandar.
+
+**Ajustes do próprio sistema:** quem mudou uma função, visão ou regra do kit guarda a mudança em `public.promo_kit_ajustes_do_sistema()`. Os modelos a chamam no fim, e subir de versão não a desfaz. Crie a função na mesma migration, antes dos modelos. O Supply tem os dele prontos em `docs/ajustes/promo-supply.sql`.
+
+**Voltar de versão:** reaplique, na ordem acessos, eventos, tarefas e semente, os modelos da versão anterior. Nada precisa ser apagado antes, e os dados ficam. `scripts/testar-volta.sh` prova isso para a 0.23.0, a 0.23.1 e a 0.23.3. O que é só da 0.23.4 (ligação de login, `historico`) continua no banco, sem uso.
 
 O primeiro administrador de acessos de cada sistema é ligado pelo próprio sistema (`service_role`), com o sim do dono.
 

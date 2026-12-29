@@ -23,6 +23,7 @@
  */
 import type { BancoTarefas } from './banco.ts';
 import type { ModoAssinatura } from './assinatura.ts';
+import { corrigirDatasDaRetirada } from './dataDaRetirada.ts';
 import { json, lerPostAssinado, type LogErro, motivoDoErro, registradorDe } from './http.ts';
 import { type ModoEnvelope, normalizarIds } from './envelope.ts';
 import {
@@ -61,7 +62,8 @@ export function criarHandlerInbox(opts: {
   return async (req) => {
     const lido = await lerPostAssinado(req, opts.segredos, opts.agoraMs?.(), opts.modoAssinatura, opts.remetentes);
     if ('resposta' in lido) return lido.resposta;
-    const lidoEnvelope = lerEnvelope(lido.corpo);
+    const { corpo, corrigidas } = corrigirDatasDaRetirada(lido.corpo, { agoraMs: opts.agoraMs?.(), exigirHora: opts.modoEnvelope === 'v2' });
+    const lidoEnvelope = lerEnvelope(corpo);
     if ('erro' in lidoEnvelope) return recusaDoEnvelope(lidoEnvelope);
     const { remetente } = lido;
     const semDireito = conferirRemetente({ remetente, tipo: lidoEnvelope.envelope.tipo, origem: lidoEnvelope.envelope.origem, modo: opts.modoRemetente, registro: opts.registro });
@@ -75,8 +77,9 @@ export function criarHandlerInbox(opts: {
     // sem mudar o que vai para as regras (elas recebem os ids como vieram).
     const universal = { ...lidoEnvelope.envelope, ids: normalizarIds(lidoEnvelope.envelope.ids) };
     const log = registradorDe(opts.logErro);
+    if (Object.keys(corrigidas).length) log('tarefas-inbox: retirada com data ilegível, vale a hora de chegada', universal.tipo, universal.evento_id, JSON.stringify(corrigidas));
     const versao = conferirVersaoDoEnvelope({
-      corpo: lido.corpo,
+      corpo,
       envelope: universal,
       modo: opts.modoEnvelope ?? 'v1',
       sunsetV1: opts.sunsetEnvelopeV1,

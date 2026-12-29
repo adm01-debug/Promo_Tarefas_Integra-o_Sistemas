@@ -35,6 +35,7 @@ import {
   type ModoContrato,
 } from './eventos.ts';
 import type { ModoEnvelope } from './envelope.ts';
+import { ehRetirada } from './dataDaRetirada.ts';
 import { criarHandlerInbox } from './inbox.ts';
 import { ErroDeValidacaoSchema, MENSAGENS, MOTIVOS_DE_CAMPO, type MotivoDoCampo } from './validacao.ts';
 
@@ -756,6 +757,11 @@ Deno.test('todos os contratos registrados: cada obrigatório ausente, null, de t
         const payload = alterar(valido, caminho, c.valor) as { ids: Record<string, string>; dados: Record<string, unknown> };
         const e = eventosInbox('exigir');
         const r = await postar(e.handler, { evento_id: EV, tipo: ev.tipo, versao: ev.versao, ids: payload.ids, dados: payload.dados });
+        // 0.23.4: data que falta ou não se lê não segura retirada de acesso (dataDaRetirada.ts).
+        if (ehRetirada(ev.tipo, payload.dados) && ['dados.vigencia', 'dados.vigencia.inicio', 'dados.atualizado_em'].includes(campo)) {
+          assertEquals([r.status, e.recebidos.length], [200, 1], `${ev.tipo} ${campo} ${c.nome}: ${r.texto}`);
+          continue;
+        }
         // null num id para no envelope (ids só carregam texto): mesmo campo e motivo, código do envelope.
         const codigo = caminho[0] === 'ids' && c.valor === null ? 'ids_invalidos' : 'contrato_invalido';
         conferirRecusa(r, { codigo, campo, motivo: c.motivo }, `${ev.tipo}@${ev.versao} ${campo} ${c.nome}`);
