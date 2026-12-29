@@ -30,7 +30,7 @@ jobs:
   guarda:
     name: guarda de PR — colisão de arquivo e de etapa
     if: github.event_name == 'pull_request'
-    runs-on: ubuntu-24.04
+    runs-on: ${{ vars.EXECUTOR_LOCAL == 'sim' && 'executor-local' || 'ubuntu-24.04' }}
     timeout-minutes: 10
     env:
       SCRIPT_PATH: ${{ inputs.script_path }}
