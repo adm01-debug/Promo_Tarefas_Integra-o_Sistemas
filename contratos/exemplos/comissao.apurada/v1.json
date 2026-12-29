@@ -14,7 +14,9 @@
       "base_calculo": 12150.5,
       "valor": 486.02,
       "apurada_em": "2027-01-11T13:00:00Z",
-      "firme_em": "2027-01-26"
+      "firme_em": "2027-01-26",
+      "destino_pagamento": "conta_a_pagar",
+      "vinculo": "representante"
     }
   },
   "invalido": {
@@ -29,7 +31,9 @@
       "percentual": 4,
       "base_calculo": 12150.5,
       "valor": -486.02,
-      "apurada_em": "2027-01-11T13:00:00Z"
+      "apurada_em": "2027-01-11T13:00:00Z",
+      "destino_pagamento": "conta_a_pagar",
+      "vinculo": "representante"
     }
   },
   "por_que_invalido": "dados.valor: estorno vai com valor positivo e situacao estornada"

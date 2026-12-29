@@ -46,6 +46,9 @@ const PERMITIDOS = new Set([
   'lead.dados.corrigidos: dados.valor_novo', // o telefone, e-mail ou nome corrigido (0.23.3)
   'pedido.decisao_solicitada: dados.valor_novo', // o que muda no pedido (prazo, quantidade), não dado de pessoa
   'fornecedor.cadastro.alterado: dados.nome', // nome da empresa ou do prestador que recebe
+  'lead.consentimento.retirado: dados.email_sha256', // para quem tem conta e nunca virou lead; so ao Singu (0.23.4)
+  'lead.atribuido: dados.vendedor_nome', 'lead.atribuido: dados.vendedor_email', // corporativo, para o site (0.23.4)
+  'material.preparado: dados.arquivos[].nome', 'material.envio_solicitado: dados.arquivos[].nome', // nome do arquivo
   'interacao.registrada: dados.telefone', 'interacao.registrada: dados.email',
   'pedido.formalizado: dados.itens[].nome', 'pedido_portal.criado: dados.itens[].nome', // nome do produto
   'pedido.formalizado: dados.email_corporativo', // sim ou não

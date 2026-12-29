@@ -57,6 +57,27 @@ Deno.test('só o DP, com a chave dele, provisiona acesso; dizer que é o DP no e
   }
 });
 
+Deno.test('histórico (0.23.4): a marca do envelope chega às duas portas; acesso, falta de data e marca em `dados` não passam', async () => {
+  const mandarH = async (handler: (r: Request) => Promise<Response>, tipo: string, extra: Record<string, unknown>) => {
+    const corpo = JSON.stringify({ evento_id: crypto.randomUUID(), tipo, origem: 'dp', ids: {}, dados: { x: 1, _historico: true }, ...extra });
+    const r = await handler(new Request('http://local/x', { method: 'POST', headers: await cabecalhosAssinados(DE.dp, corpo), body: corpo }));
+    return `${r.status} ${(await r.json()).erro ?? ''}`.trim();
+  };
+  const ocorrido_em = '2026-12-01T10:00:00Z';
+  for (const porta of PORTAS) {
+    const p = portas();
+    assertEquals(await mandarH(p[porta], 'acesso.provisionar', { historico: true, ocorrido_em }), '422 acesso_nao_vai_como_historico', porta);
+    assertEquals(await mandarH(p[porta], 'colaborador.admitido', { historico: true }), '422 historico_sem_data', porta);
+    assertEquals(p.chegou.length, 0);
+    assertEquals(await mandarH(p[porta], 'colaborador.admitido', { historico: true, ocorrido_em }), '200', porta);
+    assertEquals(await mandarH(p[porta], 'colaborador.admitido', { ocorrido_em }), '200', porta);
+  }
+  const t = portas();
+  await mandarH(t['tarefas-inbox'], 'colaborador.admitido', { historico: true, ocorrido_em });
+  await mandarH(t['tarefas-inbox'], 'colaborador.admitido', { historico: 'true', ocorrido_em });
+  assertEquals(t.chegou.map((e) => e.dados._historico), [true, undefined], 'só a marca do envelope, e só o valor verdadeiro');
+});
+
 Deno.test('quem se identifica só manda o que publica; teste de rota e aviso do kit todos mandam', async () => {
   for (const porta of PORTAS) {
     const p = portas();
@@ -102,6 +123,20 @@ Deno.test('a chave comum cadastrada por engano como a do DP não faz ninguém pa
   }
 });
 
+Deno.test('quem tem a chave de um sistema não diz que é outro; nome livre e o próprio nome passam', async () => {
+  for (const porta of PORTAS) {
+    const p = portas();
+    assertEquals(await mandar(p[porta], DE.champions, 'tarefa.criada', 'supply'), '403 origem_nao_confere', porta);
+    assertEquals(await mandar(p[porta], DE.champions, 'tarefa.criada', ' Supply '), '403 origem_nao_confere', porta);
+    assertEquals(p.chegou.length, 0);
+    for (const origem of ['champions', 'promo-champions', '']) assertEquals(await mandar(p[porta], DE.champions, 'tarefa.criada', origem || 'x'), 200, origem);
+    // Vira custo de compra: a chave comum não basta, diga o que disser a origem.
+    assertEquals(await mandar(p[porta], COMUM, 'cotacao.respondida', 'supply'), '403 remetente_nao_identificado');
+    assertEquals(await mandar(p[porta], DE.champions, 'cotacao.respondida', 'champions'), '403 tipo_de_outro_sistema');
+    assertEquals(await mandar(p[porta], DE.supply, 'cotacao.respondida', 'supply'), 200);
+  }
+});
+
 Deno.test('a comum de uma porta também não identifica ninguém na outra', async () => {
   for (const [lista, valor] of [['PROMO_EVENTOS_WEBHOOK_SECRETS', '{"ativa":"dos-eventos","velha":"antiga"}'], ['PROMO_TAREFAS_WEBHOOK_SECRETS', 'das-tarefas, dos-eventos']]) {
     const remetentes = lerRemetentes({ [lista]: valor, PROMO_EVENTOS_DE_DP: '{"ativa":"dos-eventos","proxima":"so-do-dp"}', PROMO_EVENTOS_DE_SUPPLY: 'dos-eventos' });
@@ -128,6 +163,6 @@ Deno.test('registro: todo sistema que publica algo tem nome curto, sem repetir',
   assertEquals(new Set(nomes).size, nomes.length);
   const donos = new Set(REGISTRO.eventos.flatMap((e) => e.dono.match(/[A-Z][A-Za-z]+(?:_[A-Za-z0-9.]+)+/g) ?? []));
   assertEquals([...donos].filter((d) => !nomes.includes(d)), []);
-  assertEquals(REGISTRO.eventos.filter((e) => e.so_identificado).map((e) => e.tipo), ['acesso.provisionar', 'acesso.revogar']);
+  assertEquals(REGISTRO.eventos.filter((e) => e.so_identificado).map((e) => e.tipo), ['acesso.provisionar', 'acesso.revogar', 'cotacao.respondida', 'pedido.cancelamento_consultado']);
   assertEquals([lerModoRemetente('exigir'), lerModoRemetente('sim'), lerModoRemetente(undefined)], ['exigir', 'transicao', 'transicao']);
 });

@@ -202,6 +202,21 @@ Deno.test('feriados do espelho: sem local vem tudo; com local, nacionais + estad
         await utc(`public.tarefas_prazo_horas_uteis($1::timestamptz, $2::numeric)`, [inicio, horas]),
         `${inicio} + ${horas} h`);
     }
+    // 0.23.4: com o lugar do sistema na configuração, feriado de outra cidade ou estado não para o prazo.
+    const [quintaSP, sextaGyn] = [`public.tarefas_eh_dia_util('2026-07-09')`, `public.tarefas_eh_dia_util('2026-10-23')`];
+    await db.query(`insert into public.tarefa_feriados (data, nome, origem, uf, cidade) values ('2026-10-23', 'Só em Goiânia', 'municipal', 'GO', 'Goiânia')`);
+    assertEquals([await um(quintaSP), await um(sextaGyn)], [false, false], 'sem configuração, todos contam, como até a 0.23.3');
+    const morar = (valor: string) => db.query(`insert into public.tarefa_config (chave, valor) values ('calendario_local', $1)
+                                               on conflict (chave) do update set valor = excluded.valor`, [valor]);
+    await morar('{"uf": "sp", "cidade": "São Paulo"}');
+    assertEquals([await um(quintaSP), await um(sextaGyn)], [false, true]);
+    assertEquals(await lista(''), '{2026-01-25,2026-07-09,2026-09-07,2026-12-25}');
+    await morar('{"uf": "SP", "cidade": "Campinas"}');
+    assertEquals(await lista(''), '{2026-07-09,2026-09-07,2026-12-25}', '25/01 é feriado só na capital');
+    assertEquals(await lista(`'GO', 'Goiânia'`), '{2026-09-07,2026-10-23,2026-10-24,2026-12-25}', 'lugar pedido vence a configuração');
+    await morar('{}');
+    assertEquals(await um(sextaGyn), false, 'configuração vazia vale como sem configuração');
+
     // Espelho vazio devolve lista vazia, nunca null.
     await db.query('truncate public.tarefa_feriados');
     assertEquals(await lista(''), '{}');

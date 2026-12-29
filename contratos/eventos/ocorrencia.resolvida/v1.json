@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "promo-tarefas/contratos/eventos/ocorrencia.resolvida/v1",
   "title": "Ocorrencia de fornecedor encerrada pelo Compras",
-  "description": "Par de ocorrencia.aberta (evento 22). Dono: Promo_Supply_V2. O Compras encerrou a ocorrencia; o Finance tira a retencao do saldo do fornecedor so quando nao restar ocorrencia aberta na compra, e o Estoki fecha a dele. Com desfecho 'abatimento' ou 'conserto_cobrado', valor_abatimento vem preenchido e o saldo nao sai cheio: sem o valor, o consumidor mantem a retencao e abre tarefa. So ids, datas, numeros e codigos: nenhum texto livre nem dado pessoal.",
+  "description": "Par de ocorrencia.aberta (evento 22). Dono: Promo_Supply_V2. O Compras encerrou a ocorrencia; o Finance tira a retencao do saldo do fornecedor so quando nao restar ocorrencia aberta na compra, e o Estoki fecha a dele. valor_abatimento e o desconto ATUAL da ocorrencia, nao um acrescimo: a resolucao mais nova substitui a anterior, e ele pode vir em qualquer desfecho. Com 'abatimento' ou 'conserto_cobrado' ele e obrigatorio: sem o valor, o consumidor mantem a retencao e abre tarefa. So ids, datas, numeros e codigos: nenhum texto livre nem dado pessoal.",
   "type": "object",
   "required": [
     "ids",
@@ -64,7 +64,16 @@
         },
         "valor_abatimento": {
           "type": "number",
-          "minimum": 0
+          "minimum": 0,
+          "description": "desconto atual da ocorrencia; o da resolucao mais nova substitui o anterior, nunca soma"
+        },
+        "quantidade_considerada": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "minimum": 0,
+          "description": "quantidade_divergente da ultima ocorrencia.aberta que o Compras tinha visto ao resolver (0.23.4). null = resolveu sem saber a quantidade. Ausente = quem mandou nao diz"
         }
       },
       "additionalProperties": false

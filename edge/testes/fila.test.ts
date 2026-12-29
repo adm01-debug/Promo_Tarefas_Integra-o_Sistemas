@@ -31,7 +31,8 @@ const ENV_SEGREDO = 'PROMO_EVENTOS_FILA';
 let responde500 = false;
 const caixa: CaixaDeEntrada = {
   async receber(e) {
-    return (await destino.query('select public.eventos_receber($1,$2,$3,$4,$5::jsonb,$6::jsonb) as r',
+    return (await destino.query(e.historico ? `select public.eventos_receber_historico('teste',$1,$2,$3,$4,$5::jsonb,$6::jsonb) as r`
+      : 'select public.eventos_receber($1,$2,$3,$4,$5::jsonb,$6::jsonb) as r',
       [e.evento_id, e.tipo, e.origem, e.ocorrido_em, JSON.stringify(e.ids), JSON.stringify(e.dados)])).rows[0].r;
   },
 };
@@ -214,7 +215,8 @@ Deno.test('sem destino guarda dados e ids; quando o destino passa a existir, rep
   assertEquals((await pub())[0].id, 'sem_destino_ativo', 'a mesma tentativa de novo: segue sem destino');
   const falhas = await q<{ dados: Record<string, unknown>; ids: Record<string, unknown>; versao: number }>(
     `select dados, ids, versao from public.evento_publicacao_falha order by id`);
-  assertEquals(falhas.length, 2);
+  assertEquals(falhas.length, 1, 'a mesma chave é o mesmo fato: conta a repetição, não repete a linha');
+  assertEquals(await n(`select repeticoes as n from public.evento_publicacao_falha`), 1);
   assertEquals(falhas[0].dados, { valor: 150.5, parcela_numero: 1 });
   assertEquals(falhas[0].ids, { supply_pedido_compra_id: 'c9' });
   assertEquals(falhas[0].versao, 1);
@@ -224,19 +226,91 @@ Deno.test('sem destino guarda dados e ids; quando o destino passa a existir, rep
   assertEquals(await n(`select count(*) as n from public.outbox`), 0);
 
   await q(`update public.evento_destinos set tipos = array['pedido.criado', 'pagamento.efetuado']`);
-  assertEquals(await n(`select public.eventos_republicar_sem_destino('pagamento.efetuado') as n`), 2,
-    'os dois registros da mesma tentativa ficam resolvidos');
+  assertEquals(await n(`select public.eventos_republicar_sem_destino('pagamento.efetuado') as n`), 0,
+    'é de antes de o destino ligar, e ele ainda não entende a marca de histórico');
+  assertEquals(await n(`select public.eventos_republicar_como_atual('pagamento.efetuado') as n`), 1,
+    'dito de propósito que vale como aviso de agora');
   const eventos = await q<{ dados: Record<string, unknown>; ids: Record<string, unknown>; origem: string; chave_unica: string }>(
     `select dados, ids, origem, chave_unica from public.outbox`);
   assertEquals(eventos.length, 1, 'a chave de negócio segura: um evento só');
   assertEquals(eventos[0], { dados: { valor: 150.5, parcela_numero: 1 }, ids: { supply_pedido_compra_id: 'c9' }, origem: 'finance', chave_unica: chave });
   assertEquals(await n(`select count(*) as n from public.outbox_entregas where status = 'pendente'`), 1);
   assertEquals(await n(`select count(*) as n from public.evento_publicacao_falha where republicado_em is null`), 0);
-  assertEquals(await n(`select count(*) as n from public.evento_publicacao_falha f join public.outbox o on o.evento_id = f.evento_id`), 2);
+  assertEquals(await n(`select count(*) as n from public.evento_publicacao_falha f join public.outbox o on o.evento_id = f.evento_id`), 1);
   assertEquals(await n(`select sem_destino as n from public.evento_fila_saude`), 0, 'republicado sai da conta de sem_destino');
 
   assertEquals(await n(`select public.eventos_republicar_sem_destino() as n`), 0, 'segunda passada não republica nada');
   assertEquals(await n(`select count(*) as n from public.outbox_entregas`), 1);
+});
+
+Deno.test('histórico (0.23.4): vai com a data original e a marca, só para destino que aceita, e só se pedido', async () => {
+  await preparar(['pedido.criado']);
+  const falhou = (tipo: string, chave: string, em: string) => q(`insert into public.evento_publicacao_falha (tipo, chave_negocio, origem, motivo, versao, dados, ids, criado_em)
+    values ($1, $2, 'teste', 'sem_destino', 1, '{"_historico": false}', '{}', $3)`, [tipo, chave, em]);
+  await falhou('pagamento.efetuado', 'p1', '2026-12-01T10:00:00Z');
+  await falhou('acesso.provisionar', 'a1', '2026-12-01T09:00:00Z');
+  await q(`update public.evento_destinos set tipos = array['pagamento.efetuado', 'acesso.provisionar']`);
+  assertEquals(await n(`select count(*) as n from public.evento_destinos where ligado_em > now() - interval '1 minute'`), 1);
+  assertEquals(await n(`select public.eventos_republicar_sem_destino() as n`), 0, 'o destino ainda não entende a marca');
+  assertEquals(await n(`select count(*) as n from public.outbox`), 0);
+
+  await q(`select public.eventos_destino_aceitar_historico('fila.teste', true)`);
+  assertEquals(await n(`select public.eventos_republicar_sem_destino(null, 1) as n`), 1, 'o acesso retido não gasta o limite');
+  assertEquals(await n(`select count(*) as n from public.evento_publicacao_falha where republicado_em is null and tipo = 'acesso.provisionar'`), 1);
+  await despachar();
+  const chegou = (await destino.query(`select tipo, historico, ocorrido_em from public.evento_inbox`)).rows;
+  assertEquals(chegou, [{ tipo: 'pagamento.efetuado', historico: true, ocorrido_em: new Date('2026-12-01T10:00:00Z') }]);
+
+  // Aviso de agora segue sem a marca; o mesmo destino, os mesmos tipos.
+  await publicar('pagamento.efetuado', 'p2');
+  await despachar();
+  assertEquals((await destino.query(`select historico from public.evento_inbox order by recebido_em`)).rows.map((l: { historico: boolean }) => l.historico), [true, false]);
+
+  // Destino que deixou de aceitar: a entrega histórica espera, não sai como aviso de agora.
+  await falhou('pagamento.efetuado', 'p3', '2026-12-01T11:00:00Z');
+  await q(`select public.eventos_republicar_sem_destino()`);
+  await q(`select public.eventos_destino_aceitar_historico('fila.teste', false)`);
+  await despachar();
+  assertEquals(await n(`select count(*) as n from public.outbox_entregas where status = 'pendente'`), 1);
+  await assertRejects(() => q(`select public.eventos_destino_aceitar_historico('nao.existe', true)`), Error, 'destino_inexistente');
+});
+
+Deno.test('histórico (0.23.4): sistema com gatilho próprio na outbox não cria tarefa de aviso velho; de propósito, cria uma só', async () => {
+  await preparar(['conta_pagar.criada']);
+  await q(`truncate public.tarefa_eventos, public.tarefas, public.regras_tarefa, public.tarefa_inbox restart identity cascade`);
+  await q(`insert into public.regras_tarefa (sistema, nome, evento, tipo, titulo_modelo, time_id, responsavel, chave_negocio)
+           values ('teste', 'x', 'conta_pagar.criada', 'x', 'Pagar', 'financeiro', '{"tipo":"fila"}', 'conta:{conta_pagar_id}')`);
+  await q(`create or replace function public.teste_outbox_alimenta_tarefas() returns trigger language plpgsql as $$
+           begin perform public.tarefas_processar_evento(new.evento_id, new.tipo, new.origem, new.dados || new.ids); return null; end $$;
+           create trigger teste_alimenta after insert on public.outbox for each row execute function public.teste_outbox_alimenta_tarefas()`);
+  const falhou = (id: string) => q(`insert into public.evento_publicacao_falha (tipo, chave_negocio, origem, motivo, versao, dados, ids, criado_em)
+    values ('conta_pagar.criada', 'cp:' || $1, 'teste', 'sem_destino', 1, '{}', jsonb_build_object('conta_pagar_id', $1::text), now() - interval '40 days')`, [id]);
+  const abertas = () => n(`select count(*) as n from public.tarefas`);
+  try {
+    await falhou('77');
+    await q(`select public.eventos_destino_aceitar_historico('fila.teste', true)`);
+    assertEquals([await n(`select public.eventos_republicar_sem_destino('conta_pagar.criada') as n`), await abertas()], [1, 0], 'aviso velho não vira tarefa');
+    assertEquals(await n(`select count(*) as n from public.outbox where historico and ocorrido_em < now() - interval '39 days'`), 1, 'data e marca já na gravação');
+    await falhou('78');
+    assertEquals([await n(`select public.eventos_republicar_como_atual('conta_pagar.criada') as n`), await abertas()], [1, 1], 'de propósito, cria');
+    // Pedir de novo, ou o mesmo aviso chegar outra vez: quem recebe reconhece o número.
+    assertEquals(await n(`select public.eventos_republicar_como_atual('conta_pagar.criada') as n`), 0);
+    await q(`select public.tarefas_processar_evento(evento_id, tipo, origem, dados || ids) from public.outbox`);
+    assertEquals(await abertas(), 1);
+  } finally {
+    await q(`drop trigger if exists teste_alimenta on public.outbox; drop function if exists public.teste_outbox_alimenta_tarefas()`);
+  }
+});
+
+Deno.test('histórico (0.23.4): banco recusa papel de acesso e aviso sem data; só o servidor chama', async () => {
+  const receber = (tipo: string, em: string | null) => destino.query(
+    `select public.eventos_receber_historico('dp', gen_random_uuid(), $1, 'dp', $2, '{}', '{}')`, [tipo, em]);
+  await assertRejects(() => receber('acesso.provisionar', '2026-12-01T10:00:00Z'), Error, 'acesso_nao_vai_como_historico');
+  await assertRejects(() => receber('pedido.criado', null), Error, 'historico_sem_data');
+  for (const f of ['eventos_receber_historico(text,uuid,text,text,timestamptz,jsonb,jsonb)', 'eventos_destino_aceitar_historico(text,boolean)',
+    'eventos_republicar_sem_destino(text,int)', 'eventos_republicar_como_atual(text,int)', 'eventos_republicar(text,int,boolean)']) {
+    assertEquals((await q(`select has_function_privilege('anon', 'public.${f}', 'execute') or has_function_privilege('authenticated', 'public.${f}', 'execute') as r`))[0].r, false, f);
+  }
 });
 
 Deno.test('republicar sem destino: registro antigo sem dados fica contado e não é republicado', async () => {

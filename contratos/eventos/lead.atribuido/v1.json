@@ -89,6 +89,16 @@
         },
         "repasse_aceito": {
           "type": "boolean"
+        },
+        "vendedor_nome": {
+          "type": "string",
+          "minLength": 1,
+          "description": "0.23.4: retrato desta entrega, para o site mostrar e avisar. Quem recebe nao cria nem atualiza cadastro de vendedor com ele: o dono das pessoas e o Departamento Pessoal"
+        },
+        "vendedor_email": {
+          "type": "string",
+          "minLength": 3,
+          "description": "0.23.4: so o corporativo, nunca o pessoal; mesmo uso e mesmo limite de vendedor_nome"
         }
       },
       "additionalProperties": false

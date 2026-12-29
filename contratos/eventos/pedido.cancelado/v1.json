@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "promo-tarefas/contratos/eventos/pedido.cancelado/v1",
   "title": "Pedido cancelado depois de comecar: quem ja gastou precisa saber o que fazer com o sinal",
-  "description": "Evento 33 da matriz de integracoes. Dono: Promo_Champions_V2.1.",
+  "description": "Evento 33 da matriz de integracoes. Dono: Promo_Champions_V2.1. Regra do dono (27/12/2026): cancelou antes de comprar o material, o sinal volta inteiro; depois, so com aprovacao da direcao, e o sinal vira credito do cliente. Com material_comprado = sim ou nao_confirmado e sem aprovacao, o Finance nao devolve nem cria credito: abre pendencia. Sai um aviso por item; quem age sobre o dinheiro age uma vez por champions_cancelamento_id. Cada setor responde com pedido.cancelamento_atendido.",
   "type": "object",
   "required": [
     "ids",
@@ -40,6 +40,16 @@
         "loggi_coleta_id": {
           "type": "string",
           "minLength": 1
+        },
+        "champions_cancelamento_id": {
+          "type": "string",
+          "format": "uuid",
+          "description": "0.23.4: o mesmo nos avisos de todos os itens do mesmo cancelamento"
+        },
+        "singu_empresa_id": {
+          "type": "string",
+          "minLength": 1,
+          "description": "0.23.4: o cliente. Sem ele, pendencia: ninguem procura cliente pelo nome"
         }
       },
       "additionalProperties": false
@@ -63,8 +73,11 @@
           "minLength": 1
         },
         "custo_incorrido": {
-          "type": "number",
-          "description": "quanto ja foi gasto; 0 quando nada foi gasto, nunca ausente"
+          "type": [
+            "number",
+            "null"
+          ],
+          "description": "quanto ja foi gasto. 0 so quando se sabe que nada foi gasto; null (0.23.4) = quem mandou nao sabe, e cada setor informa o seu. Nunca ausente, e null nunca e zero"
         },
         "destino_do_sinal": {
           "type": "string",
@@ -87,6 +100,30 @@
               "format": "date-time"
             }
           }
+        },
+        "material_comprado": {
+          "type": "string",
+          "enum": [
+            "sim",
+            "nao",
+            "nao_confirmado"
+          ],
+          "description": "0.23.4"
+        },
+        "aprovado_por_dp_colaborador_id": {
+          "type": "string",
+          "minLength": 1,
+          "description": "0.23.4: quem da direcao aprovou"
+        },
+        "aprovado_em": {
+          "type": "string",
+          "format": "date-time",
+          "description": "0.23.4"
+        },
+        "pedido_numero": {
+          "type": "string",
+          "minLength": 1,
+          "description": "0.23.4: o que a equipe le; quem casa e o champions_pedido_id"
         }
       },
       "additionalProperties": true

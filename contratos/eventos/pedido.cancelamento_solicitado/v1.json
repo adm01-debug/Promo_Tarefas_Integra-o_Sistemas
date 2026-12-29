@@ -1,0 +1,67 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "promo-tarefas/contratos/eventos/pedido.cancelamento_solicitado/v1",
+  "title": "O cliente pediu para cancelar e a direcao ainda nao decidiu",
+  "description": "Do Champions para o Supply. O Supply trava na hora a compra daquele pedido e responde com pedido.cancelamento_consultado. Nao e o cancelamento: esse e pedido.cancelado. Sem nome de pessoa e sem valor.",
+  "type": "object",
+  "required": [
+    "ids",
+    "dados"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "ids": {
+      "type": "object",
+      "required": [
+        "champions_pedido_id",
+        "champions_cancelamento_id"
+      ],
+      "properties": {
+        "champions_pedido_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "champions_cancelamento_id": {
+          "type": "string",
+          "format": "uuid",
+          "description": "o mesmo no pedido, na resposta, na decisao e no pedido.cancelado"
+        },
+        "champions_item_id": {
+          "type": "string",
+          "minLength": 1,
+          "description": "so quando o pedido e de um item; sem ele, vale o pedido inteiro"
+        },
+        "dp_colaborador_id": {
+          "type": "string",
+          "minLength": 1,
+          "description": "quem pediu"
+        }
+      },
+      "additionalProperties": false
+    },
+    "dados": {
+      "type": "object",
+      "required": [
+        "pedido_numero",
+        "motivo",
+        "solicitado_em"
+      ],
+      "properties": {
+        "pedido_numero": {
+          "type": "string",
+          "minLength": 1
+        },
+        "motivo": {
+          "type": "string",
+          "minLength": 1,
+          "description": "sem dado de pessoa"
+        },
+        "solicitado_em": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "additionalProperties": false
+    }
+  }
+}

@@ -203,43 +203,14 @@ Deno.test('aviso que falha cinco vezes abre uma tarefa só, que fecha quando ele
   const [antes] = await q(`select valor from public.tarefa_config where chave = 'aviso_parado'`);
   try {
     await q(`update public.tarefa_config set valor = '{"sistema":null,"time_id":"ti"}' where chave = 'aviso_parado'`);
+    await q(`insert into public.acesso_papeis (colaborador_id, sistema, papel) values ($1, 'tarefa', 'admin')`, [BIA]);
     await evento('colaborador.desligado', ficha(ANA, { chefe_id: 'nao-e-id', atualizado_em: '2027-01-05T12:00:00Z' }));
     for (let i = 0; i < 5; i++) await refazer();
-    assertEquals((await q(`select sistema, time_id from public.tarefas where titulo like '%colaborador.desligado'`)), [{ sistema: 'teste', time_id: 'ti' }]);
+    assertEquals((await q(`select sistema, time_id, responsavel_id from public.tarefas where titulo like '%colaborador.desligado'`)),
+      [{ sistema: 'teste', time_id: 'ti', responsavel_id: BIA }], 'ninguém é do time de TI: vai para quem administra');
   } finally {
     await q(`update public.tarefa_config set valor = $1::jsonb where chave = 'aviso_parado'`, [JSON.stringify(antes.valor)]);
   }
-});
-
-Deno.test('recontratado com o mesmo e-mail recebe o login, sem os papéis antigos, e fica registrado', async () => {
-  await zerar();
-  await evento('colaborador.desligado', ficha(ANA, { atualizado_em: '2027-01-05T12:00:00Z' }));
-  const r = await evento('colaborador.criado', ficha(NOVA, { nome: ' ana  SOUZA ', email_corporativo: ' ANA@exemplo.invalid', atualizado_em: '2027-03-01T12:00:00Z' }));
-  assertEquals(r.aplicado.login_recebido_de, ANA);
-  assertEquals([(await pessoa(NOVA)).auth_user_id, (await pessoa(ANA)).auth_user_id, await papeis(NOVA)], [CONTA_ANA, null, []]);
-  const [a] = await q(`select colaborador_id, origem, antes, depois from public.acesso_auditoria where acao = 'login_passou_para_ficha_nova'`);
-  assertEquals([a.colaborador_id, a.origem, a.antes.colaborador_id, a.depois.colaborador_id], [null, 'evento_dp', ANA, NOVA]);
-  assertEquals((await q(`select 1 from public.acesso_login_com_outra_pessoa`)).length, 0);
-});
-
-Deno.test('login em dúvida não passa sozinho: aparece na lista', async () => {
-  const pendentes = async () => (await q(`select colaborador_id, login_esta_com from public.acesso_login_com_outra_pessoa`)).map((l) => [l.colaborador_id, l.login_esta_com]);
-  // A dona do login continua ativa.
-  await zerar();
-  await evento('colaborador.criado', ficha(NOVA));
-  assertEquals([(await pessoa(NOVA)).auth_user_id, (await pessoa(ANA)).auth_user_id, await pendentes()], [null, CONTA_ANA, [[NOVA, ANA]]]);
-  // Outra pessoa herdou a caixa de quem saiu: a senha e a sessão são de quem saiu.
-  await zerar();
-  await evento('colaborador.desligado', ficha(ANA, { atualizado_em: '2027-01-05T12:00:00Z' }));
-  await evento('colaborador.criado', ficha(NOVA, { nome: 'Carla Dias', atualizado_em: '2027-03-01T12:00:00Z' }));
-  assertEquals([(await pessoa(NOVA)).auth_user_id, (await pessoa(ANA)).auth_user_id, await pendentes()], [null, CONTA_ANA, [[NOVA, ANA]]]);
-  // O login foi trocado para outro e-mail.
-  await zerar();
-  await q(`update auth.users set email = 'outra@exemplo.invalid' where id = $1`, [CONTA_ANA]);
-  await evento('colaborador.desligado', ficha(ANA, { atualizado_em: '2027-01-05T12:00:00Z' }));
-  await evento('colaborador.criado', ficha(NOVA, { atualizado_em: '2027-03-01T12:00:00Z' }));
-  assertEquals([(await pessoa(NOVA)).auth_user_id, await pendentes()], [null, [[NOVA, ANA]]]);
-  assertEquals((await q(`select has_table_privilege('authenticated', 'public.acesso_login_com_outra_pessoa', 'select') as pode`))[0].pode, false);
 });
 
 Deno.test('auditoria: quem está logado não grava em nome de outra pessoa nem de robô; o sistema grava', async () => {

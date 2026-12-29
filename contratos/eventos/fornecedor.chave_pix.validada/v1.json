@@ -55,10 +55,7 @@
           "description": "CNPJ do fornecedor (companies.cnpj) so com digitos; string vazia quando a empresa nao tem CNPJ gravado."
         },
         "titular_documento": {
-          "type": [
-            "string",
-            "null"
-          ],
+          "type": "string",
           "description": "CNPJ do titular da chave, 14 digitos (CHECK na coluna). Garantido nao-nulo quando status='validada'."
         },
         "pix_tipo": {
@@ -118,17 +115,11 @@
           "description": "created_by; nulo quando o cadastro nao veio de um usuario autenticado."
         },
         "liberada_em": {
-          "type": [
-            "string",
-            "null"
-          ],
+          "type": "string",
           "description": "Cadastro + 24 h: antes disso a chave nao pode ser validada. Garantido nao-nulo quando status='validada'."
         },
         "video_validacao_ref": {
-          "type": [
-            "string",
-            "null"
-          ],
+          "type": "string",
           "description": "gravacao_url, ou o caminho no bucket privado quando nao ha URL. Garantido nao-nulo quando status='validada' (CHECK da coluna)."
         },
         "gravacao_url": {
@@ -146,10 +137,7 @@
           "description": "Caminho no bucket privado fornecedor-gravacoes-pix."
         },
         "gravacao_plataforma": {
-          "type": [
-            "string",
-            "null"
-          ],
+          "type": "string",
           "enum": [
             "google_meet",
             "whatsapp_video",
@@ -158,31 +146,19 @@
           "description": "Onde a validacao foi gravada. Garantido nao-nulo quando status e 'em_validacao' ou 'validada' (CHECK)."
         },
         "gravacao_realizada_em": {
-          "type": [
-            "string",
-            "null"
-          ],
+          "type": "string",
           "description": "Quando a videochamada aconteceu. Garantido nao-nulo quando status='validada'."
         },
         "gravacao_registrada_por": {
-          "type": [
-            "string",
-            "null"
-          ],
+          "type": "string",
           "description": "Quem de Compras registrou a gravacao. Garantido nao-nulo quando status='validada'."
         },
         "validada_por": {
-          "type": [
-            "string",
-            "null"
-          ],
+          "type": "string",
           "description": "Quem do Financeiro validou. Nunca e a mesma pessoa que cadastrou nem a que registrou a gravacao (CHECK)."
         },
         "validada_em": {
-          "type": [
-            "string",
-            "null"
-          ],
+          "type": "string",
           "description": "Quando o Financeiro validou."
         },
         "bloqueada_por": {

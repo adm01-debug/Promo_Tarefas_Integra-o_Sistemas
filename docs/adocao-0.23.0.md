@@ -37,6 +37,55 @@ Nas funções muda só o registro de contratos. Muda:
 | Site, Singu e Champions | Subir os arquivos antes de ligar `exigir`: em `exigir`, a 0.23.0 e a 0.23.1 recusam o contrato novo e o campo novo. Em `off` ou `avisar`, aceitam os dois |
 | Pessoas que já estão no espelho | O nome chega no próximo aviso do DP sobre cada uma. Para vir de uma vez, o DP reenvia `colaborador.atualizado` |
 
+## 0.23.4: o login de cada sistema se liga à pessoa
+
+A pessoa nasce no Departamento Pessoal; o login, em cada sistema. Sem ligar os dois, a pessoa entra e nenhum papel vale. Mudam os três modelos do banco: acessos, eventos e tarefas.
+
+- **Sozinho, só sem dúvida nenhuma:** e-mail da empresa igual ao do login, login confirmado e sem bloqueio, uma pessoa e um login com aquele e-mail. **Nasce desligado em cada sistema.**
+- **Administrador, nunca sozinho:** pessoa com papel `admin` ou `*` vai para a lista; quem liga é gente. Vale também depois: se o login foi ligado sozinho e a pessoa vira administradora, a ligação se solta e espera alguém confirmar. Até lá ela fica sem os papéis; ligação feita por gente não muda.
+- **O resto é lista** (`acesso_login_pendencias`), com o motivo, para quem tem o papel `admin` do sistema `acesso`. Ele liga (`acesso_login_ligar`, dizendo quem pediu) e desliga (`acesso_login_desligar`, dizendo o motivo), nunca a si mesmo. Quem entrou e não foi reconhecido pede com `acesso_login_pedir`.
+- Tudo fica em `acesso_auditoria` (entidade `acesso_login`): quem pediu, quem ligou, quem desligou, quem mudou a configuração.
+- Ninguém muda mais o e-mail do próprio cadastro: ele virou a chave da ligação.
+- Sai o que a 0.23.3 fazia para o recontratado (`tarefas_passar_login`, `acesso_login_com_outra_pessoa`): agora é o mesmo caminho, com a mesma chave.
+
+Para ligar o automático num sistema, nesta ordem: as pessoas reais do DP já entraram; alguém conferiu que **o cadastro de login daquele sistema é fechado** (Supabase, Authentication, "Allow new users to sign up" desligado, e nenhum provedor social aberto); então `select acesso_login_configurar(true, '{promobrindes.com.br}', '<quem conferiu>', '<quem mudou>')`. Com o cadastro aberto, quem criasse um login com o e-mail de outra pessoa herdaria os papéis dela.
+
+**Material para o cliente** (imagem do Magic Up, revista): `material.preparado` (Gifts -> Champions, com os canais que o vendedor escolheu) e `material.envio_solicitado` (Champions -> Zapp, um por canal, também para orçamento). O resultado é o `mensagem.status` que já existe, com `origem_registro_id` = `champions_envio_id` (e o `gifts_envio_id`, para o Gifts). Arquivo só por referência interna; link é recusado na porta. SMS fora até o dono aprovar o gasto. O validador de contratos passa a conferir `pattern` e `maxLength`.
+
+**Pedido de cancelamento:** `pedido.cancelamento_solicitado` (Champions -> Supply) trava a compra; `pedido.cancelamento_consultado` (Supply -> Champions) diz se já comprou, e só entra com a chave própria do Supply; `pedido.cancelamento_decidido` (Champions -> Supply) solta a trava.
+
+**Dinheiro:** `pedido.cancelado` diz se o material já foi comprado e quem da direção aprovou; cada setor responde com `pedido.cancelamento_atendido`; `credito_cliente.alterado` (Finance -> Champions); `comissao.apurada` diz quem paga (`destino_pagamento`: `conta_a_pagar` ou `folha`), decidido no DP e trazido em `comissao.percentual.definido`. Finance e DP recebem os dois; **só o indicado lança**.
+
+**Logística e Estoque:** regra nova R-32, "Planejar o frete", assim que o pedido é fechado; a R-27a é o segundo aviso, quando fica pronto. `compra.previsao_alterada` (Supply -> Estoki, Loggi e Champions): a data prevista já vai em `compra.emitida` v2, e este aviso diz quando ela muda. Compra cancelada sai em `compra.encerrada`.
+
+**Item fora do catálogo:** `cotacao.solicitada` e `cotacao.cancelada` (Gifts -> Supply) e `cotacao.respondida` (Supply -> Gifts). A resposta vira custo de compra: só entra com a chave própria do Supply (`PROMO_EVENTOS_DE_SUPPLY` no Gifts), nunca com a comum.
+
+**Quem é quem:** com a chave de um sistema, o aviso não pode dizer que veio de outro: `403 origem_nao_confere`. Nome livre em `origem` continua passando; o que prova quem mandou é a chave.
+
+**Prazo:** conta só o expediente (segunda a sexta, 8h às 18h) mesmo onde o calendário de feriados do DP ainda não chegou; antes, ali, contava hora corrida. **Antes de adotar, veja se `tarefa_feriados` tem os feriados do ano que vem:** com a lista vazia, feriado conta como dia de trabalho. Prazo de tarefa que já existe não muda.
+
+**Quem cobre a pessoa:** `dp_substituto_id` em `ferias.aprovada`, `ferias.alterada` e `ferias.iniciada`, e `ausencia.alterada` (DP -> Singu) para as outras ausências. O motivo nunca sai do DP.
+
+**Aviso histórico:** o que aconteceu antes de um destino ser ligado chega com a data original e a marca `historico`. O espelho fica em dia; não nasce tarefa e ninguém é avisado. Depois que o destino estiver na 0.23.4, quem publica confere lá, roda `select eventos_destino_aceitar_historico('<destino>', true)` e, **uma vez**, `select eventos_republicar_sem_destino('<tipo>')`. Nunca por rotina. Quem trata avisos com função própria lê `evento_inbox.historico`. Atenção: até a 0.23.3 a mesma chamada republicava o que estava guardado como aviso de agora; quem quer isso, de propósito, chama `select eventos_republicar_como_atual('<tipo>')`. A data e a marca já vão na gravação da outbox: sistema com gatilho próprio ali (o Finance) não cria tarefa de aviso velho, sem mudar nada nele.
+
+**Aviso parado sem time:** se ninguém disponível é do time configurado em `tarefa_config.aviso_parado`, a tarefa vai para quem administra o módulo.
+
+**Feriado só onde vale:** grave o lugar do sistema em `tarefa_config`, chave `calendario_local`: `{"uf": "SP", "cidade": "São Paulo"}`, escrito como o DP escreve. Sem ela, todo feriado do espelho conta.
+
+**Retirada de acesso:** só se desfaz por `acesso.provisionar` mais novo; atualização de cadastro nunca devolve papel. Com hora, vale o aviso mais novo. Retirada que vem só com a data vale até o fim daquele dia (ou até agora, se for hoje). Empate, liberação sem data ou do mesmo dia sem ordem certa: a pessoa fica **sem** o papel e quem administra recebe a tarefa "Conferir acesso". Para o DP: mande sempre a hora, e nunca a retirada do sistema inteiro junto com uma liberação no mesmo instante; para trocar um papel por outro, retire só o antigo (`perfil`). Data ilegível não segura a retirada, nem a do próprio aviso, nem com o contrato em `exigir`: vale a hora de chegada, e o que veio fica em `dados._datas_corrigidas` e no log da função. Os demais avisos seguem recusados (422). Quem tem tratador próprio de `acesso.*` segue a mesma regra, ou deixa o kit cuidar.
+
+**Segredo por sistema, antes de ligar qualquer destino para ele:** `PROMO_TAREFAS_WEBHOOK_SECRETS` (porta `tarefas-inbox` e `tarefas-api`) e `PROMO_EVENTOS_WEBHOOK_SECRETS` (`eventos-inbox`), cada um com um valor novo, só daquele sistema. Sem segredo nenhum cadastrado, a porta recusa tudo (`500 sem_segredo`). Confira com um aviso `kit.rota.teste` aceito.
+
+**Aviso recusado pelo Finance:** `compra.aviso_recusado` (Finance -> Supply) mostra em Compras o que o Finance não aceitou de `pagamento.solicitado`, `compra.encerrada` ou `ocorrencia.resolvida`, com motivo de lista fechada e uma frase fixa. O Finance manda um aviso quando a recusa aparece, outro se o motivo muda e outro, com `resolvido_em`, quando se resolve; `revisao` sobe a cada um, e no Supply vale a maior de cada `aviso_id`. Nunca o texto do erro: ele pode citar outra conta.
+
+**Ocorrência resolvida:** `ocorrencia.resolvida` aceita `quantidade_considerada` (número ou nulo): até qual correção do Estoque o Compras tinha visto. Quem ainda não manda continua válido; quem **recebe** precisa da 0.23.4 antes de o Compras passar a mandar.
+
+**Ajustes do próprio sistema:** quem mudou uma função, visão ou regra do kit guarda a mudança em `public.promo_kit_ajustes_do_sistema()`. Os modelos a chamam no fim, e subir de versão não a desfaz. Crie a função na mesma migration, antes dos modelos. O Supply tem os dele prontos em `docs/ajustes/promo-supply.sql`.
+
+**Voltar de versão:** reaplique, na ordem acessos, eventos, tarefas e semente, os modelos da versão anterior. Nada precisa ser apagado antes, e os dados ficam. `scripts/testar-volta.sh` prova isso para a 0.23.0, a 0.23.1 e a 0.23.3. **Exceção:** quem vem da 0.19 ou de antes (Zapp e Hello), porque lá `eventos_publicar` devolve outro tipo. Nesses, a volta começa por apagar essa função, com a assinatura que estiver no banco, e vai escrita e ensaiada na PR de adoção. O que é só da 0.23.4 (ligação de login, `historico`) continua no banco, sem uso.
+
+O primeiro administrador de acessos de cada sistema é ligado pelo próprio sistema (`service_role`), com o sim do dono.
+
 ## 0.23.3: ordem dos avisos, chave por remetente, ciclo do lead e contrato desligado
 
 - **banco, modelo de tarefas:** se o aviso que conclui chegar antes do que abre, a tarefa não nasce para ficar aberta para sempre. Decide a **hora do fato**, não a de chegada: fim de antes não engole a tarefa, e fim atrasado não fecha a que nasceu depois dele;
@@ -157,7 +206,7 @@ Migration nova em cada sistema, na ordem **acessos, eventos, tarefas, semente**,
 | supply | R-02, 17, 22 (já ligadas lá), 16 |
 | design | R-05, 06a, 15, 19b |
 | estoki | R-21, 23, 27b, 29a |
-| loggi | R-14, 20, 27a, 29b |
+| loggi | R-14, 20, 27a, 29b, 32 |
 | fast | R-18, 25, 26 |
 
 - A regra 24 (saldo do fabricado) é a própria R-01 "aguardando gatilho".

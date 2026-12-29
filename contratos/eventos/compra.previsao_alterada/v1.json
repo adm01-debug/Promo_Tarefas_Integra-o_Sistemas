@@ -1,0 +1,68 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "promo-tarefas/contratos/eventos/compra.previsao_alterada/v1",
+  "title": "Mudou a data prevista de chegada de uma compra",
+  "description": "Do Supply, para quem espera o material. Regra do dono (27/12/2026): o Estoque ve o que vai chegar desde a compra, com a data prevista. A primeira data vai em compra.emitida v2, publicada uma vez so; cada mudanca sai aqui, com revisao 1, 2, 3... Vale a maior revisao: aviso atrasado nao volta a data. Compra cancelada ou fechada com menos pecas e compra.encerrada, nao este aviso.",
+  "type": "object",
+  "required": [
+    "ids",
+    "dados"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "ids": {
+      "type": "object",
+      "required": [
+        "supply_pedido_compra_id"
+      ],
+      "properties": {
+        "supply_pedido_compra_id": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "additionalProperties": false
+    },
+    "dados": {
+      "type": "object",
+      "required": [
+        "previsao_chegada",
+        "alterada_em",
+        "revisao"
+      ],
+      "properties": {
+        "previsao_chegada": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "date-time",
+          "description": "a data que vale agora; null = o fornecedor nao deu data nova, e a lista mostra sem previsao"
+        },
+        "alterada_em": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "revisao": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "comeca em 1 na primeira mudanca; vale a maior"
+        },
+        "previsao_anterior": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "compra_numero": {
+          "type": "string",
+          "minLength": 1
+        },
+        "motivo": {
+          "type": "string",
+          "minLength": 1,
+          "description": "sem dado de pessoa"
+        }
+      },
+      "additionalProperties": false
+    }
+  }
+}

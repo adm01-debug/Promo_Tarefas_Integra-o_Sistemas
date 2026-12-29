@@ -68,6 +68,27 @@
         "definido_em": {
           "type": "string",
           "format": "date-time"
+        },
+        "destino_pagamento": {
+          "type": "string",
+          "enum": [
+            "conta_a_pagar",
+            "folha"
+          ],
+          "description": "0.23.4: por onde a comissao desta pessoa e paga. E um parametro do DP, por vinculo; mudou, sai este aviso de novo"
+        },
+        "vinculo": {
+          "type": "string",
+          "enum": [
+            "clt",
+            "pj",
+            "estagiario",
+            "temporario",
+            "intermitente",
+            "aprendiz",
+            "representante"
+          ],
+          "description": "0.23.4: vinculo da pessoa no Departamento Pessoal"
         }
       },
       "additionalProperties": false

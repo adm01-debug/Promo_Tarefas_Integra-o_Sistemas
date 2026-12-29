@@ -1,0 +1,55 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "promo-tarefas/contratos/eventos/cotacao.cancelada/v1",
+  "title": "O item cotado saiu do orcamento, ou o orcamento acabou",
+  "description": "Do Gifts para o Supply (E709). Fecha a tarefa de Compras.",
+  "type": "object",
+  "required": [
+    "ids",
+    "dados"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "ids": {
+      "type": "object",
+      "required": [
+        "gifts_orcamento_id",
+        "gifts_item_id"
+      ],
+      "properties": {
+        "gifts_orcamento_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "gifts_item_id": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "additionalProperties": false
+    },
+    "dados": {
+      "type": "object",
+      "required": [
+        "revisao",
+        "motivo"
+      ],
+      "properties": {
+        "revisao": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "comeca em 1 e sobe a cada mudanca do vendedor; revisao antiga ou repetida nao muda nada"
+        },
+        "motivo": {
+          "type": "string",
+          "enum": [
+            "item_removido",
+            "orcamento_perdido",
+            "orcamento_vencido"
+          ]
+        }
+      },
+      "additionalProperties": false
+    }
+  }
+}

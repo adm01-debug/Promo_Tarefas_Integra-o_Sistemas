@@ -39,7 +39,7 @@ import { fileURLToPath } from 'node:url';
 const KEYWORDS_SUPORTADAS = new Set([
   '$schema', '$id', 'title', 'description',
   'type', 'required', 'properties', 'additionalProperties',
-  'items', 'minItems', 'enum', 'minLength', 'minimum', 'format',
+  'items', 'minItems', 'enum', 'minLength', 'maxLength', 'pattern', 'minimum', 'format',
 ]);
 const FORMATOS_SUPORTADOS = new Set(['uuid', 'date-time', 'date']);
 const TIPOS_JSON = new Set(['object', 'array', 'string', 'number', 'integer', 'boolean', 'null']);
@@ -63,6 +63,8 @@ function andarEsquema(esquema, caminho, problemas, digital) {
   if (esquema.format !== undefined && !FORMATOS_SUPORTADOS.has(esquema.format)) {
     problemas.push(`${caminho}: format nao conferido '${esquema.format}'`);
   }
+  // Sem ^ e $ o padrao aceitaria o texto certo no meio de outro (um link, por exemplo).
+  if (esquema.pattern !== undefined && !/^\^.*\$$/.test(esquema.pattern)) problemas.push(`${caminho}: pattern tem de comecar com ^ e terminar com $`);
   if (esquema.enum !== undefined) {
     if (!Array.isArray(esquema.enum) || esquema.enum.length === 0) problemas.push(`${caminho}: enum vazio`);
     else digital.enums[caminho] = [...esquema.enum].map(String).sort();

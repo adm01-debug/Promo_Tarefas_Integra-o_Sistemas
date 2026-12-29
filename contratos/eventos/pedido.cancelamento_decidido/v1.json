@@ -1,0 +1,60 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "promo-tarefas/contratos/eventos/pedido.cancelamento_decidido/v1",
+  "title": "A direcao decidiu o pedido de cancelamento",
+  "description": "Do Champions para o Supply. recusado e desistido soltam a trava da compra. aprovado mantem a trava ate chegar o pedido.cancelado, que e o que os setores tratam. Sem nome de pessoa e sem valor.",
+  "type": "object",
+  "required": [
+    "ids",
+    "dados"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "ids": {
+      "type": "object",
+      "required": [
+        "champions_pedido_id",
+        "champions_cancelamento_id"
+      ],
+      "properties": {
+        "champions_pedido_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "champions_cancelamento_id": {
+          "type": "string",
+          "format": "uuid",
+          "description": "o mesmo no pedido, na resposta, na decisao e no pedido.cancelado"
+        }
+      },
+      "additionalProperties": false
+    },
+    "dados": {
+      "type": "object",
+      "required": [
+        "pedido_numero",
+        "decisao",
+        "decidido_em"
+      ],
+      "properties": {
+        "pedido_numero": {
+          "type": "string",
+          "minLength": 1
+        },
+        "decisao": {
+          "type": "string",
+          "enum": [
+            "aprovado",
+            "recusado",
+            "desistido"
+          ]
+        },
+        "decidido_em": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "additionalProperties": false
+    }
+  }
+}

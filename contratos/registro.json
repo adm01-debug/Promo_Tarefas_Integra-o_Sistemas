@@ -144,6 +144,53 @@
       "chave_negocio": "compra:{supply_pedido_compra_id}:emitida"
     },
     {
+      "tipo": "cotacao.solicitada",
+      "versao": 1,
+      "evento_matriz": 0,
+      "dono": "Promo_Gifts_V4",
+      "destinos": [
+        "Promo_Supply_V2"
+      ],
+      "chave_negocio": "cotacao:{gifts_orcamento_id}:{gifts_item_id}:solicitada:{revisao}",
+      "schema": "contratos/eventos/cotacao.solicitada/v1.json"
+    },
+    {
+      "tipo": "cotacao.cancelada",
+      "versao": 1,
+      "evento_matriz": 0,
+      "dono": "Promo_Gifts_V4",
+      "destinos": [
+        "Promo_Supply_V2"
+      ],
+      "chave_negocio": "cotacao:{gifts_orcamento_id}:{gifts_item_id}:cancelada:{revisao}",
+      "schema": "contratos/eventos/cotacao.cancelada/v1.json"
+    },
+    {
+      "tipo": "cotacao.respondida",
+      "versao": 1,
+      "evento_matriz": 0,
+      "dono": "Promo_Supply_V2",
+      "destinos": [
+        "Promo_Gifts_V4"
+      ],
+      "chave_negocio": "cotacao:{gifts_orcamento_id}:{gifts_item_id}:r{revisao}",
+      "so_identificado": true,
+      "schema": "contratos/eventos/cotacao.respondida/v1.json"
+    },
+    {
+      "tipo": "compra.previsao_alterada",
+      "versao": 1,
+      "evento_matriz": 0,
+      "dono": "Promo_Supply_V2",
+      "destinos": [
+        "Estoki_V2 (lista do que vai chegar)",
+        "Promo_Champions_V2.1",
+        "Loggi_Flow_V2"
+      ],
+      "chave_negocio": "compra:{supply_pedido_compra_id}:previsao:{revisao}",
+      "schema": "contratos/eventos/compra.previsao_alterada/v1.json"
+    },
+    {
       "tipo": "compra.encerrada",
       "versao": 1,
       "evento_matriz": 0,
@@ -155,6 +202,17 @@
       ],
       "chave_negocio": "compra:{supply_pedido_compra_id}:encerrada",
       "schema": "contratos/eventos/compra.encerrada/v1.json"
+    },
+    {
+      "tipo": "compra.aviso_recusado",
+      "versao": 1,
+      "evento_matriz": 0,
+      "dono": "Promo_Finance_V2",
+      "destinos": [
+        "Promo_Supply_V2 (tela de Compras: o que o Finance recusou e por quê)"
+      ],
+      "chave_negocio": "aviso:{aviso_id}:recusa:{revisao}",
+      "schema": "contratos/eventos/compra.aviso_recusado/v1.json"
     },
     {
       "tipo": "conta_pagar.criada",
@@ -352,6 +410,40 @@
       "schema": "contratos/eventos/pedido.alterado/v1.json"
     },
     {
+      "tipo": "pedido.cancelamento_solicitado",
+      "versao": 1,
+      "evento_matriz": 0,
+      "dono": "Promo_Champions_V2.1",
+      "destinos": [
+        "Promo_Supply_V2"
+      ],
+      "chave_negocio": "cancelamento:{champions_cancelamento_id}:solicitado",
+      "schema": "contratos/eventos/pedido.cancelamento_solicitado/v1.json"
+    },
+    {
+      "tipo": "pedido.cancelamento_consultado",
+      "versao": 1,
+      "evento_matriz": 0,
+      "dono": "Promo_Supply_V2",
+      "destinos": [
+        "Promo_Champions_V2.1"
+      ],
+      "chave_negocio": "cancelamento:{champions_cancelamento_id}:consultado:{consultado_em}",
+      "so_identificado": true,
+      "schema": "contratos/eventos/pedido.cancelamento_consultado/v1.json"
+    },
+    {
+      "tipo": "pedido.cancelamento_decidido",
+      "versao": 1,
+      "evento_matriz": 0,
+      "dono": "Promo_Champions_V2.1",
+      "destinos": [
+        "Promo_Supply_V2"
+      ],
+      "chave_negocio": "cancelamento:{champions_cancelamento_id}:decidido",
+      "schema": "contratos/eventos/pedido.cancelamento_decidido/v1.json"
+    },
+    {
       "tipo": "pedido.cancelado",
       "versao": 1,
       "evento_matriz": 33,
@@ -367,6 +459,18 @@
         "Promo_Finance_V2"
       ],
       "schema": "contratos/eventos/pedido.cancelado/v1.json"
+    },
+    {
+      "tipo": "pedido.cancelamento_atendido",
+      "versao": 1,
+      "evento_matriz": 0,
+      "dono": "Promo_Design_V2 (arte), Promo_Supply_V2 (compra), Fast_Gravacoes_V2 (gravacao), Estoki_V2 (expedicao), Loggi_Flow_V2 e Lalamove_V2 (transporte)",
+      "destinos": [
+        "Promo_Champions_V2.1",
+        "Promo_Finance_V2 (so registra o custo)"
+      ],
+      "chave_negocio": "cancelamento:{champions_cancelamento_id}:{champions_item_id}:{setor}:{revisao}",
+      "schema": "contratos/eventos/pedido.cancelamento_atendido/v1.json"
     },
     {
       "tipo": "pedido.criado",
@@ -891,7 +995,7 @@
         "Singu_V2",
         "Promo_Champions_V2.1"
       ],
-      "chave_negocio": "lead:{lead_captado_id}:consentimento_retirado",
+      "chave_negocio": "consentimento:{origem_sistema}:{origem_registro_id}:retirado",
       "schema": "contratos/eventos/lead.consentimento.retirado/v1.json"
     },
     {
@@ -917,13 +1021,36 @@
       "schema": "contratos/eventos/interacao.registrada/v1.json"
     },
     {
+      "tipo": "material.preparado",
+      "versao": 1,
+      "evento_matriz": 0,
+      "dono": "Promo_Gifts_V4",
+      "destinos": [
+        "Promo_Champions_V2.1"
+      ],
+      "chave_negocio": "material:{gifts_envio_id}:preparado",
+      "schema": "contratos/eventos/material.preparado/v1.json"
+    },
+    {
+      "tipo": "material.envio_solicitado",
+      "versao": 1,
+      "evento_matriz": 0,
+      "dono": "Promo_Champions_V2.1",
+      "destinos": [
+        "Zapp_Web_V2",
+        "Singu_V2 (prova de que o envio existe, antes de entregar telefone ou e-mail ao Zapp)"
+      ],
+      "chave_negocio": "envio:{champions_envio_id}",
+      "schema": "contratos/eventos/material.envio_solicitado/v1.json"
+    },
+    {
       "tipo": "mensagem.status",
       "versao": 1,
       "evento_matriz": 34,
-      "dono": "Zapp_Web_V2 (WhatsApp e SMS) e Fuxico_V2 (e-mail)",
+      "dono": "Zapp_Web_V2 (WhatsApp, SMS e o e-mail que ele envia) e Fuxico_V2 (e-mail)",
       "destinos": [
-        "o sistema que pediu o envio (Promo_Champions_V2.1, Promo_Gifts_V4, Promo_Supply_V2, Promo_Finance_V2, Loggi_Flow_V2, Lalamove_V2)",
-        "Singu_V2 (so situacao descadastro)"
+        "o sistema que pediu o envio (Promo_Champions_V2.1, Promo_Gifts_V4, Promo_Supply_V2, Promo_Finance_V2, Loggi_Flow_V2, Lalamove_V2); de material.envio_solicitado: Promo_Champions_V2.1 e Promo_Gifts_V4",
+        "Singu_V2 (situacao descadastro, e o envio de orcamento, com gifts_orcamento_id)"
       ],
       "chave_negocio": "mensagem:{mensagem_id}:{situacao}",
       "schema": "contratos/eventos/mensagem.status/v1.json"
@@ -941,6 +1068,17 @@
       ],
       "chave_negocio": "consentimento:{singu_contato_id}:{canal}:{epoch}",
       "schema": "contratos/eventos/singu.consentimento.alterado/v1.json"
+    },
+    {
+      "tipo": "credito_cliente.alterado",
+      "versao": 1,
+      "evento_matriz": 0,
+      "dono": "Promo_Finance_V2",
+      "destinos": [
+        "Promo_Champions_V2.1"
+      ],
+      "chave_negocio": "credito_cliente:{finance_credito_id}:{finance_movimento_id}",
+      "schema": "contratos/eventos/credito_cliente.alterado/v1.json"
     },
     {
       "tipo": "credito.solicitado",
@@ -1021,7 +1159,8 @@
         "Singu_V2",
         "Fator_X_V2",
         "Promo_Gifts_V4",
-        "Zapp_Web_V2"
+        "Zapp_Web_V2",
+        "Lalamove_V2 (guarda so ids, numero, data prometida e entregas)"
       ],
       "chave_negocio": "pedido:{champions_pedido_id}:formalizado",
       "schema": "contratos/eventos/pedido.formalizado/v2.json"
@@ -1217,6 +1356,17 @@
         "sistemas que guardam cadastro de pessoa (acesso, responsavel de tarefa, organograma)"
       ],
       "schema": "contratos/eventos/colaborador.cargo.alterado/v1.json"
+    },
+    {
+      "tipo": "ausencia.alterada",
+      "versao": 1,
+      "evento_matriz": 0,
+      "dono": "Departamento_Pessoal_V3",
+      "destinos": [
+        "Singu_V2 (carteira, durante o periodo)"
+      ],
+      "chave_negocio": "ausencia:{dp_ausencia_id}:{alterada_em}",
+      "schema": "contratos/eventos/ausencia.alterada/v1.json"
     },
     {
       "tipo": "ferias.solicitada",

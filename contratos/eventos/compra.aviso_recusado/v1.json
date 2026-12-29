@@ -1,0 +1,112 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "promo-tarefas/contratos/eventos/compra.aviso_recusado/v1",
+  "title": "O Finance recusou um aviso de Compras, ou a recusa se resolveu",
+  "description": "Do Finance, para Compras ver na tela do Supply o que precisa consertar. Um aviso quando a recusa aparece, outro se o motivo muda, e outro com resolvido_em quando o mesmo aviso, ou um novo da mesma compra, e aceito. Vale a maior revisao de cada aviso_id; repetir a mesma recusa nao manda nada. Sem o id da compra o Finance nao manda: fica so o alerta ao Financeiro. texto e uma frase fixa por motivo, nunca o texto do erro: sem dado de pessoa, sem valor e sem descricao de outra conta.",
+  "type": "object",
+  "required": [
+    "ids",
+    "dados"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "ids": {
+      "type": "object",
+      "required": [
+        "supply_pedido_compra_id"
+      ],
+      "properties": {
+        "supply_pedido_compra_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "ocorrencia_id": {
+          "type": "string",
+          "minLength": 1,
+          "description": "so quando o aviso recusado foi ocorrencia.resolvida; o mesmo dados.ocorrencia_id dele"
+        }
+      },
+      "additionalProperties": false
+    },
+    "dados": {
+      "type": "object",
+      "required": [
+        "aviso_id",
+        "aviso_tipo",
+        "motivo",
+        "texto",
+        "recusado_em",
+        "revisao"
+      ],
+      "properties": {
+        "aviso_id": {
+          "type": "string",
+          "format": "uuid",
+          "description": "o evento_id do aviso recusado"
+        },
+        "aviso_tipo": {
+          "type": "string",
+          "enum": [
+            "pagamento.solicitado",
+            "compra.encerrada",
+            "ocorrencia.resolvida"
+          ],
+          "description": "so os que nascem no Supply"
+        },
+        "motivo": {
+          "type": "string",
+          "enum": [
+            "origem_nao_aceita",
+            "dados_incompletos",
+            "erro_interno",
+            "prioridade_invalida",
+            "parcelas_invalidas",
+            "parcelas_nao_somam_o_total",
+            "empresa_pagadora_desconhecida",
+            "ja_registrado_diferente",
+            "conta_duplicada",
+            "quantidade_invalida",
+            "itens_nao_fecham",
+            "sem_motivo",
+            "quantidade_diferente_do_pagamento",
+            "preco_maior_que_o_pedido",
+            "ja_encerrada_diferente",
+            "desfecho_desconhecido",
+            "desconto_invalido"
+          ],
+          "description": "os tres primeiros valem para qualquer aviso; os seis seguintes sao de pagamento.solicitado, os seis depois de compra.encerrada e os dois ultimos de ocorrencia.resolvida"
+        },
+        "texto": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 300,
+          "description": "frase pronta para a tela de Compras"
+        },
+        "recusado_em": {
+          "type": "string",
+          "format": "date-time",
+          "description": "quando foi recusado por este motivo"
+        },
+        "revisao": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "por aviso_id: comeca em 1 e sobe quando o motivo muda e quando se resolve; vale a maior"
+        },
+        "resolvido_em": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "date-time",
+          "description": "quando a recusa deixou de existir; ausente ou null = continua aberta"
+        },
+        "resolvido_por_aviso_id": {
+          "type": "string",
+          "format": "uuid",
+          "description": "o evento_id do aviso novo que resolveu; ausente quando foi o proprio aviso, refeito"
+        }
+      },
+      "additionalProperties": false
+    }
+  }
+}
