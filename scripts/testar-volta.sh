@@ -7,7 +7,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 if [ -z "${CRUZADA_CONS:-}" ]; then
-  PROMO_TAREFAS_COMANDO='bash scripts/testar-volta.sh' exec scripts/testar-banco.sh
+  PROMO_TAREFAS_MOTOR=local PROMO_TAREFAS_COMANDO='bash scripts/testar-volta.sh' exec scripts/testar-banco.sh
 fi
 declare -A COMMIT=([0.23.0]=ca589910c [0.23.1]=7951b6164 [0.23.3]=9730c9fd5)
 TMP="$(mktemp -d)"; trap 'rm -rf "$TMP"' EXIT
