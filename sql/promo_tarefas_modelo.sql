@@ -1590,7 +1590,7 @@ begin
     select * from public.tarefas
      where status not in ('done', 'cancelled')
        and prazo is not null and isfinite(prazo)
-       and prazo < p_agora + interval '2 days'
+       and prazo < p_agora + interval '5 days'
      order by prazo, id
   loop
     -- dias uteis entre o prazo e hoje; negativo = ainda nao venceu
@@ -1605,9 +1605,6 @@ begin
         from generate_series(v_hoje, (t.prazo at time zone c_fuso)::date, interval '1 day') as d
        where d::date + c_abre < (t.prazo at time zone c_fuso)
          and public.tarefas_eh_dia_util(d::date);
-      v_dias := -v_dias;
-      v_dias := v_dias + 1;
-      v_dias := -(v_dias - 1);
     end if;
     v_dias := trunc(v_dias);
 
@@ -1616,7 +1613,7 @@ begin
       continue;
     end if;
 
-    if v_dias <= -2 then
+    if v_dias = -2 then
       v_marco := -2;
     elsif v_dias = 0 or v_dias = 1 then
       v_marco := 0;
