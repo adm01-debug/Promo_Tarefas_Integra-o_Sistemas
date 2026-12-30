@@ -3,7 +3,7 @@
   "pastas": {
     "src": {
       "destino": "src/vendor/promo-tarefas",
-      "hash": "d4fca750c06419912390f6fc6b8cf24cd9d3164d58b46c6c707d1e28aa4cf036",
+      "hash": "ab08a3d6d8ed7bb87c32de087e0979b0b34555bcda09e25d50726f811805c768",
       "arquivos": {
         "adapter.ts": "137f858c79c5df83a649b24609eaa6c3df0ec77fa9ab2cdb192f738ad7406b2a",
         "adapters/__tests__/supabaseModelosAviso.test.ts": "44d9aa1b64fd98e558b384bf51059e64771b1f681276891854d18cdcd2a19b8e",
@@ -150,7 +150,7 @@
         "hooks/tasks/__tests__/prazoUtil.test.ts": "b1698b6d5ae62f97c663eebf21192b0ceaeaaa3ee4133d9d4e57585c17627393",
         "hooks/tasks/__tests__/quadroAvancado.test.ts": "5c6bcb4fa30e65c411a6dc85e2ad349b2d057685e8088026c7bd4e2b4f58a2e4",
         "hooks/tasks/__tests__/quadrosELimites.test.ts": "eeb614582a911431f3dcf4c9738ee780cadd8b4fba948b2433a0a788abea589b",
-        "hooks/tasks/__tests__/recorrencia.test.ts": "276f2efbad5a779bc3c24f8ddd4ca81e61c3048cf4db1a56f3dc48ba0d0bf51b",
+        "hooks/tasks/__tests__/recorrencia.test.ts": "1d962c0d7cc8534831a62706c6f68cde0a3c60acc26258c4b8b220ac0ba6321c",
         "hooks/tasks/__tests__/useMyWorkItems.idempotencia.test.tsx": "f7d76f96e573265e40c4b45023102d140345481e6025ad554b34e306567b1d61",
         "hooks/tasks/__tests__/useMyWorkItems.paginacao.test.tsx": "a14f13a62a40b672f4eae32ed41c17fcdd813ba52895d10a54482baf2496b027",
         "hooks/tasks/__tests__/useMyWorkItems.test.tsx": "e8afb99b6f93fec81303c3ecb278cfba70f1d23789cab20fc3df869a92838ab8",
@@ -169,7 +169,7 @@
         "hooks/tasks/horasUteis.ts": "4cb79050c5a8d0f88942cf801432e53375bbda79b8d1d343749bd5cd23d994a5",
         "hooks/tasks/prazoUtil.ts": "2d33ca50459d63bed19bc37bdb31db863d191fbc8199c4fa6dcf465ebeb32026",
         "hooks/tasks/quadroAvancado.ts": "18c9cbd2d85ddeb2c412f1157043de41a0c850bf831a8d610f44d154d2923c39",
-        "hooks/tasks/recorrencia.ts": "a93f1e1e5225f387980e2a3b19252f6e799f0727c75b4a586730dfc1abadbbe9",
+        "hooks/tasks/recorrencia.ts": "bcba16934c36ebe39fa9a790333d038465eed4fb79b813e41c266f1b0f30a132",
         "hooks/tasks/useAvisosTarefa.ts": "8768222d53ea124ca2868b5aea34f163dc3939a64b274d4878a405639980c74e",
         "hooks/tasks/useMyTasks.ts": "35d703b03bcc9c50ee1e7c5ac71b8147d35b3e6d487da7aa56964d05bc6d41bf",
         "hooks/tasks/useMyWorkItems.ts": "3e68555ab0a9824dbebc31afa95affbce67432098632a37fd55b65810704bed1",
