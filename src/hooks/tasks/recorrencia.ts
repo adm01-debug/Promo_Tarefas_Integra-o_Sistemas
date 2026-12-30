@@ -47,9 +47,18 @@ export function proximoPrazoRecorrente(prazo: string, regra: RecurrenceRule, opc
   return instanteNoFuso(util, msDoDiaNoFuso(prazo, fuso), fuso).toISOString();
 }
 
-/** Chave idempotente da ocorrência (vai em `chave_idempotencia`): refazer não duplica. */
-export function chaveDaOcorrencia(serieId: string, prazo: string, fuso: string = EXPEDIENTE_PADRAO.fuso): string {
-  return `recorrencia:${serieId}:${diaNoFuso(prazo, fuso)}`;
+/**
+ * Chave idempotente da ocorrência (vai em `chave_idempotencia`): refazer não duplica.
+ * Uma ocorrência por série, pessoa e período (regra 5 de E274): trocar o responsável
+ * da série muda a chave, então cada ocupante recebe a sua.
+ */
+export function chaveDaOcorrencia(
+  serieId: string,
+  colaborador: string | null | undefined,
+  prazo: string,
+  fuso: string = EXPEDIENTE_PADRAO.fuso,
+): string {
+  return `recorrencia:${serieId}:${colaborador ?? 'sem-pessoa'}:${diaNoFuso(prazo, fuso)}`;
 }
 
 export interface ProximaOcorrencia {
@@ -70,7 +79,7 @@ export function proximaOcorrencia(tarefa: WorkItemEquipe, opcoes: OpcoesRecorren
   const serie = tarefa.parent_recurrence_id ?? tarefa.id;
   const prazo = proximoPrazoRecorrente(tarefa.due_date, tarefa.recurrence_rule, opcoes);
   return {
-    chave_idempotencia: chaveDaOcorrencia(serie, prazo, opcoes.fuso),
+    chave_idempotencia: chaveDaOcorrencia(serie, tarefa.assigned_to, prazo, opcoes.fuso),
     rascunho: {
       title: tarefa.title,
       description: tarefa.description,

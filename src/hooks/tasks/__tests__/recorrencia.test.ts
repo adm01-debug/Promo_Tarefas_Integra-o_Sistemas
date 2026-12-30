@@ -52,7 +52,7 @@ describe('proximaOcorrencia', () => {
       recurrence_rule: 'weekly', parent_recurrence_id: 'raiz', coluna_id: null,
     });
     expect(r.rascunho.checklist).toEqual([{ id: 'i1', item: 'Conferir', obrigatorio: true, feito: false }]);
-    expect(r.chave_idempotencia).toBe('recorrencia:raiz:2026-12-14');
+    expect(r.chave_idempotencia).toBe('recorrencia:raiz:ana:2026-12-14');
   });
   it('a série mantém o parent_recurrence_id da raiz', () => {
     expect(proximaOcorrencia({ ...base, id: 'filha', parent_recurrence_id: 'raiz' })!.rascunho.parent_recurrence_id).toBe('raiz');
@@ -64,6 +64,19 @@ describe('proximaOcorrencia', () => {
     expect(proximaOcorrencia({ ...base, due_date: null })).toBeNull();
   });
   it('a chave é a mesma para a mesma ocorrência (refazer não duplica)', () => {
-    expect(chaveDaOcorrencia('s', iso('2026-12-14', '15:00'))).toBe(proximaOcorrencia(base)!.chave_idempotencia.replace('raiz', 's'));
+    expect(chaveDaOcorrencia('s', 'ana', iso('2026-12-14', '15:00'))).toBe(proximaOcorrencia(base)!.chave_idempotencia.replace('raiz', 's'));
+  });
+
+  it('trocar o responsável da série muda a chave: cada pessoa recebe a sua ocorrência', () => {
+    const daAna = proximaOcorrencia(base)!;
+    const doBruno = proximaOcorrencia({ ...base, assigned_to: 'bruno' })!;
+    expect(doBruno.rascunho.due_date).toBe(daAna.rascunho.due_date);
+    expect(doBruno.chave_idempotencia).not.toBe(daAna.chave_idempotencia);
+    expect(doBruno.chave_idempotencia).toBe('recorrencia:raiz:bruno:2026-12-14');
+  });
+
+  it('sem pessoa a chave não fica vazia (não colide com outra série)', () => {
+    expect(chaveDaOcorrencia('s', null, iso('2026-12-14', '15:00'))).toBe('recorrencia:s:sem-pessoa:2026-12-14');
+    expect(chaveDaOcorrencia('s', undefined, iso('2026-12-14', '15:00'))).toBe(chaveDaOcorrencia('s', null, iso('2026-12-14', '15:00')));
   });
 });
