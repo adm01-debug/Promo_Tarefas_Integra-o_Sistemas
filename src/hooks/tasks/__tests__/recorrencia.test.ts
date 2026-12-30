@@ -70,7 +70,7 @@ describe('proximaOcorrencia', () => {
   it('trocar o responsável da série muda a chave: cada pessoa recebe a sua ocorrência', () => {
     const daAna = proximaOcorrencia(base)!;
     const doBruno = proximaOcorrencia({ ...base, assigned_to: 'bruno' })!;
-    expect(doBruno.due_date).toBe(daAna.due_date);
+    expect(doBruno.rascunho.due_date).toBe(daAna.rascunho.due_date);
     expect(doBruno.chave_idempotencia).not.toBe(daAna.chave_idempotencia);
     expect(doBruno.chave_idempotencia).toBe('recorrencia:raiz:bruno:2026-12-14');
   });
