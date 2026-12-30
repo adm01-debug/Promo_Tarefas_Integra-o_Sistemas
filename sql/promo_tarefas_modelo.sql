@@ -1541,6 +1541,146 @@ begin
   end if;
 end $$;
 
+-- ------ 5.1.1 Escalada por marcos (E274) -----------------------------------
+-- A varredura acima so avisa o responsavel. Esta funcao sobe o aviso pelos
+-- marcos: 2 dias uteis antes do prazo -> responsavel; no dia e vencido ->
+-- responsavel e coordenador; +2 e +3 dias -> direcao; +10, +15 e +30 dias ->
+-- coordenador e direcao (E274 / DETALHES L1022-1043).
+-- Fora do expediente o aviso espera a proxima hora util, salvo prazo vencido.
+create or replace function public.tarefas_escalar_atrasos(p_agora timestamptz default now())
+returns int
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  c_fuso   constant text := 'America/Sao_Paulo';
+  c_abre   constant interval := interval '8 hours';
+  c_fecha  constant interval := interval '18 hours';
+  v_hoje   date;
+  v_hora   interval;
+  v_dia    timestamptz;
+  v_chave  text;
+  v_dias   numeric;
+  v_marco  int;
+  v_dir    text;
+  v_id     text;
+  v_n      int := 0;
+  t        public.tarefas%rowtype;
+begin
+  if p_agora is null then
+    raise exception 'escalar_atrasos_sem_data' using errcode = '22023';
+  end if;
+  if to_regprocedure('public.eventos_publicar(text,text,jsonb,jsonb,text,integer)') is null then
+    return 0;
+  end if;
+  if not exists (select 1 from public.evento_destinos d
+                  where d.ativo and ('tarefa.escalada' = any (d.tipos) or '*' = any (d.tipos))) then
+    return 0;
+  end if;
+  v_hoje := (p_agora at time zone c_fuso)::date;
+  if not public.tarefas_eh_dia_util(v_hoje) then
+    return 0;
+  end if;
+  v_hora := (p_agora at time zone c_fuso)::time::interval;
+  v_dir  := public.tarefas_config('papel_direcao', '"direcao"'::jsonb) #>> '{}';
+  v_dia  := v_hoje::timestamp at time zone c_fuso;
+
+  for t in
+    select * from public.tarefas
+     where status not in ('done', 'cancelled')
+       and prazo is not null and isfinite(prazo)
+       and prazo < p_agora + interval '2 days'
+     order by prazo, id
+  loop
+    -- dias uteis entre o prazo e hoje; negativo = ainda nao venceu
+    v_dias := 0;
+    if t.prazo < p_agora then
+      select count(*) into v_dias
+        from generate_series((t.prazo at time zone c_fuso)::date, v_hoje, interval '1 day') as d
+       where d::date + c_abre > (t.prazo at time zone c_fuso)
+         and public.tarefas_eh_dia_util(d::date);
+    else
+      select -count(*) into v_dias
+        from generate_series(v_hoje, (t.prazo at time zone c_fuso)::date, interval '1 day') as d
+       where d::date + c_abre < (t.prazo at time zone c_fuso)
+         and public.tarefas_eh_dia_util(d::date);
+      v_dias := -v_dias;
+      v_dias := v_dias + 1;
+      v_dias := -(v_dias - 1);
+    end if;
+    v_dias := trunc(v_dias);
+
+    -- fora do expediente, so escalada de vencido: o resto espera hora util
+    if (v_hora < c_abre or v_hora >= c_fecha) and v_dias < 1 then
+      continue;
+    end if;
+
+    if v_dias <= -2 then
+      v_marco := -2;
+    elsif v_dias = 0 or v_dias = 1 then
+      v_marco := 0;
+    elsif v_dias = 2 then
+      v_marco := 2;
+    elsif v_dias = 3 then
+      v_marco := 3;
+    elsif v_dias >= 30 then
+      v_marco := 30;
+    elsif v_dias >= 15 then
+      v_marco := 15;
+    elsif v_dias >= 10 then
+      v_marco := 10;
+    else
+      continue;
+    end if;
+
+    v_chave := 'tarefa:' || t.id || ':escalada:' || v_marco || ':' || to_char(v_hoje, 'YYYY-MM-DD');
+    continue when exists (select 1 from public.outbox o where o.tipo = 'tarefa.escalada' and o.chave_unica = v_chave);
+
+    begin
+      v_id := public.eventos_publicar(
+        'tarefa.escalada', t.sistema,
+        jsonb_strip_nulls(jsonb_build_object(
+          'sistema_dono', t.sistema,
+          'versao_dono', t.versao,
+          'titulo', t.titulo,
+          'tipo', t.tipo,
+          'prazo', t.prazo,
+          'dia', v_dia,
+          'marco_dias_uteis', v_marco,
+          'dias_uteis_atraso', v_dias,
+          'escalar_para', case
+                            when v_marco <= 0 then 'responsavel_coordenador'
+                            when v_marco in (2, 3) then 'direcao'
+                            else 'coordenador_direcao'
+                          end,
+          'origem', public.tarefas_origem(t.regra_id, t.criado_por_id, t.responsavel_id),
+          'responsavel_colaborador_id', t.responsavel_id,
+          'papel_coordenador', public.tarefas_config('papel_coordenador', '"coordenador"'::jsonb) #>> '{}',
+          'papel_direcao', case when exists (select 1 from public.acesso_papeis p where p.chave = v_dir) then v_dir else null end)),
+        jsonb_strip_nulls(jsonb_build_object('tarefa_dono_id', t.id, 'dp_colaborador_id', t.responsavel_id)),
+        v_chave,
+        1);
+      if v_id is not null and v_id <> 'sem_destino_ativo' then
+        v_n := v_n + 1;
+      end if;
+    exception when others then
+      raise warning 'promo-tarefas: escalada da tarefa % (marco %) nao publicada: %', t.id, v_marco, sqlerrm;
+    end;
+  end loop;
+  return v_n;
+end;
+$$;
+revoke all on function public.tarefas_escalar_atrasos(timestamptz) from public, anon, authenticated;
+grant execute on function public.tarefas_escalar_atrasos(timestamptz) to service_role;
+
+do $$
+begin
+  if exists (select 1 from pg_extension where extname = 'pg_cron') then
+    perform cron.schedule('promo-tarefas-escalar-atrasos', '45 11 * * 1-5', 'select public.tarefas_escalar_atrasos()');
+  end if;
+end $$;
+
 -- -----------------------------------------------------------------------------
 -- 5.2 Quem recebe a tarefa: papel, chefe imediato, rodízio e carteira (A-08..A-10)
 -- -----------------------------------------------------------------------------
@@ -1601,7 +1741,11 @@ insert into public.tarefa_config (chave, valor, descricao) values
   ('papel_coordenador', '"coordenador"'::jsonb,
    'Papel (cargo do DP ou perfil do promo-acessos) do coordenador do time dono do quadro: recebe "Papel X sem ocupante" e "Tratar robô parado". Proposta do plano 200; o dono confirma o nome.'),
   ('papel_vago_sla_horas_uteis', '4'::jsonb,
-   'Prazo, em horas úteis, da tarefa "Papel X sem ocupante". Proposta do plano 200 (A-08).')
+   'Prazo, em horas úteis, da tarefa "Papel X sem ocupante". Proposta do plano 200 (A-08).'),
+  ('papel_direcao', '"direcao"'::jsonb,
+   'Papel (cargo do DP ou perfil do promo-acessos) da direção: recebe a escalada de atraso nos marcos 2, 3, 10, 15 e 30 dias úteis. Sem ocupante, a escalada cai para o coordenador.'),
+  ('escalada_sla_horas_uteis', '1'::jsonb,
+   'Prazo, em horas úteis, para o coordenador e a direção tratarem um aviso de tarefa atrasada antes de o atraso subir de marco.')
 on conflict (chave) do nothing;
 
 -- Posição do rodízio (A-09): o último que recebeu em cada fila. Lida com trava de
@@ -5141,7 +5285,7 @@ security definer
 set search_path = ''
 as $$
 declare
-  v_jobs constant text[] := array['promo-tarefas-varrer-atrasos', 'promo-tarefas-robos'];
+  v_jobs constant text[] := array['promo-tarefas-varrer-atrasos', 'promo-tarefas-robos', 'promo-tarefas-escalar-atrasos'];
   v_historico text := 'null::timestamptz, null::text';
   v_juncao text := '';
 begin
