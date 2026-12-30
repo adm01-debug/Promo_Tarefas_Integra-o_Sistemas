@@ -18,7 +18,8 @@
 -- Prazo diferente do manual, por decisão mais nova: pós-venda em 3 horas úteis para o
 -- vendedor (dono, 15/12/2026) e 1 dia útil para nota e boleto. Horas são úteis, menos
 -- as 24 da expedição. Prazo se muda na tela de regras; a semente nunca reescreve o que
--- já foi gravado. Régua de atraso (coordenador, direção) ainda não existe no motor.
+-- já foi gravado. A régua de atraso conta os dias úteis; a escalada por marcos (responsável,
+-- coordenador, direção) fica em public.tarefas_escalar_atrasos, no motor.
 --
 -- Papéis (coordenador_comercial, analista_credito...) são nomes de `acesso_papeis`. Papel
 -- sem ocupante deixa a tarefa na fila do time e avisa o coordenador, como em toda regra.
