@@ -1123,6 +1123,65 @@ as $$
   end
 $$;
 
+-- 0.23.5 (E274 / aviso 9453): quando um aviso nao sai por falta do kit de eventos ou
+-- de destino ativo, a funcao nao quebra (segue devolvendo 0/null), mas grava UMA linha
+-- por dia dizendo o motivo. Dia nao util nao e falha: nao grava. O Promo_360 le pela
+-- visao tarefa_avisos_nao_sairam_visao.
+create table if not exists public.tarefa_avisos_nao_sairam (
+  id        uuid primary key default gen_random_uuid(),
+  chave     text not null unique,
+  funcao    text not null,
+  motivo    text not null check (motivo in ('sem_kit_eventos', 'sem_destino_ativo')),
+  dia       date not null,
+  criado_em timestamptz not null default now()
+);
+
+alter table public.tarefa_avisos_nao_sairam enable row level security;
+
+create index if not exists tarefa_avisos_nao_sairam_dia_idx
+  on public.tarefa_avisos_nao_sairam (dia desc, funcao, motivo);
+
+revoke all on public.tarefa_avisos_nao_sairam from public, anon, authenticated;
+grant select on public.tarefa_avisos_nao_sairam to service_role;
+
+create or replace function public.tarefas_registrar_aviso_nao_saiu(
+  p_funcao text,
+  p_motivo text,
+  p_agora  timestamptz default now()
+)
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  c_fuso constant text := 'America/Sao_Paulo';
+  v_dia  date;
+begin
+  if p_funcao is null or p_motivo is null then
+    return;
+  end if;
+  v_dia := (coalesce(p_agora, now()) at time zone c_fuso)::date;
+  if not public.tarefas_eh_dia_util(v_dia) then
+    return;
+  end if;
+  insert into public.tarefa_avisos_nao_sairam (chave, funcao, motivo, dia)
+  values ('aviso_nao_saiu:' || p_funcao || ':' || p_motivo || ':' || v_dia::text,
+          p_funcao, p_motivo, v_dia)
+  on conflict (chave) do nothing;
+end;
+$$;
+
+revoke all on function public.tarefas_registrar_aviso_nao_saiu(text, text, timestamptz)
+  from public, anon, authenticated;
+grant execute on function public.tarefas_registrar_aviso_nao_saiu(text, text, timestamptz)
+  to service_role;
+
+create or replace view public.tarefa_avisos_nao_sairam_visao with (security_invoker = true) as
+select a.funcao, a.motivo, a.dia, count(*)::bigint as quantidade, max(a.criado_em) as ultimo_em
+  from public.tarefa_avisos_nao_sairam a
+ group by a.funcao, a.motivo, a.dia;
+
 -- O tipo de retorno já foi uuid em banco antigo; `create or replace` não troca
 -- tipo de retorno, então a função sai antes (o revoke volta logo abaixo).
 drop function if exists public.tarefas_publicar_ponte(public.tarefas, text, timestamptz);
@@ -1149,6 +1208,11 @@ begin
     return null;
   end if;
   if to_regprocedure('public.eventos_publicar(text,text,jsonb,jsonb,text,integer)') is null then
+    begin
+      perform public.tarefas_registrar_aviso_nao_saiu('tarefas_publicar_ponte', 'sem_kit_eventos', now());
+    exception when others then
+      raise warning 'aviso nao sai: falha ao registrar %', sqlerrm;
+    end;
     return null;
   end if;
 
@@ -1467,12 +1531,22 @@ begin
     raise exception 'varrer_atrasos_sem_data' using errcode = '22023';
   end if;
   if to_regprocedure('public.eventos_publicar(text,text,jsonb,jsonb,text,integer)') is null then
+    begin
+      perform public.tarefas_registrar_aviso_nao_saiu('tarefas_varrer_atrasos', 'sem_kit_eventos', p_agora);
+    exception when others then
+      raise warning 'aviso nao sai: falha ao registrar %', sqlerrm;
+    end;
     return 0;
   end if;
   -- Ninguem assina tarefa.atrasada: nao publica. Sem isto cada tarefa atrasada
   -- viraria 1 linha por dia em evento_publicacao_falha (sem_destino).
   if not exists (select 1 from public.evento_destinos d
                   where d.ativo and ('tarefa.atrasada' = any (d.tipos) or '*' = any (d.tipos))) then
+    begin
+      perform public.tarefas_registrar_aviso_nao_saiu('tarefas_varrer_atrasos', 'sem_destino_ativo', p_agora);
+    exception when others then
+      raise warning 'aviso nao sai: falha ao registrar %', sqlerrm;
+    end;
     return 0;
   end if;
   v_hoje := (p_agora at time zone c_fuso)::date;
@@ -1574,10 +1648,20 @@ begin
     raise exception 'escalar_atrasos_sem_data' using errcode = '22023';
   end if;
   if to_regprocedure('public.eventos_publicar(text,text,jsonb,jsonb,text,integer)') is null then
+    begin
+      perform public.tarefas_registrar_aviso_nao_saiu('tarefas_escalar_atrasos', 'sem_kit_eventos', p_agora);
+    exception when others then
+      raise warning 'aviso nao sai: falha ao registrar %', sqlerrm;
+    end;
     return 0;
   end if;
   if not exists (select 1 from public.evento_destinos d
                   where d.ativo and ('tarefa.escalada' = any (d.tipos) or '*' = any (d.tipos))) then
+    begin
+      perform public.tarefas_registrar_aviso_nao_saiu('tarefas_escalar_atrasos', 'sem_destino_ativo', p_agora);
+    exception when others then
+      raise warning 'aviso nao sai: falha ao registrar %', sqlerrm;
+    end;
     return 0;
   end if;
   v_hoje := (p_agora at time zone c_fuso)::date;
