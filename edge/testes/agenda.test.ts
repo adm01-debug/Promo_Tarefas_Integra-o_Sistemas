@@ -13,7 +13,7 @@ for (const u of URLS) {
     throw new Error('PROMO_EVENTOS_TESTE_DB_ORIGEM e PROMO_TAREFAS_TESTE_DB precisam apontar para o Postgres descartável local (scripts/testar-banco.sh)');
   }
 }
-const JOBS = ['promo-tarefas-robos', 'promo-tarefas-varrer-atrasos'];
+const JOBS = ['promo-tarefas-escalar-atrasos', 'promo-tarefas-robos', 'promo-tarefas-varrer-atrasos'];
 const MODELO = await Deno.readTextFile(new URL('../../sql/promo_tarefas_modelo.sql', import.meta.url));
 /** Os blocos `do $$ … end $$;` do modelo que agendam no pg_cron. */
 const BLOCOS = (MODELO.match(/^do \$\$[\s\S]*?^end \$\$;/gm) ?? []).filter((b) => b.includes('cron.schedule'));
@@ -27,7 +27,7 @@ const bancos = await Promise.all(URLS.map(async (u) => {
 }));
 
 Deno.test('agenda: os blocos de agendamento do modelo não engolem erro', () => {
-  assertEquals(BLOCOS.length, 2);
+  assertEquals(BLOCOS.length, 3);
   for (const b of BLOCOS) assert(!/\bexception\b/i.test(b), `bloco com exception:\n${b}`);
   assertEquals(JOBS.filter((j) => !BLOCOS.some((b) => b.includes(`'${j}'`))), []);
 });
