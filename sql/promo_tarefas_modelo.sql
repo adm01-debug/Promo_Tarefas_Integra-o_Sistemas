@@ -1543,9 +1543,11 @@ end $$;
 
 -- ------ 5.1.1 Escalada por marcos (E274) -----------------------------------
 -- A varredura acima so avisa o responsavel. Esta funcao sobe o aviso pelos
--- marcos: 2 dias uteis antes do prazo -> responsavel; no dia e vencido ->
--- responsavel e coordenador; +2 e +3 dias -> direcao; +10, +15 e +30 dias ->
--- coordenador e direcao (E274 / DETALHES L1022-1043).
+-- marcos: 2 dias uteis antes do prazo -> responsavel; no dia do prazo ->
+-- responsavel e coordenador (marco 0, vence hoje); 1 dia depois -> marco 1
+-- (venceu); de 3 a 9 dias uteis o aviso REPETE a cada 2 dias uteis (marcos
+-- 3, 5, 7 e 9) para responsavel e coordenador; marco 2 -> direcao; +10, +15
+-- e +30 dias -> coordenador e direcao (E274 / DETALHES L1022-1043).
 -- Fora do expediente o aviso espera a proxima hora util, salvo prazo vencido.
 create or replace function public.tarefas_escalar_atrasos(p_agora timestamptz default now())
 returns int
@@ -1615,12 +1617,14 @@ begin
 
     if v_dias = -2 then
       v_marco := -2;
-    elsif v_dias = 0 or v_dias = 1 then
+    elsif v_dias = 0 then
       v_marco := 0;
+    elsif v_dias = 1 then
+      v_marco := 1;
     elsif v_dias = 2 then
       v_marco := 2;
-    elsif v_dias = 3 then
-      v_marco := 3;
+    elsif v_dias in (3, 5, 7, 9) then
+      v_marco := v_dias;
     elsif v_dias >= 30 then
       v_marco := 30;
     elsif v_dias >= 15 then
@@ -1647,8 +1651,9 @@ begin
           'marco_dias_uteis', v_marco,
           'dias_uteis_atraso', v_dias,
           'escalar_para', case
-                            when v_marco <= 0 then 'responsavel_coordenador'
-                            when v_marco in (2, 3) then 'direcao'
+                            when v_marco <= 1 then 'responsavel_coordenador'
+                            when v_marco = 2 then 'direcao'
+                            when v_marco between 3 and 9 then 'responsavel_coordenador'
                             else 'coordenador_direcao'
                           end,
           'origem', public.tarefas_origem(t.regra_id, t.criado_por_id, t.responsavel_id),
