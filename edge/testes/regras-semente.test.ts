@@ -99,8 +99,8 @@ Deno.test('as 31 regras do manual e a do frete (R-32) estão cobertas, e o prazo
     'R-07': '2h úteis', 'R-08': '4h úteis', 'R-09': '2h úteis', 'R-10': '4h úteis', 'R-11': 'mesmo dia útil', 'R-12': '4h úteis',
     'R-13': '1 dia útil', 'R-14': '1 dia útil', 'R-15': 'mesmo dia útil', 'R-16': '8h úteis', 'R-17': 'mesmo dia útil', 'R-18': '4h úteis',
     'R-19a': '4h úteis', 'R-19b': '4h úteis', 'R-19c': '4h úteis', 'R-20': '4h úteis', 'R-21': '4h úteis', 'R-22': '4h úteis',
-    'R-23': '8h úteis', 'R-25': '1 dia útil', 'R-26': '8h úteis', 'R-27a': '24h corridas', 'R-27b': '24h corridas',
-    'R-28': 'mesmo dia útil', 'R-29a': 'despacho_limite ou 24h corridas', 'R-29b': 'despacho_limite ou 24h corridas',
+    'R-23': '8h úteis', 'R-25': '1 dia útil', 'R-26': '8h úteis', 'R-27a': '24h úteis', 'R-27b': '24h úteis',
+    'R-28': 'mesmo dia útil', 'R-29a': 'despacho_limite ou 24h úteis', 'R-29b': 'despacho_limite ou 24h úteis',
     'R-30a': '3h úteis', 'R-30b': '1 dia útil', 'R-31': 'vencimento', 'R-32': '1 dia útil',
   });
 });
