@@ -3,11 +3,24 @@
  *
  * Origem: `Promo_Champions_V2.1` — `task_assignments.recurrence_rule` (texto
  * `daily | weekly | monthly`) e `parent_recurrence_id` (id comum às ocorrências da
- * série), `taskConsoleHelpers.ts` (`RECURRENCE_LABELS`). O Champions só guarda a
- * regra; quem gera a próxima ocorrência é esta função, que também pula fim de
- * semana e feriado (lista do DP) para o prazo cair em dia útil.
+ * série), `taskConsoleHelpers.ts` (`RECURRENCE_LABELS`). O Champions só guarda a regra; quem gera a próxima ocorrência é esta função.
+ * O prazo por regra conta em horas úteis por jornada (expediente + feriados do
+ * DP): diária = 1 jornada; semanal = 4 jornadas (40h úteis a partir do prazo);
+ * mensal = mês de calendário ajustado a dia útil, mantendo a hora original.
+ * Não há ficha do cargo no kit; o chamador pode passar o expediente em `expediente`.
  */
-import { diaNoFuso, EXPEDIENTE_PADRAO, instanteNoFuso, msDoDiaNoFuso, proximoDiaUtil, type FeriadoEntrada } from './horasUteis';
+import {
+  ajustarParaJanela,
+  diaNoFuso,
+  ehDiaUtil,
+  EXPEDIENTE_PADRAO,
+  horasDoDiaUtil,
+  instanteNoFuso,
+  msDoDiaNoFuso,
+  somarHorasUteis,
+  type Expediente,
+  type FeriadoEntrada,
+} from './horasUteis';
 import type { WorkItemEquipe } from './workItemExtra.types';
 
 export type RecurrenceRule = 'daily' | 'weekly' | 'monthly';
@@ -22,10 +35,6 @@ export function ehRegraValida(v: unknown): v is RecurrenceRule {
   return v === 'daily' || v === 'weekly' || v === 'monthly';
 }
 
-function somarDias(dia: string, n: number): string {
-  return new Date(new Date(`${dia}T00:00:00Z`).getTime() + n * 86_400_000).toISOString().slice(0, 10);
-}
-
 /** +1 mês de calendário; dia 31 em mês curto vira o último dia do mês. */
 function somarMes(dia: string): string {
   const [a, m, d] = dia.split('-').map(Number);
@@ -33,18 +42,55 @@ function somarMes(dia: string): string {
   return new Date(Date.UTC(a, m, Math.min(d, ultimo))).toISOString().slice(0, 10);
 }
 
+function msDaHora(hhmm: string): number {
+  const [h, m] = hhmm.split(':').map(Number);
+  return (h * 60 + m) * 60_000;
+}
+
+function somarUmDia(dia: string): string {
+  return new Date(new Date(`${dia}T00:00:00Z`).getTime() + 86_400_000).toISOString().slice(0, 10);
+}
+
+const MAX_DIAS_MES = 3_700;
+
 export interface OpcoesRecorrencia {
   feriados?: readonly FeriadoEntrada[];
   fuso?: string;
+  /** Expediente do cargo (jornada); padrão 08–18 em São Paulo. */
+  expediente?: Expediente;
 }
 
-/** Próximo prazo da série, mesma hora do dia; cai no próximo dia útil se preciso. */
+const JORNADAS_POR_REGRA: Record<'daily' | 'weekly', number> = { daily: 1, weekly: 4 };
+
+/**
+ * Próximo prazo da série.
+ * Diária e semanal contam horas úteis (1 e 4 jornadas). Mensal cai no mesmo dia
+ * do mês seguinte, ajustado a dia útil; dentro do expediente, mantém a hora do dia.
+ */
 export function proximoPrazoRecorrente(prazo: string, regra: RecurrenceRule, opcoes: OpcoesRecorrencia = {}): string {
-  const fuso = opcoes.fuso ?? EXPEDIENTE_PADRAO.fuso;
-  const dia = diaNoFuso(prazo, fuso);
-  const bruto = regra === 'daily' ? somarDias(dia, 1) : regra === 'weekly' ? somarDias(dia, 7) : somarMes(dia);
-  const util = proximoDiaUtil(bruto, opcoes.feriados);
-  return instanteNoFuso(util, msDoDiaNoFuso(prazo, fuso), fuso).toISOString();
+  const expediente: Expediente = {
+    ...EXPEDIENTE_PADRAO,
+    ...opcoes.expediente,
+    fuso: opcoes.fuso ?? opcoes.expediente?.fuso ?? EXPEDIENTE_PADRAO.fuso,
+  };
+  const fuso = expediente.fuso;
+  if (regra === 'monthly') {
+    const bruto = somarMes(diaNoFuso(prazo, fuso));
+    const ms = msDoDiaNoFuso(prazo, fuso);
+    if (ms >= msDaHora(expediente.inicio) && ms < msDaHora(expediente.fim)) {
+      // mantém a hora original também quando o dia do mês cai em fim de semana/feriado
+      let dia = bruto;
+      for (let i = 0; i < MAX_DIAS_MES; i++) {
+        if (ehDiaUtil(dia, opcoes.feriados)) return instanteNoFuso(dia, ms, fuso).toISOString();
+        dia = somarUmDia(dia);
+      }
+      throw new RangeError('sem expediente em 10 anos');
+    }
+    const alvo = ajustarParaJanela(instanteNoFuso(bruto, ms, fuso), { feriados: opcoes.feriados, expediente });
+    return alvo.toISOString();
+  }
+  const horas = JORNADAS_POR_REGRA[regra] * horasDoDiaUtil(expediente);
+  return somarHorasUteis(prazo, horas, { feriados: opcoes.feriados, expediente }).toISOString();
 }
 
 /**
