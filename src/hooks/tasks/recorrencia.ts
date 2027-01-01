@@ -42,6 +42,17 @@ function somarMes(dia: string): string {
   return new Date(Date.UTC(a, m, Math.min(d, ultimo))).toISOString().slice(0, 10);
 }
 
+function msDaHora(hhmm: string): number {
+  const [h, m] = hhmm.split(':').map(Number);
+  return (h * 60 + m) * 60_000;
+}
+
+function somarUmDia(dia: string): string {
+  return new Date(new Date(`${dia}T00:00:00Z`).getTime() + 86_400_000).toISOString().slice(0, 10);
+}
+
+const MAX_DIAS_MES = 3_700;
+
 export interface OpcoesRecorrencia {
   feriados?: readonly FeriadoEntrada[];
   fuso?: string;

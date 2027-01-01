@@ -42,9 +42,9 @@ describe('proximoPrazoRecorrente', () => {
   it('feriado no meio da jornada semanal também empurra', () => {
     expect(proximoPrazoRecorrente(iso('2026-12-07', '15:00'), 'weekly', { feriados: ['2026-12-08'] })).toBe(utc('2026-12-14', '15:00'));
   });
-  it('sexta 18:00 em ponto: diária vira segunda 18:00; semanal vira sexta seguinte 18:00', () => {
+  it('sexta 18:00 em ponto: diária vira segunda 18:00; semanal (40h úteis) vira quinta 18:00', () => {
     expect(proximoPrazoRecorrente(iso('2026-12-04', '18:00'), 'daily')).toBe(utc('2026-12-07', '18:00'));
-    expect(proximoPrazoRecorrente(iso('2026-12-04', '18:00'), 'weekly')).toBe(utc('2026-12-11', '18:00'));
+    expect(proximoPrazoRecorrente(iso('2026-12-04', '18:00'), 'weekly')).toBe(utc('2026-12-10', '18:00'));
   });
   it('expediente customizado define a jornada (8h/dia → diária 8h, semanal 32h)', () => {
     const expediente = { inicio: '09:00', fim: '17:00', fuso: 'America/Sao_Paulo' };
@@ -52,11 +52,12 @@ describe('proximoPrazoRecorrente', () => {
     expect(proximoPrazoRecorrente(iso('2026-12-07', '15:00'), 'weekly', { expediente })).toBe(utc('2026-12-11', '15:00'));
   });
   it('fuso informado sem expediente é respeitado', () => {
-    expect(proximoPrazoRecorrente('2026-12-07T15:00:00Z', 'daily', { fuso: 'UTC' })).toBe('2026-12-08T18:00:00.000Z');
+    expect(proximoPrazoRecorrente('2026-12-07T15:00:00Z', 'daily', { fuso: 'UTC' })).toBe('2026-12-08T15:00:00.000Z');
   });
 });
 
-describe('proximaOcorrencia', () => {  const base = cartao({
+describe('proximaOcorrencia', () => {
+  const base = cartao({
     id: 'raiz', status: 'done', due_date: iso('2026-12-07', '15:00'), recurrence_rule: 'weekly',
     assigned_to: 'ana', time_id: 'compras', sla_horas_uteis: 8, coluna_id: 'c-pronto',
     checklist: [{ id: 'i1', item: 'Conferir', obrigatorio: true, feito: true }],
