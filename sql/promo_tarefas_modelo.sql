@@ -1617,12 +1617,10 @@ end $$;
 
 -- ------ 5.1.1 Escalada por marcos (E274) -----------------------------------
 -- A varredura acima so avisa o responsavel. Esta funcao sobe o aviso pelos
--- marcos: 2 dias uteis antes do prazo -> responsavel; no dia do prazo ->
--- responsavel e coordenador (marco 0, vence hoje); 1 dia depois -> marco 1
--- (venceu); de 3 a 9 dias uteis o aviso REPETE a cada 2 dias uteis (marcos
--- 3, 5, 7 e 9) para responsavel e coordenador; marco 2 -> direcao; +10, +15
--- e +30 dias -> coordenador e direcao (E274 / DETALHES L1022-1043).
--- Fora do expediente o aviso espera a proxima hora util, salvo prazo vencido.
+-- marcos do manual (cap. 05 §5.11), um aviso por marco e por prazo: 2 dias uteis
+-- antes -> responsavel; no dia e no 1o dia vencido -> tambem o coordenador;
+-- +2, +3, +10, +15 e +30 -> coordenador e direcao. Rotina que ficou sem rodar
+-- manda o ultimo marco alcancado. Fora do expediente so o urgente sai.
 create or replace function public.tarefas_escalar_atrasos(p_agora timestamptz default now())
 returns int
 language plpgsql
@@ -1676,7 +1674,7 @@ begin
     select * from public.tarefas
      where status not in ('done', 'cancelled')
        and prazo is not null and isfinite(prazo)
-       and prazo < p_agora + interval '5 days'
+       and prazo < p_agora + interval '20 days'   -- 2 dias uteis cabem aqui com fim de semana e feriadao
      order by prazo, id
   loop
     -- dias uteis entre o prazo e hoje; negativo = ainda nao venceu
@@ -1688,38 +1686,30 @@ begin
          and public.tarefas_eh_dia_util(d::date);
     else
       select -count(*) into v_dias
-        from generate_series(v_hoje, (t.prazo at time zone c_fuso)::date, interval '1 day') as d
-       where d::date + c_abre < (t.prazo at time zone c_fuso)
-         and public.tarefas_eh_dia_util(d::date);
+        from generate_series(v_hoje + 1, (t.prazo at time zone c_fuso)::date, interval '1 day') as d
+       where public.tarefas_eh_dia_util(d::date);
     end if;
     v_dias := trunc(v_dias);
 
-    -- fora do expediente, so escalada de vencido: o resto espera hora util
-    if (v_hora < c_abre or v_hora >= c_fecha) and v_dias < 1 then
+    -- fora do expediente so o urgente avisa: o resto espera a proxima hora util
+    if (v_hora < c_abre or v_hora >= c_fecha) and t.prioridade <> 'urgent' then
       continue;
     end if;
 
-    if v_dias = -2 then
-      v_marco := -2;
-    elsif v_dias = 0 then
-      v_marco := 0;
-    elsif v_dias = 1 then
-      v_marco := 1;
-    elsif v_dias = 2 then
-      v_marco := 2;
-    elsif v_dias in (3, 5, 7, 9) then
-      v_marco := v_dias;
-    elsif v_dias >= 30 then
-      v_marco := 30;
-    elsif v_dias >= 15 then
-      v_marco := 15;
-    elsif v_dias >= 10 then
-      v_marco := 10;
-    else
-      continue;
-    end if;
+    -- um aviso por marco; se a rotina ficou sem rodar, vale o ultimo marco alcancado
+    v_marco := case
+                 when v_dias = -2 then -2
+                 when v_dias < 0 then null
+                 when v_dias < 3 then v_dias
+                 when v_dias < 10 then 3
+                 when v_dias < 15 then 10
+                 when v_dias < 30 then 15
+                 else 30
+               end;
+    continue when v_marco is null;
 
-    v_chave := 'tarefa:' || t.id || ':escalada:' || v_marco || ':' || to_char(v_hoje, 'YYYY-MM-DD');
+    -- a chave leva o dia do PRAZO, nao o de hoje: o marco sai uma vez; prazo novo reabre a regua
+    v_chave := 'tarefa:' || t.id || ':escalada:' || v_marco || ':' || to_char(t.prazo at time zone c_fuso, 'YYYY-MM-DD');
     continue when exists (select 1 from public.outbox o where o.tipo = 'tarefa.escalada' and o.chave_unica = v_chave);
 
     begin
@@ -1735,15 +1725,14 @@ begin
           'marco_dias_uteis', v_marco,
           'dias_uteis_atraso', v_dias,
           'escalar_para', case
+                            when v_marco < 0 then 'responsavel'
                             when v_marco <= 1 then 'responsavel_coordenador'
-                            when v_marco = 2 then 'direcao'
-                            when v_marco between 3 and 9 then 'responsavel_coordenador'
                             else 'coordenador_direcao'
                           end,
           'origem', public.tarefas_origem(t.regra_id, t.criado_por_id, t.responsavel_id),
           'responsavel_colaborador_id', t.responsavel_id,
           'papel_coordenador', public.tarefas_config('papel_coordenador', '"coordenador"'::jsonb) #>> '{}',
-          'papel_direcao', case when exists (select 1 from public.acesso_papeis p where p.chave = v_dir) then v_dir else null end)),
+          'papel_direcao', case when exists (select 1 from public.acesso_papeis p where p.papel = v_dir and p.ativo) then v_dir else null end)),
         jsonb_strip_nulls(jsonb_build_object('tarefa_dono_id', t.id, 'dp_colaborador_id', t.responsavel_id)),
         v_chave,
         1);
