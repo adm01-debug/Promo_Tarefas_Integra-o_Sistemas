@@ -81,20 +81,18 @@ const AJUSTE: Record<string, { ids?: Record<string, unknown>; dados?: Record<str
   'R-10': { dados: { decisao: 'reprovado' } },
   'R-17': { dados: { execucao: 'externa' } },
 };
-const FINANCE_JA_TEM = (s: Semente) => s.regra === 1;   // usa o contexto que só o Finance calcula (testado abaixo)
+const FINANCE_JA_TEM = (s: Semente) => s.regra === 1 || s.regra === 24;   // usa o contexto que só o Finance calcula (testado abaixo)
 
 // ---------------------------------------------------------------------------- catálogo
 Deno.test('as 31 regras do manual e a do frete (R-32) estão cobertas, e o prazo de cada uma é o aprovado', () => {
   const regras = [...new Set(SEMENTE.map((s) => s.regra))].sort((a, b) => a - b);
-  // A 24 (saldo do fabricado) é a R-01 "aguardando gatilho", liberada por conta_pagar.liberada.
-  assertEquals(regras, Array.from({ length: 32 }, (_, i) => i + 1).filter((n) => n !== 24));
-  assert(SEMENTE.some((s) => s.regra === 1 && s.nome.includes('aguardando gatilho')));
+  assertEquals(regras, Array.from({ length: 32 }, (_, i) => i + 1));
   const prazo = (s: Semente) =>
     [s.prazo_campo, s.sla_horas_uteis && `${s.sla_horas_uteis}h úteis`,
       s.prazo_dias_uteis !== undefined && (s.prazo_dias_uteis === 0 ? 'mesmo dia útil' : `${s.prazo_dias_uteis} dia útil`),
       s.prazo_horas_corridas && `${s.prazo_horas_corridas}h corridas`].filter(Boolean).join(' ou ');
   assertEquals(Object.fromEntries(SEMENTE.map((s) => [s.chave_regra, prazo(s)])), {
-    'R-01a': 'vencimento', 'R-01b': 'vencimento', 'R-01c': 'vencimento', 'R-01d': 'vencimento',
+    'R-01a': 'vencimento', 'R-01b': 'vencimento', 'R-01c': 'vencimento', 'R-01d': 'vencimento', 'R-24a': 'vencimento', 'R-24b': 'vencimento',
     'R-02': '4h úteis', 'R-03': 'prazo_em ou 1h úteis', 'R-04': 'prazo_em ou 1h úteis', 'R-05': '8h úteis', 'R-06a': '2h úteis', 'R-06b': '4h úteis',
     'R-07': '2h úteis', 'R-08': '4h úteis', 'R-09': '2h úteis', 'R-10': '4h úteis', 'R-11': 'mesmo dia útil', 'R-12': '4h úteis',
     'R-13': '1 dia útil', 'R-14': '1 dia útil', 'R-15': 'mesmo dia útil', 'R-16': '8h úteis', 'R-17': 'mesmo dia útil', 'R-18': '4h úteis',
@@ -115,7 +113,7 @@ Deno.test('todo aviso de regra tem contrato, e o registro manda esse aviso para 
     // Aviso (que abre ou que fecha) publicado pelo próprio dono da tarefa precisa de destino
     // para a tarefas-inbox dele mesmo: a semente tem de dizer. A R-01 já está resolvida no Finance.
     const seu = (t?: string) => !!t && (registroDo(t) ?? registroDo(t, 2))!.dono.includes(REPOSITORIO[s.sistema]);
-    if (s.regra !== 1 && (seu(s.evento) || seu(s.evento_conclusao))) {
+    if (!FINANCE_JA_TEM(s) && (seu(s.evento) || seu(s.evento_conclusao))) {
       assert(s.antes_de_ligar?.includes('tarefas-inbox'), `${s.chave_regra}: falta dizer que o destino é ele mesmo`);
     }
   }
@@ -130,7 +128,7 @@ Deno.test('semear grava tudo desligado, não duplica, e aviso nenhum gera tarefa
     const [{ r: de_novo }] = await q<{ r: Record<string, string[]> }>(`select public.tarefas_regras_semear($1) as r`, [sistema]);
     assertEquals([de_novo.criadas_desligadas, de_novo.ja_existiam], [[], r.criadas_desligadas]);
   }
-  assertEquals(await q(`select count(*)::int as n, count(*) filter (where ativa)::int as ligadas from public.regras_tarefa`), [{ n: 40, ligadas: 0 }]);
+  assertEquals(await q(`select count(*)::int as n, count(*) filter (where ativa)::int as ligadas from public.regras_tarefa`), [{ n: 42, ligadas: 0 }]);
   const r = await chega('compra.coleta_autorizada', aviso('compra.coleta_autorizada'));
   assertEquals([r.criadas, r.sem_tratador], [[], true]);
   await assertRejects(() => q(`select public.tarefas_regras_semear('zapp')`), Error, 'sistema_sem_regra_na_semente');
@@ -215,22 +213,98 @@ Deno.test('cada regra com aviso de fechamento: o aviso certo fecha, o de outra d
 });
 
 // ---------------------------------------------------------------------------- casos que decidem dinheiro e retrabalho
-Deno.test('R-01 no contexto do Finance: até R$ 5.000 vai ao analista, acima à diretora, e a parcela presa espera em Futuras', async () => {
+const parcela = (n: number, valor_alcada: number, liberada: boolean, gatilho = 'entrada') => aviso('conta_pagar.criada', {
+  ids: { supply_pedido_compra_id: VENDEDOR },
+  dados: { parcela: n, total_parcelas: 9, valor: 100, valor_alcada, liberada, gatilho, fornecedor: 'Fornecedor', oc: '10', vencimento: '2027-03-10T21:00:00Z' },
+});
+const regrasDas = async (ids: string[]) => (await q(
+  `select g.chave_regra from public.tarefas t join public.regras_tarefa g on g.id = t.regra_id where t.id = any($1)`, [ids])).map((x) => x.chave_regra);
+
+Deno.test('R-01 e R-24 no contexto do Finance: alçada, saldo do fabricado em tarefa própria e nunca duas para a mesma parcela', async () => {
   await zerar();
   await q(`select public.tarefas_regras_semear('finance')`);
-  await q(`select public.tarefas_regras_ligar('finance', array['R-01a','R-01b','R-01c','R-01d'])`);
-  const parcela = (n: number, valor_alcada: number, liberada: boolean) => ({ supply_pedido_compra_id: 'oc', parcela: n, total_parcelas: 9, valor: 100, valor_alcada, liberada,
-    fornecedor: 'Fornecedor', oc: '10', vencimento: '2027-03-10T21:00:00Z' });
-  const nome = async (p: Record<string, unknown>) => {
-    const r = await chega('conta_pagar.criada', p);
-    return (await q(`select g.chave_regra from public.tarefas t join public.regras_tarefa g on g.id = t.regra_id where t.id = any($1)`, [r.criadas])).map((x) => x.chave_regra);
-  };
+  await q(`select public.tarefas_regras_ligar('finance', array['R-01a','R-01b','R-01c','R-01d','R-24a','R-24b'])`);
+  const nome = async (p: Record<string, unknown>) => regrasDas((await chega('conta_pagar.criada', p)).criadas);
   assertEquals(await nome(parcela(1, 5000, true)), ['R-01a']);
   assertEquals(await nome(parcela(2, 5000.01, true)), ['R-01b']);
   assertEquals(await nome(parcela(3, 5000, false)), ['R-01c']);
   assertEquals(await nome(parcela(4, 9000, false)), ['R-01d']);
-  const pago = await chega('pagamento.efetuado', { supply_pedido_compra_id: 'oc', parcela: 1 });
-  assertEquals(pago.concluidas.length, 1);
+  assertEquals(await nome(parcela(5, 5000, false, 'triagem_aprovada')), ['R-24a']);
+  assertEquals(await nome(parcela(6, 9000, false, 'triagem_aprovada')), ['R-24b']);
+  assertEquals(await nome(parcela(7, 5000, true, 'triagem_aprovada')), ['R-01a']);     // já liberada: vai direto para pagar
+  assertEquals(await nome(parcela(5, 5000, false, 'triagem_aprovada')), []);           // o mesmo fato de novo
+  const [t] = await q(`select titulo, (prazo = timestamptz '2027-03-10 18:00-03') as no_vencimento from public.tarefas
+                         where chave_idempotencia like '%:parcela:5'`);
+  assertEquals(t, { titulo: 'Pagar saldo do fabricado — OC 10, parcela 5 de 9', no_vencimento: true });
+  const pago = await chega('pagamento.efetuado', { supply_pedido_compra_id: VENDEDOR, parcela: 5, parcela_numero: 5 });
+  assertEquals(await regrasDas(pago.concluidas), ['R-24a']);
+});
+
+Deno.test('R-24 é pulada onde a R-01 aguardando gatilho já pega o saldo (escrita à mão ou semeada na versão anterior)', async () => {
+  for (const chave of [null, 'R-01c']) {
+    await zerar();
+    await q(`insert into public.regras_tarefa (sistema, chave_regra, nome, evento, tipo, titulo_modelo, time_id)
+             values ('finance', $1, 'R-01 Pagar fornecedor (aguardando gatilho, até R$ 5.000)', 'conta_pagar.criada', 't', 't', 'financeiro')`, [chave]);
+    const [{ r }] = await q<{ r: Record<string, string[]> }>(`select public.tarefas_regras_semear('finance') as r`);
+    assertEquals(r.criadas_desligadas.filter((c) => c.startsWith('R-24')), [], String(chave));
+    assertEquals(r.ja_existiam.filter((c) => c.startsWith('R-24')), ['R-24a', 'R-24b'], String(chave));
+  }
+});
+
+// ---------------------------------------------------------------------------- casos da ordem de serviço
+Deno.test('aviso sem o campo que decide a alçada não abre tarefa errada', async () => {
+  await zerar();
+  await q(`select public.tarefas_regras_semear('finance')`);
+  await q(`select public.tarefas_regras_ligar('finance', array['R-01a','R-01b','R-01c','R-01d','R-24a','R-24b'])`);
+  const { valor_alcada: _sem, ...incompleto } = parcela(1, 5000, false, 'triagem_aprovada');
+  assertEquals((await chega('conta_pagar.criada', incompleto)).criadas, []);
+  assertEquals(await q(`select count(*)::int as n from public.tarefas where tipo <> 'papel_vago'`), [{ n: 0 }]);
+});
+
+Deno.test('sistema sem regra na semente: leitura vazia, carga recusada com nome e nada gravado', async () => {
+  await zerar();
+  for (const sistema of ['gifts', 'zapp']) {
+    assertEquals(await q(`select * from public.tarefas_regras_semente($1)`, [sistema]), []);
+    await assertRejects(() => q(`select public.tarefas_regras_semear($1)`, [sistema]), Error, 'sistema_sem_regra_na_semente');
+  }
+  assertEquals(await q(`select count(*)::int as n from public.regras_tarefa`), [{ n: 0 }]);
+});
+
+Deno.test('anon e authenticated não leem, não semeiam e não ligam a semente', async () => {
+  for (const papel of ['anon', 'authenticated']) {
+    for (const sql of [`select public.tarefas_regras_semente('supply')`, `select public.tarefas_regras_semear('supply')`,
+      `select public.tarefas_regras_ligar('supply', array['R-20'])`]) {
+      await q('begin');
+      await q(`set local role ${papel}`);
+      await assertRejects(() => q(sql), Error, 'permission denied', `${papel}: ${sql}`);
+      await q('rollback');
+    }
+  }
+});
+
+Deno.test('duas sessões ao mesmo tempo: semear não duplica regra e o mesmo aviso abre uma tarefa só', async () => {
+  await zerar();
+  const outra = new pg.Client({ connectionString: URL_DB });
+  await outra.connect();
+  try {
+    const semear = `select public.tarefas_regras_semear('loggi')`;
+    await Promise.all([db.query(semear), outra.query(semear)]);
+    assertEquals(await q(`select count(*)::int as n, count(distinct chave_regra)::int as d from public.regras_tarefa`),
+      [{ n: SEMENTE.filter((s) => s.sistema === 'loggi').length, d: SEMENTE.filter((s) => s.sistema === 'loggi').length }]);
+    await q(`select public.tarefas_regras_ligar('loggi', array['R-20'])`);
+    const emitir = `select public.tarefas_processar_evento(gen_random_uuid(), 'compra.coleta_autorizada', 'teste', $1::jsonb)`;
+    const dados = [JSON.stringify(aviso('compra.coleta_autorizada'))];
+    await Promise.all([db.query(emitir, dados), outra.query(emitir, dados)]);
+    assertEquals(await q(`select count(*)::int as n from public.tarefas where tipo <> 'papel_vago'`), [{ n: 1 }]);
+  } finally {
+    await outra.end();
+  }
+});
+
+Deno.test('4 horas úteis pedidas às 17h vencem às 11h do dia útil seguinte', async () => {
+  await zerar();
+  assertEquals(await q(`select to_char(public.tarefas_prazo_horas_uteis('2027-01-13 17:00-03', 4) at time zone 'America/Sao_Paulo', 'DD HH24:MI') as p`),
+    [{ p: '14 11:00' }]);
 });
 
 Deno.test('R-16: um pedido com três itens vira uma tarefa por item liso; o fabricado espera a O.S.; v1 sem itens avisa em vez de calar', async () => {
